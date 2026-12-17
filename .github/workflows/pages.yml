@@ -13,7 +13,7 @@ jobs:
   bauen:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Liefert den Basispfad: leer bei eigener Domain, sonst /<repo>
       - id: seite
         uses: actions/configure-pages@v5
