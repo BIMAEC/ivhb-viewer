@@ -27,7 +27,7 @@ futures-util = "0.3"
 # Fast byte searching
 memchr.workspace = true
 # Parser
-nom = "7.1"
+nom = "8.0"
 
 # Fast hashing
 rustc-hash.workspace = true
