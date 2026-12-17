@@ -10,8 +10,7 @@ mit der «IVHB Grundontologie für IFC-Prüfung + Erweiterungen Kanton Zürich»
 |---|---|
 | Modellierungsrichtlinie IFC, interaktiv in 3D mit Downloads | https://ivhb-check.ch/richtlinie/3d/index.html |
 | Richtlinie (Word) | `apps/viewer/public/richtlinie/Modellierungsrichtlinie_IFC_Baugesetz.docx` |
-| IDS der Richtlinie | `apps/viewer/public/richtlinie/ivhb.ids` |
-| Aus der Ontologie erzeugte IDS | `docs/ids/erzeugt/` |
+| IDS der Richtlinie (aus der Ontologie erzeugt) | `docs/ids/erzeugt/`, online https://ivhb-check.ch/richtlinie/ivhb-pruefung-erzeugt.ids |
 | Prüfkern (TypeScript) | `pakete/baurecht/` |
 | Ontologie und Gemeinde-Zonen | https://w3id.org/ivhb |
 
