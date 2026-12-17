@@ -185,10 +185,9 @@ describe('DAR.1: Linien an Seite und Aussage, Flächen, Bauteile, Seiten, Gescho
     assert.deepEqual(d.flaechen?.[0].ringe[2][0], [0, 0, 500]);
     // without the body (older Regelgraph): the Teile as before
     assert.deepEqual(darstellungAusQuads(mit).flaechen?.map((f) => [f.ringe.length, f.wert, f.koerper]), [[1, 3, undefined]]);
-    // UI.5: ein angerechneter Teil (Erker) als Körper: Boden auf dem Terrainschnitt des Hauses, Höhe teilVolumen ÷ teilFlaeche = 3 ÷ 0,5
+    // ein angerechneter Teil ohne Körper des Kerns: nur seine Grundfläche, der Viewer baut keinen Körper
     const erker = darstellungAusQuads([...mit, q(H, A + 'volumenUmrissKoerper', koerper), q('urn:teil', A + 'teilAngerechnet', 'true'), q('urn:teil', A + 'teilFlaeche', '0.5')]);
-    assert.deepEqual(erker.flaechen?.map((f) => [f.ringe.length, f.deckRinge, f.koerper, f.wert]), [[3, 2, true, 19], [2, 1, true, undefined]]);
-    assert.deepEqual(erker.flaechen?.[1].ringe.map((r) => r[0]), [[0, 0, 506], [0, 0, 500]]);
+    assert.deepEqual(erker.flaechen?.map((f) => [f.ringe.length, f.deckRinge, f.koerper, f.wert]), [[3, 2, true, 19], [1, undefined, undefined, undefined]]);
   });
   it('Ringe mit Loch und mehreren Teilen; Geschossklassen; Gewerbeanteil nur an Räumen', () => {
     assert.equal(ringeAusFlaeche('<http://x/2056> MULTIPOLYGON(((0 0, 1 0, 1 1, 0 0), (0 0, 1 0, 1 1, 0 0)), ((5 5, 6 5, 6 6, 5 5)))').length, 3);

@@ -232,15 +232,6 @@ export function ringeAusFlaeche(wkt: string): LinienPunkt[][] {
 
 const ohneUrn = (iri: string) => iri.replace(/^urn:(baukoerper|ifc):/, '');
 
-/** UI.5: ein Teil als Körper: Deck- und Bodenring über seinem Grundriss; der Boden auf der Höhe des nächsten Punkts im Terrainschnitt des Hauses, das Deck `hoehe` darüber. */
-export function teilKoerper(ring: LinienPunkt[], boden: readonly LinienPunkt[], hoehe: number): LinienPunkt[][] | undefined {
-  const mx = ring.reduce((a, q) => a + q[0], 0) / ring.length, my = ring.reduce((a, q) => a + q[1], 0) / ring.length;
-  const naechster = boden.reduce<LinienPunkt | undefined>((b, q) => (q[2] !== undefined && (!b || (q[0] - mx) ** 2 + (q[1] - my) ** 2 < (b[0] - mx) ** 2 + (b[1] - my) ** 2) ? q : b), undefined);
-  const z0 = naechster?.[2];
-  if (z0 === undefined || !(hoehe > 0)) return undefined;
-  return [ring.map((q): LinienPunkt => [q[0], q[1], z0 + hoehe]), ring.map((q): LinienPunkt => [q[0], q[1], z0])];
-}
-
 /**
  * DAR.9: the rings of a body as the kern wrote it (GEOMETRYCOLLECTION Z of MULTIPOLYGON Z: Deckfläche, Terrainschnitt), each point
  * with its height; only the outer rings (the kern writes no holes there). Only parses.
@@ -388,16 +379,14 @@ function bilder(quads: readonly Q[]): Pick<KernDarstellung, 'messlinien' | 'lini
       const k = koerper ? ringeAusKoerper(x.w ?? '') : undefined;
       return { ringe: k ? [...k.deck, ...k.boden] : ringeAusFlaeche(x.w ?? ''), wert: zahl(x.v ?? ''), einheit: x.einheit, ...(fl !== undefined ? { flaeche: fl } : {}), ...(k ? { koerper: true as const, deckRinge: k.deck.length } : {}) };
     }).filter((x) => x.ringe.length > 0);
-    // Teile ausserhalb des Umrisses, die zum Volumen zählen: beim Körper mit einfärben (ohne eigenes Schild)
-    // UI.5 (David 16.12.): als Körper wie das Haus: vom Terrainschnitt des Hauses (nächster Punkt) so hoch, wie der Kern zählt (teilVolumen ÷ teilFlaeche)
+    // Teile ausserhalb des Umrisses, die zum Volumen zählen: mit Körper des Kerns wie das Haus, sonst nur ihre Grundfläche (ohne
+    // eigenes Schild); der Viewer baut selbst keinen Körper (David 17.12.: ein Klotz mittlerer Höhe passte nicht zum Dach)
     if (z === IVHB + 'bauvolumenUeberTerrain' && gezeigt.some((x) => 'koerper' in x)) {
-      const boden = gezeigt.flatMap((x) => (x.koerper ? x.ringe.slice(x.deckRinge) : [])).flat();
       for (const s of haeuser.flatMap((h) => bei.teil.get(h) ?? []).filter((s) => lies(s, ABL + 'teilAngerechnet') === 'true')) {
-        const ringe = ringeAusFlaeche(lies(s, AS_WKT) ?? '');
-        const v = zahl(lies(s, ABL + 'teilVolumen') ?? ''), fl = zahl(lies(s, ABL + 'teilFlaeche') ?? '');
-        const k = ringe[0] && boden.length && v !== undefined && fl !== undefined && fl > 0 ? teilKoerper(ringe[0], boden, v / fl) : undefined;
-        if (k) gezeigt.push({ ringe: k, wert: undefined, einheit: 'm³' as const, koerper: true as const, deckRinge: 1 });
-        else if (ringe.length) gezeigt.push({ ringe, wert: undefined, einheit: 'm³' as const });
+        const w = lies(s, ABL + 'volumenUmrissKoerper');
+        const k = w ? ringeAusKoerper(w) : undefined;
+        const ringe = k?.deck.length ? [...k.deck, ...k.boden] : ringeAusFlaeche(lies(s, AS_WKT) ?? '');
+        if (ringe.length) gezeigt.push({ ringe, wert: undefined, einheit: 'm³' as const, ...(k?.deck.length ? { koerper: true as const, deckRinge: k.deck.length } : {}) });
       }
     }
     if (gezeigt.length > 0) { flaechen.push(...gezeigt.map((x) => ({ ...u, ...x }))); continue; }

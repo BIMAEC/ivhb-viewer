@@ -20,6 +20,9 @@ import { berichtKopf, ladeLogo } from '@/lib/ivhb/berichtKopf';
 import { getGlobalCanvas, getGlobalRenderer } from '@/lib/renderer-ref';
 import { captureBcfFrame } from '@/hooks/bcf/capture-frame';
 import { useViewerStore } from '@/store';
+import { netzAus } from '@/lib/baurecht-kern/umgebungAnzeige';
+import { linienNetz, umgebung3dSetzen, umgebungsKennungen } from '@/lib/baurecht-kern/overlay3d';
+import type { KoerperNetz } from '@/lib/baurecht-kern/volumenNetz';
 import { gatherModelStores } from '@/hooks/gatherModelStores';
 import { listBuildings } from '@/hooks/baurechtBuildings';
 import { bestimmeBezugsebene, FOOTPRINT_EXCLUDE_TYPES } from '@/lib/geo/bezugsebene';
@@ -1558,20 +1561,6 @@ function AzLegendeAnsicht() {
 }
 
 // ── The dimension lines in the 3D view: one per art, drawn over the canvas, the pointer goes through them. ──
-/**
- * DAR.9: the outline of a column of a body in the picture: the convex hull of its points (Andrew's monotone chain), all turned the
- * same way, so that nonzero fills the columns as one.
- */
-const huelle = <P extends { x: number; y: number }>(punkte: (P | null)[]): P[] => {
-  const p = (punkte.filter((q) => q !== null) as P[]).sort((a, b) => a.x - b.x || a.y - b.y);
-  if (p.length < 3) return p;
-  const kreuz = (o: P, a: P, b: P) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-  const unten: P[] = [], oben: P[] = [];
-  for (const q of p) { while (unten.length >= 2 && kreuz(unten[unten.length - 2], unten[unten.length - 1], q) <= 0) unten.pop(); unten.push(q); }
-  for (const q of [...p].reverse()) { while (oben.length >= 2 && kreuz(oben[oben.length - 2], oben[oben.length - 1], q) <= 0) oben.pop(); oben.push(q); }
-  return [...unten.slice(0, -1), ...oben.slice(0, -1)];
-};
-
 type Masslinie3D = {
   key: string;
   von: Punkt3;
@@ -1601,6 +1590,7 @@ type Masslinie3D = {
   gestrichelt?: boolean;
   /** DAR.9: a body: the rings filled as one (nonzero). */
   koerper?: true;
+  netz?: KoerperNetz;
   /** KOR.4: über allem gezeichnet, ohne Verdeckung */
   obenauf?: true;
   /** KOR.4: die Ringe nur als Kanten, ohne Füllung */
@@ -1642,10 +1632,32 @@ function viewerCanvas(): HTMLCanvasElement | null {
 const SCHILD_LUFT = 4;
 const einheit = (v: Punkt3): Punkt3 => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; };
 
+/** Der Körper des Bauvolumens: eine ruhige, leicht durchsichtige Fläche mit dünner Kante, im 3D (mit Verdeckung). */
+function zeichneKoerper(linien: readonly Masslinie3D[]): () => void {
+  const netze = linien.flatMap((l) => (l.netz?.flaeche.length
+    ? [netzAus(l.netz.flaeche, [0.55, 0.72, 0.95, 0.5]), linienNetz(l.netz.kanten, TERRAIN_OVERLAY_EXPRESS_ID, [0.2, 0.38, 0.7, 1], 0.03)].filter((m) => !!m)
+    : []));
+  if (!netze.length) return () => {};
+  const s = useViewerStore.getState();
+  // der Körper liegt genau auf Wänden und Dach: solange er gezeigt wird, ist das Modell durchscheinend (sonst verdeckt es ihn)
+  const durchscheinend = s.ghostExceptEntities ? null : new Set(umgebungsKennungen(s));
+  if (durchscheinend) s.setGhostExceptEntities(durchscheinend);
+  // im selben Kanal wie die Umgebung (ein eigener Kanal nahm beim Ausblenden das Gelände mit); erst nach dem Durchscheinen, sonst
+  // kam das Netz beim ersten Mal nicht ins Bild
+  const spaeter = setTimeout(() => umgebung3dSetzen({ koerper: netze }), 100);
+  return () => {
+    clearTimeout(spaeter);
+    const jetzt = useViewerStore.getState();
+    umgebung3dSetzen({ koerper: null });
+    if (durchscheinend && jetzt.ghostExceptEntities === durchscheinend) jetzt.setGhostExceptEntities(null);
+  };
+}
+
 function Masslinien3D() {
   const linien = useSyncExternalStore(abonniere, () => masslinien);
   const [bild, setBild] = useState<Bildlinie[]>([]);
   const [klammer, setKlammer] = useState<string>();
+  useEffect(() => zeichneKoerper(linien), [linien]);
   useEffect(() => {
     if (linien.length === 0) { setBild([]); return; }
     let lauf = 0;
@@ -1720,8 +1732,7 @@ function Masslinien3D() {
             nurText: l.nurText,
             gestrichelt: l.gestrichelt,
             ...(l.koerper ? { koerper: true as const } : {}),
-            // DAR.9: a body as the outlines of its columns
-            ...(ringe.length > 0 ? { pfad: (l.koerper ? ringe.map(huelle) : ringe).map((ring) => `M${ring.map((q) => `${(r.left + q!.x).toFixed(1)} ${(r.top + q!.y).toFixed(1)}`).join('L')}Z`).join('') } : {}),
+            ...(ringe.length > 0 && !l.netz ? { pfad: ringe.map((ring) => `M${ring.map((q) => `${(r.left + q!.x).toFixed(1)} ${(r.top + q!.y).toFixed(1)}`).join('L')}Z`).join('') } : {}),
             ...(teile ? { teile } : {}),
             ...(stueck && stueck.every((s) => !s.sichtbar) ? { ganzVerdeckt: true } : {}),
             sx, sy, lx: sx, ly: sy,

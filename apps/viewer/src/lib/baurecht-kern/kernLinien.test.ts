@@ -5,9 +5,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { indexTerrain } from '@/lib/geo/drape-lines';
-import { fokusName, hebeAufBauteile, istDachaufbauFlaeche, legeKernLinien, teilText, saeulen, type VorbereiteteLinien } from './kernLinien';
+import { fokusName, hebeAufBauteile, istDachaufbauFlaeche, legeKernLinien, teilText, type VorbereiteteLinien } from './kernLinien';
 
 /** A slope over 0..10 × 0..10 (plan x, z of the viewer): height = 400 + 0.1·x. drape-lines: x, plan, height. */
+import { koerperNetz } from './volumenNetz';
+
 const hang = { tin: indexTerrain(Float64Array.from([0, 0, 400, 10, 0, 401, 10, 10, 401, 0, 0, 400, 10, 10, 401, 0, 10, 400])) };
 const nah = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
@@ -98,18 +100,21 @@ describe('DAR.4 Beschriftungen der Kernlinien', () => {
     const f = legeKernLinien(v, 'x', hang, 0).liste.filter((x) => x.nurText);
     assert.deepEqual(f.map((x) => [x.text, x.mass, x.einheit]), [[undefined, 80, 'm²'], ['Volumen 126,9 m³', 126.857, 'm³']]);
   });
-  it('DAR.9: a body: a column under each ring of the Deckfläche down to the Terrainschnitt; label «Volumen … m³» in its middle', () => {
+  it('DAR.9: a body: a mesh of the Deckfläche with walls down to the Terrainschnitt; label «Volumen … m³» in its middle', () => {
     const deck = [{ x: 0, z: 0, y: 6 }, { x: 2, z: 0, y: 6 }, { x: 2, z: 1, y: 6 }, { x: 0, z: 1, y: 6 }, { x: 0, z: 0, y: 6 }];
     const boden = [{ x: 0, z: 0, y: 0 }, { x: 2, z: 0, y: 0.5 }, { x: 2, z: 1, y: 0.5 }, { x: 0, z: 1, y: 0 }, { x: 0, z: 0, y: 0 }];
     const v: VorbereiteteLinien = { linien: [], orte: [], flaechen: [{ ringe: [deck, boden], f: { wert: 9.5, einheit: 'm³', koerper: true, deckRinge: 1, ok: false } }] };
     const [k] = legeKernLinien(v, 'x', hang, 0).liste;
     assert.equal(k.text, 'Volumen 9,5 m³');
     assert.equal(k.koerper, true);
-    // one column: the 4 corners on top and the same corners down on the Terrainschnitt there
-    assert.equal(k.ringe?.length, 1);
-    assert.deepEqual(k.ringe?.[0].map((p) => p.y), [6, 6, 6, 6, 0, 0.5, 0.5, 0]);
+    // 2 triangles on top, 4 walls of 2 triangles; the walls stand on the Terrainschnitt
+    assert.equal(k.netz?.flaeche.length, 10 * 9);
+    assert.deepEqual([...new Set([...k.netz!.flaeche].filter((_, i) => i % 3 === 1))].sort(), [0, 0.5, 6]);
     assert.ok(k.von.y > 0 && k.von.y < 6);
-    assert.deepEqual(saeulen([deck], []).map((r) => r.map((p) => p.y)), [[6, 6, 6, 6, 6, 6, 6, 6]]);
+    // zwei Flächen nebeneinander: gleich hoch keine Wand dazwischen, verschieden hoch eine
+    const neben = (y: number) => [deck, deck.map((p) => ({ ...p, x: p.x + 2, y }))];
+    assert.equal(koerperNetz(neben(6), [boden]).flaeche.length, 16 * 9);
+    assert.equal(koerperNetz(neben(5), [boden]).flaeche.length, 18 * 9);
   });
 });
 

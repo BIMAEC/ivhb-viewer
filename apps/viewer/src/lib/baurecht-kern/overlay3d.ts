@@ -28,13 +28,13 @@ const KANAL = 'baurecht' as AuthoringOverlayChannel;
  * `weitere`: grosses Gelände, Baulinien und Gebäude (UMG.3), Kennung TERRAIN_OVERLAY_EXPRESS_ID. `kontext` (UMG.6): Ebenen, die der
  * Abschnitt «Site context» geladen hat (kontextEbenen.ts); sie bleiben über einen neuen Prüflauf; kontextLaden.ts leert sie, wenn ihr Modell geht.
  */
-export interface Umgebung3d { eigene: Float32Array | null; nachbarn: Float32Array | null; gelaende: MeshData | null; weitere: readonly MeshData[] | null; kontext?: readonly MeshData[] | null }
+export interface Umgebung3d { eigene: Float32Array | null; nachbarn: Float32Array | null; gelaende: MeshData | null; weitere: readonly MeshData[] | null; kontext?: readonly MeshData[] | null; /** DAR.9: der Körper des Bauvolumens, solange seine Zeile gezeigt wird */ koerper?: readonly MeshData[] | null }
 const LEER: Umgebung3d = { eigene: null, nachbarn: null, gelaende: null, weitere: null };
 /** Was gerade gezeichnet ist (Linienlisten im Viewer-System, Punktpaare) */
 export const useUmgebung3d = create<Umgebung3d>(() => ({ ...LEER }));
 
 /** Linienliste (Punktpaare) als Netz: je Strecke zwei gekreuzte Streifen. */
-export function linienNetz(linien: Float32Array, expressId: number, farbe: Farbe): MeshData | null {
+export function linienNetz(linien: Float32Array, expressId: number, farbe: Farbe, breite = BREITE): MeshData | null {
   const positions: number[] = [], normals: number[] = [], indices: number[] = [];
   for (let i = 0; i + 5 < linien.length; i += 6) {
     const a = linien.slice(i, i + 3), b = linien.slice(i + 3, i + 6);
@@ -47,7 +47,7 @@ export function linienNetz(linien: Float32Array, expressId: number, farbe: Farbe
     for (const [s, n] of [[u, v], [v, u]]) {
       const k = positions.length / 3;
       for (const [p, f] of [[a, 1], [a, -1], [b, 1], [b, -1]] as const) {
-        positions.push(...[0, 1, 2].map((j) => p[j] + (f * BREITE * s[j]) / 2));
+        positions.push(...[0, 1, 2].map((j) => p[j] + (f * breite * s[j]) / 2));
         normals.push(...n);
       }
       indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
@@ -60,13 +60,14 @@ export function linienNetz(linien: Float32Array, expressId: number, farbe: Farbe
 /** Teile der Umgebung setzen (die übrigen bleiben) und zeichnen. */
 export function umgebung3dSetzen(teil: Partial<Umgebung3d>): void {
   useUmgebung3d.setState(teil);
-  const { eigene, nachbarn, gelaende, weitere, kontext } = useUmgebung3d.getState();
+  const { eigene, nachbarn, gelaende, weitere, kontext, koerper } = useUmgebung3d.getState();
   const alle = [
     gelaende,
     ...(weitere ?? []),
     eigene && linienNetz(eigene, TERRAIN_OVERLAY_EXPRESS_ID + 1, EIGENE),
     nachbarn && linienNetz(nachbarn, TERRAIN_OVERLAY_EXPRESS_ID + 2, NACHBARN),
     ...(kontext ?? []),
+    ...(koerper ?? []),
   ].filter((m): m is MeshData => !!m);
   const sindGelaende = alle.map(istGelaende);   // vor dem Luftbild: dessen Netze sind neue Objekte (gleiche Reihenfolge)
   const netze = durchsichtig(luftbildAuf(alle), sindGelaende);   // UMG.5: mit Schalter das Luftbild auf dem Gelände; GXR.1: durchsichtig

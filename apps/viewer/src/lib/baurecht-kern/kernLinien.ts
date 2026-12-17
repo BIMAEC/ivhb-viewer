@@ -14,6 +14,8 @@ import { gelaendeY, type KernGelaende } from './kernGelaende';
 
 export type Punkt3 = { x: number; y: number; z: number };
 /** A point in viewer space; `y` only where the kern gave a height. */
+import { koerperNetz, type KoerperNetz } from './volumenNetz';
+
 export type ViewerPunkt = { x: number; z: number; y?: number };
 
 export interface KernLinieRoh { fokus: string; laenge: number; soll?: number; op?: 'max' | 'min'; ok: boolean; text?: string; /** LEN.2: hervorgehobene Seite des Rechtecks */ dick?: true; duenn?: true; farbe?: string; /** DAR.8: no Urteil: grey */ zustand?: string; /** UI.26: lotrechte Messung der Seite (Grenzabstand), gezeichnet, wo die Linie des Urteils mit der einer anderen zusammenfällt */ lotrecht?: { von: ViewerPunkt; bis: ViewerPunkt; laenge: number } }
@@ -41,6 +43,7 @@ export interface GelegteLinie {
   farbe?: string;
   /** DAR.9: a body (Deckfläche and Terrainschnitt): its rings filled as one (nonzero), not with holes (evenodd). */
   koerper?: true;
+  netz?: KoerperNetz;
   /** UI.26: Fokusse der Urteile, deren deckungsgleiche Linie nicht noch einmal gezeichnet ist (ein Klick auf ihre Seite hebt diese Linie hervor). */
   auch?: string[];
 }
@@ -96,28 +99,6 @@ export function hebeAufBauteile(
   return ringe.map((r) => r.map((q) => ({ x: q.x, y: oben + heben, z: q.z })));
 }
 
-/**
- * DAR.9: the columns of a body: for each ring of the Deckfläche its points and the same points down at the height of the nearest
- * point of the Terrainschnitt (both as the kern wrote them). The picture draws the outline (convex hull) of each column, so that
- * together they fill the body. Only drawn, nothing measured.
- */
-export function saeulen(deck: Punkt3[][], boden: Punkt3[][]): Punkt3[][] {
-  const fach = new Map<string, Punkt3[]>();
-  const schl = (x: number, z: number) => `${Math.round(x)}|${Math.round(z)}`;
-  for (const q of boden.flat()) { const k = schl(q.x, q.z); (fach.get(k) ?? fach.set(k, []).get(k)!).push(q); }
-  const unten = (p: Punkt3): Punkt3 => {
-    let best: Punkt3 | undefined, d = Infinity;
-    for (let r = 1; r <= 64 && !best; r *= 2) {
-      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const q of fach.get(schl(p.x + i, p.z + j)) ?? []) {
-        const e = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
-        if (e < d) { d = e; best = q; }
-      }
-    }
-    return { x: p.x, y: best?.y ?? p.y, z: p.z };
-  };
-  return deck.map((ring) => { const oben = ring.slice(0, -1); return [...oben, ...oben.map(unten)]; });
-}
-
 /** Lays the points: with a height as they are, without one on the terrain, else on `y` (±0.00 + 5 cm). */
 export function legeKernLinien(v: VorbereiteteLinien, art: string, gelaende: KernGelaende | undefined, y: number): GelegteKernLinien {
   let aufGelaende = 0, aufNull = 0;
@@ -154,15 +135,18 @@ export function legeKernLinien(v: VorbereiteteLinien, art: string, gelaende: Ker
   for (const { ringe: roh, f } of v.flaechen) {
     if ((roh[0]?.length ?? 0) < 3) continue;
     const gelegt = roh.map((r) => r.map(lege));
-    // DAR.9: a body is drawn as the columns under its Deckfläche (see saeulen)
-    const ringe = f.koerper && f.deckRinge ? saeulen(gelegt.slice(0, f.deckRinge), gelegt.slice(f.deckRinge)) : gelegt;
+    // DAR.9: a body is drawn as a mesh of its Deckfläche down to the Terrainschnitt (see volumenNetz)
+    // ein angerechneter Teil ohne Körper des Kerns: nur seine Grundfläche, als flaches Netz in derselben Art (knapp über dem Gelände)
+    const flach = f.einheit === 'm³' && !f.koerper && f.wert === undefined ? gelegt.map((r) => r.map((p) => ({ ...p, y: p.y + 0.05 }))) : undefined;
+    const netz = f.koerper && f.deckRinge ? koerperNetz(gelegt.slice(0, f.deckRinge), gelegt.slice(f.deckRinge)) : flach ? koerperNetz(flach, flach) : undefined;
+    const ringe = f.koerper && f.deckRinge ? gelegt.slice(0, f.deckRinge) : gelegt;
     // DAR.9: a body has its label in the middle of all its points
-    const aussen = f.koerper ? ringe.flat() : ringe[0];
+    const aussen = f.koerper ? gelegt.flat() : ringe[0];
     // the label at the middle of the outer ring, at its mean height (on a slope between the lowest and highest point)
     const mitte = aussen.reduce((s, q) => ({ x: s.x + q.x / aussen.length, y: s.y + q.y / aussen.length, z: s.z + q.z / aussen.length }), { x: 0, y: 0, z: 0 });
     // DAR.8: an area of a Zustand «nicht geregelt»: grey, the Zustand before the value
     const ng = f.zustand && f.wert !== undefined ? `nicht geregelt: ${teilText(f) ?? `${zahlText(f.wert)} ${f.einheit}`}` : undefined;
-    liste.push({ key: `flaeche-${liste.length}`, von: mitte, bis: mitte, ringe, mass: f.wert ?? 0, einheit: f.einheit, ...(f.text !== undefined ? { text: f.text } : ng ? { text: ng } : f.wert === undefined ? { text: '' } : teilText(f) ? { text: teilText(f) } : {}), verletzt: !f.ok, nurText: true, ...(f.farbe ? { farbe: f.farbe } : f.zustand ? { farbe: ZUSTAND_FARBE } : f.mass === 'gewaesserraumUeberschneidung' ? { farbe: WASSER_FARBE } : {}), ...(f.koerper ? { koerper: true as const } : {}), ...(f.satt || /^grenzAbstand/.test(f.mass ?? '') ? { satt: true as const } : {}), ...(art === 'laenge' || art === 'breite' ? { kante: true as const } : {}) });
+    liste.push({ key: `flaeche-${liste.length}`, von: mitte, bis: mitte, ringe, mass: f.wert ?? 0, einheit: f.einheit, ...(f.text !== undefined ? { text: f.text } : ng ? { text: ng } : f.wert === undefined ? { text: '' } : teilText(f) ? { text: teilText(f) } : {}), verletzt: !f.ok, nurText: true, ...(f.farbe ? { farbe: f.farbe } : f.zustand ? { farbe: ZUSTAND_FARBE } : f.mass === 'gewaesserraumUeberschneidung' ? { farbe: WASSER_FARBE } : {}), ...(f.koerper ? { koerper: true as const } : {}), ...(netz ? { netz } : {}), ...(f.satt || /^grenzAbstand/.test(f.mass ?? '') ? { satt: true as const } : {}), ...(art === 'laenge' || art === 'breite' ? { kante: true as const } : {}) });
   }
   for (const s of v.streifen ?? []) {
     const ring = s.ring.map(lege);
