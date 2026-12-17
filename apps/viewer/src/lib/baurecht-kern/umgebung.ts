@@ -20,7 +20,7 @@
 
 import type { Geodienst, GeodienstSchluessel, EBENEN } from '@pruefung/baurecht';
 
-export { WFS_GISZH, RAND_M, EBENEN, wfsAbfrage, anteilStrasse, innererPunkt, umgebungHolen, avGebaeudeEintraege, nachbarnAusUmrissen } from '@pruefung/baurecht';
+export { WFS_GISZH, RAND_M, EBENEN, EBENE_NAME, wfsAbfrage, anteilStrasse, innererPunkt, umgebungHolen, avGebaeudeEintraege, nachbarnAusUmrissen } from '@pruefung/baurecht';
 export type { NachbarAntwort } from '@pruefung/baurecht';
 
 type Pt = readonly [number, number];
@@ -42,5 +42,7 @@ export interface Umgebung {
   kasten?: Box;
   /** Geodienste, die ohne Bodenbedeckung blieben (auch nach der Wiederholung), je Schlüssel der Grund */
   leer?: Partial<Record<GeodienstSchluessel, string>>;
+  /** API.1: Stand je Ebene (ok, Fehler, Zeitüberschreitung) */
+  status?: import('@pruefung/baurecht').QuellenStatus[];
   fehler: string[];
 }

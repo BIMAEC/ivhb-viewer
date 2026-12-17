@@ -20,6 +20,7 @@ import { alleSchilder, nummernSchalten, ParzellenNummern, useParzellenNummern } 
 import './kontextEbenen';   // UMG.6: unsere Ebenen im Abschnitt «Site context» (Anmeldung beim Start)
 
 export interface LegendenEintrag { farbe?: readonly [number, number, number]; text: string }
+export const LAEDT = 'Umgebung wird geladen …';
 export const useUmgebungLegende = create<{ eintraege: LegendenEintrag[]; setze: (e: LegendenEintrag[]) => void }>((set) => ({
   eintraege: [], setze: (eintraege) => set({ eintraege }),
 }));
@@ -39,7 +40,7 @@ export function UmgebungLegende() {
   const luftbild = useLuftbild();
   const annotationen = useAnnotationenUmgebung();
   const durch = useViewerStore((s) => s.groundXrayEnabled);   // GXR.1
-  const leiste = (gezeichnet && eintraege.length > 0) || mitNummern;
+  const leiste = ((gezeichnet || eintraege[0]?.text === LAEDT) && eintraege.length > 0) || mitNummern;
   if (!leiste) return null;
   const stand = !luftbild.an ? '' : luftbild.laedt ? ' (lädt …)' : luftbild.fehler ? ` (nicht geladen: ${luftbild.fehler})` : '';
   return (

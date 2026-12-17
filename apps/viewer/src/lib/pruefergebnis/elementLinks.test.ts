@@ -15,6 +15,15 @@ test('Namen im Text werden Links, der längere zuerst', () => {
 });
 
 test('ohne Namen: das Geschoss dazu; kommt es im Text nicht vor, hängt der Link hinten', () => {
-  assert.deepEqual(links(textTeile('Raum ohne Namen hat keinen Zugang.', [{ id: 'a', name: '' }], () => 'EG')), ['a:ohne Namen (EG)']);
+  assert.deepEqual(links(textTeile('Raum ohne Namen hat keinen Zugang.', [{ id: 'a', name: '' }], () => 'EG')), ['a:ohne Namen im Geschoss «EG»']);
   assert.deepEqual(links(textTeile('Kein Zugang.', [{ id: 'a', name: '' }])), ['a:Raum ohne Namen']);
+});
+
+test('RN.1: Name aus dem Modell statt «ohne Namen», mit Geschoss', () => {
+  const t = textTeile('Raum ohne Namen hat keinen Zugang (keine Tür).', [{ id: 'a', name: '' }], () => 'Attika', (id) => (id === 'a' ? 'Attika Wohnen' : undefined));
+  assert.equal(t.map((x) => x.text).join(''), 'Raum «Attika Wohnen» im Geschoss «Attika» hat keinen Zugang (keine Tür).');
+  assert.deepEqual(links(t), ['a:«Attika Wohnen» im Geschoss «Attika»']);
+  // ohne Geschoss nur der Name; ohne Namen im Modell wie bisher
+  assert.deepEqual(links(textTeile('Raum ohne Namen.', [{ id: 'a', name: '' }], undefined, () => 'Bad')), ['a:«Bad»']);
+  assert.deepEqual(links(textTeile('Raum ohne Namen.', [{ id: 'a', name: '' }], () => 'EG', () => undefined)), ['a:ohne Namen im Geschoss «EG»']);
 });

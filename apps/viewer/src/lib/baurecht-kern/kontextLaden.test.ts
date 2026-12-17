@@ -74,7 +74,7 @@ describe('Site context: unsere Ebenen (UMG.6)', () => {
     await kontextLaden('linien', ANFRAGE, wfs, umg(true));
     assert.deepEqual(abfragen.sort(), ['gewaesserabstandslinien', 'verkehrsbaulinien', 'waldabstandslinien']);
     const [m] = kontext();
-    assert.deepEqual(m.color, [0.83, 0.12, 0.2, 1]);
+    assert.deepEqual(m.color, [0.72, 0.72, 0.76, 1]);
     const xs = Array.from({ length: m.positions.length / 3 }, (_, i) => m.positions[i * 3]);
     assert.ok(Math.min(...xs) > -51 && Math.max(...xs) < 51, 'ausserhalb des Geländes weggelassen');
     const s = useSiteContextExtensionStatus.getState()[KONTEXT_LINIEN]!;

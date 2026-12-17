@@ -89,6 +89,8 @@ export interface KernSeite {
   laenge?: number;
   hausseiteMit?: string[];
   fensterHauptwohnraum?: number[];
+  /** David 17.12.: die GUIDs dieser Fenster, damit der Hinweis zur Hauptwohnseite sie im 3D zeigt */
+  fensterHauptwohnraumGuids?: string[];
 }
 
 /** A point of a line of the kern: LV95 (E, N), with the height (LN02) for a vertical line. */
@@ -294,7 +296,7 @@ function bilder(quads: readonly Q[]): Pick<KernDarstellung, 'messlinien' | 'lini
     else if (p === IVHB + 'gebaeudeAbstandZu') abstandZu[ohneUrn(q.subject.value)] = o.replace(/^urn:egid:/, 'EGID ').replace(/^urn:(baukoerper|ifc):/, '');
     else if (p === IVHB + 'operator' && q.subject.value.startsWith(IVHB) && (o === IVHB + 'Hoechstens' || o === IVHB + 'Mindestens')) operator[q.subject.value.slice(IVHB.length)] = o === IVHB + 'Hoechstens' ? 'max' : 'min';
   }
-  const WERTE = [ABL + 'grenzAbstandLotrecht', IVHB + 'baulinienAbstand', IVHB + 'fassadenLaenge'];
+  const WERTE = [ABL + 'grenzAbstandLotrecht', IVHB + 'baulinienAbstand', IVHB + 'waldabstandslinienAbstand', IVHB + 'gewaesserabstandslinienAbstand', IVHB + 'fassadenLaenge'];
   const gelesen = new Set([...WERTE, ...von.linie.values(), ...von.linie.keys(), ...von.flaeche.values(), ...von.flaeche.keys(), ...von.element.values(),
     AS_WKT, ABL + 'ugAusragungMesslinie', ABL + 'volumenUmrissKoerper', IVHB + 'bauvolumenUeberTerrain', RDF + 'value', RDF + 'object', IVHB + 'istAus', IVHB + 'istKleinbaute', ABL + 'teilVolumen', ABL + 'teilAngerechnet', ABL + 'teilFlaeche', ABL + 'grenzAbstandLotrechtMesslinie', HAS_SPACE, ...nurMit.values(), ...ng.map((x) => x.m)]);
   /** property → subject → values, only the properties read here */
@@ -341,7 +343,7 @@ function bilder(quads: readonly Q[]): Pick<KernDarstellung, 'messlinien' | 'lini
     const klein = fuerMass === IVHB + 'gebaeudeAbstandKleinbaute';
     const aussagen = (bei.aussage.get(fokus) ?? []).filter((a) => (lies(lies(a, RDF + 'object') ?? '', IVHB + 'istKleinbaute') === 'true') === klein);
     const eigene = [fokus, ...(bei.geschoss.get(fokus) ?? []), ...aussagen];
-    const linienAn = (wo: readonly string[]) => wo.flatMap((s) => { const l = linieAusWkt(lies(s, eigenschaft) ?? ''); return l ? [{ s, l }] : []; });
+    const linienAn = (wo: readonly string[], e = eigenschaft) => wo.flatMap((s) => { const l = linieAusWkt(lies(s, e) ?? ''); return l ? [{ s, l }] : []; });
     // Überschreitung 0 (David 15.12.: nie eine Linie der Länge 0): die Seite mit dem kleinsten Abstand des Kerns, ihre Linie und ihr Wert
     const abstandsMass = ist === 0 ? ueberschreitung.get(fuerMass) : undefined;
     if (abstandsMass) {
@@ -354,7 +356,9 @@ function bilder(quads: readonly Q[]): Pick<KernDarstellung, 'messlinien' | 'lini
       continue;   // ohne Wert im Paket: keine Linie, keine Zahl
     }
     if (eigenschaft) {
-      const treffer = linienAn(eigene).find((x) => gleich(laengeVon(x.l), ist));
+      // David 17.12.: eine Überschreitung (Wald, Gewässer) misst der Kern an einer Seite: dort ihre Linie suchen
+      const ab = ueberschreitung.get(fuerMass);   // die Linie steht unter dem Abstand, nicht unter der Anzeige-Linie
+      const treffer = [...linienAn(eigene), ...(ab ? linienAn([fokus, ...(bei.seite.get(fokus) ?? [])], von.linie.get(ab)) : [])].find((x) => gleich(laengeVon(x.l), ist));
       if (treffer) {
         // KOR.4: beim Grenzabstand dazu die lotrechte Linie, wenn das Urteil über die Ecke misst (sonst fehlt die Linie vor der Seite)
         const lot = fuerMass === IVHB + 'grenzAbstand' ? linieAusWkt(lies(fokus, ABL + 'grenzAbstandLotrechtMesslinie') ?? '') : undefined;
@@ -533,7 +537,10 @@ function darstellungAus(iter: Iterable<Q>): KernDarstellung {
   const fensterHaupt = new Set(nebenRaum.filter(([raum]) => hauptraum.has(raum)).map(([, e]) => e));
   for (const [e, x] of anSeite) {
     const a = fenster.get(e);
-    if (a !== undefined && fensterHaupt.has(e)) (sei(x).fensterHauptwohnraum ??= []).push(a);
+    if (a === undefined || !fensterHaupt.has(e)) continue;
+    (sei(x).fensterHauptwohnraum ??= []).push(a);
+    const guid = guidVon(e);
+    if (guid) (sei(x).fensterHauptwohnraumGuids ??= []).push(guid);
   }
   const fundstellen = [...new Set([...mpHws].filter((m) => mpZone.has(m)).flatMap((m) => mpFundstelle.get(m) ?? []))];
   for (const guid of arten.keys()) g(guid);

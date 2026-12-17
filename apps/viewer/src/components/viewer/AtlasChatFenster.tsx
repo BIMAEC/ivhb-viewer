@@ -38,6 +38,8 @@ interface ChatZustand {
   verlauf: ChatNachricht[];
   laeuft: boolean;
   fehler: string | null;
+  /** API.1: die Frage, die am Fehler scheiterte, und der Verlauf davor (für «Erneut versuchen») */
+  wiederholen: { text: string; verlauf: ChatNachricht[] } | null;
   abbruch: AbortController | null;
   /** Atlas keeps the conversation under this id; a new one for a new parcel or an emptied chat. */
   sessionId: string;
@@ -46,6 +48,8 @@ interface ChatZustand {
   setze: (z: Partial<ChatZustand>) => void;
   ausGeoref: (modelle: string) => Promise<void>;
   senden: (text?: string) => Promise<void>;
+  /** API.1: die gescheiterte Frage noch einmal senden */
+  erneut: () => Promise<void>;
 }
 
 export const useAtlasChatStore = create<ChatZustand>((set, get) => ({
@@ -58,6 +62,7 @@ export const useAtlasChatStore = create<ChatZustand>((set, get) => ({
   verlauf: [],
   laeuft: false,
   fehler: null,
+  wiederholen: null,
   abbruch: null,
   sessionId: neueSession(),
   status: null,
@@ -86,7 +91,7 @@ export const useAtlasChatStore = create<ChatZustand>((set, get) => ({
     // The parcel is optional (guideline questions need none); when given, the first question of a conversation carries it.
     const message = verlauf.length === 0 && parzelle.trim() ? `Parzelle: ${parzelle.trim()}\n\n${f}` : f;
     const abbruch = new AbortController();
-    set({ fehler: null, frage: '', laeuft: true, abbruch, status: null, rueckfragen: [], verlauf: [...verlauf, { rolle: 'frage', text: f }] });
+    set({ fehler: null, wiederholen: null, frage: '', laeuft: true, abbruch, status: null, rueckfragen: [], verlauf: [...verlauf, { rolle: 'frage', text: f }] });
     let angefangen = false;
     const letzte = (n: (x: ChatNachricht) => Partial<ChatNachricht>) =>
       set((s) => ({ verlauf: s.verlauf.map((x, i) => (i === s.verlauf.length - 1 ? { ...x, ...n(x) } : x)) }));
@@ -106,10 +111,16 @@ export const useAtlasChatStore = create<ChatZustand>((set, get) => ({
       set({ rueckfragen: antwort.clarification_questions ?? [] });
     } catch (e) {
       const abgebrochen = e instanceof Error && e.name === 'AbortError';
-      set({ fehler: abgebrochen ? 'Abgebrochen.' : e instanceof Error ? e.message : String(e) });
+      set({ fehler: abgebrochen ? 'Abgebrochen.' : e instanceof Error ? e.message : String(e), wiederholen: abgebrochen ? null : { text: f, verlauf } });
     } finally {
       set({ laeuft: false, abbruch: null, status: null });
     }
+  },
+  erneut: async () => {
+    const w = get().wiederholen;
+    if (!w || get().laeuft) return;
+    set({ verlauf: w.verlauf, wiederholen: null, fehler: null });   // die gescheiterte Frage (und eine halbe Antwort) weg, dann neu
+    await get().senden(w.text);
   },
 }));
 
@@ -131,7 +142,7 @@ export function oeffneAtlas(): void {
 /** The chat panel in the sidebar. */
 export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
   const modelle = useViewerStore((s) => [...s.models.keys()].join('|'));
-  const { parzelle, hinweis, sucht, vonHand, fuerModelle, frage, verlauf, laeuft, fehler, abbruch, status, rueckfragen, setze, ausGeoref, senden } = useAtlasChatStore();
+  const { parzelle, hinweis, sucht, vonHand, fuerModelle, frage, verlauf, laeuft, fehler, wiederholen, abbruch, status, rueckfragen, setze, ausGeoref, senden, erneut } = useAtlasChatStore();
   const { angemeldet, name } = useAtlasAuth();
   const ende = useRef<HTMLDivElement | null>(null);
 
@@ -263,7 +274,17 @@ export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
         <div ref={ende} />
       </div>
 
-      {fehler && <p className="border-t px-3 py-1 text-xs text-destructive">{fehler}</p>}
+      {fehler && !wiederholen && <p className="border-t px-3 py-1 text-xs text-destructive">{fehler}</p>}
+      {/* API.1 (David 17.12.): Atlas antwortete nicht oder mit Fehler: gelbes Band mit «Erneut versuchen» (dieselbe Frage) */}
+      {fehler && wiederholen && (
+        <div role="alert" className="border-t border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100" data-testid="atlas-ausfall">
+          <p>Atlas nicht erreichbar: {fehler}</p>
+          <button type="button" onClick={() => void erneut()} disabled={laeuft}
+            className="mt-1 rounded border border-amber-400 px-2 py-0.5 hover:bg-amber-100 disabled:opacity-50 dark:hover:bg-amber-900" data-testid="atlas-erneut">
+            Erneut versuchen
+          </button>
+        </div>
+      )}
 
       <form
         className="flex items-end gap-1 border-t p-2"

@@ -44,7 +44,7 @@ describe('IDS für diese Prüfung (IDS.2)', () => {
 
   it('die IDS liest sich und besteht das Audit von ifc-lite ohne Meldung', async () => {
     const doc = parseIDS(IDS_PRUEFUNG.xml);
-    assert.equal(doc.specifications.length, 11, String(doc.specifications.length)); // IDS.4 (09.12.2026): finale IDS, 01 bis 11
+    assert.equal(doc.specifications.length, 10, String(doc.specifications.length)); // IDS.5 (17.12.2026): finale IDS von Liane, 01 bis 10 (Download = diese Datei)
     const audit = await auditIDSDocument(IDS_PRUEFUNG.xml);
     assert.equal(audit.status, 'valid');
     assert.deepEqual(audit.issues.map((i) => `${i.code} ${i.message}`), []);

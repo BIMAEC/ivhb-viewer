@@ -70,7 +70,9 @@ describe('umgebungHolen (wie kontext_py)', () => {
     assert.equal(netz, 0);
     assert.deepEqual(aufrufe[0], ['liegenschaften', [0, 0, 10, 10]]);
     assert.deepEqual(u.kasten, [-60, -60, 70, 70]);
-    assert.deepEqual(aufrufe.slice(1).map((a) => a[0]), Object.keys(EBENEN));
+    // API.1: die Gewässerabstandslinien (HTTP 503 im Stub) werden einmal wiederholt
+    assert.deepEqual(aufrufe.slice(1).map((a) => a[0]), Object.keys(EBENEN).flatMap((e) => (e === 'gewaesserabstandslinien' ? [e, e] : [e])));
+    assert.equal(u.leer?.gewaesserabstandslinien, 'nicht prüfbar (Quelle Gewässerabstandslinien, maps.zh.ch, nicht erreichbar: HTTP 503)');
     assert.ok(aufrufe.slice(1).every((a) => a[1].join() === '-60,-60,70,70'));
   });
 
@@ -140,7 +142,7 @@ describe('umgebungHolen (wie kontext_py)', () => {
     const { aufrufe, wfs } = stub({ ...daten, liegenschaften: [flaeche(quadrat(2, 2, 5), { egris_egrid: 'X' }), flaeche(L, { egris_egrid: 'L' })] });
     const u = await umgebungHolen(L, [], wfs);
     assert.deepEqual(u.kasten, [-60, -60, 70, 70]);
-    assert.equal(aufrufe.length, 1 + Object.keys(EBENEN).length);
+    assert.equal(aufrufe.length, 1 + Object.keys(EBENEN).length + 1);   // API.1: + Wiederholung der Gewässerabstandslinien (HTTP 503)
   });
 
   it('Liegenschaften ohne EGRID: nur die eigene fällt weg (gleiche Geometrie), nicht alle', async () => {

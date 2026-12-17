@@ -21,6 +21,7 @@ import { projectedPointToViewer } from '@/lib/geo/projected-to-viewer';
 import { reprojectLv95ToPoint } from '@/lib/geo/lv95';
 import { metersToMapUnits } from '@/lib/geo/cesium-placement';
 import { bestimmeBezugsebene } from '@/lib/geo/bezugsebene';
+import { useKernLauf } from '@/lib/baurecht-kern/paket';
 import { TERRAIN_OVERLAY_EXPRESS_ID } from '@/lib/geo/terrain-mesh';
 import { drapeLines, drapeSegment, indexTerrain, type Terrain } from '@/lib/geo/drape-lines';
 import { anteil, anzeigeKasten, aufErsetztem, grundriss, ladeUmgebung, TEXT_SWISSTOPO, ueberlappung, type GeladeneUmgebung, type Kasten, type LadeUmgebung, type Pt, type Umrissflaeche } from './umgebungLtplus';
@@ -28,7 +29,7 @@ import { ladeLinienWeit, type WeiteLinien } from './umgebungWeit';
 import { umgebung3dLeeren, umgebung3dSetzen, umgebung3dSignal, useUmgebung3d } from './overlay3d';
 import { GELAENDE_FARBE, gelaendeInLv95 } from './luftbild';
 import { kernGelaendeSetzen } from './kernGelaende';
-import { useUmgebungLegende, type LegendenEintrag } from './umgebungLegende';
+import { LAEDT, useUmgebungLegende, type LegendenEintrag } from './umgebungLegende';
 import { nummernSetzen, schilderAus } from './parzellenNummern';
 import { annotationenZahlSetzen, useAnnotationenUmgebung } from './annotationenAus';
 
@@ -56,7 +57,7 @@ export interface UmgebungDaten {
 
 /** Baulinien und Abstandslinien, je Art eine Farbe (RGB 0–1); die eigene Parzelle und die Nachbarn haben ihre Farbe in overlay3d.ts. */
 export const LINIEN_ARTEN = {
-  verkehrsbaulinien: { name: 'Verkehrsbaulinie', farbe: [0.83, 0.12, 0.2] },
+  verkehrsbaulinien: { name: 'Verkehrsbaulinie', farbe: [0.72, 0.72, 0.76] },   // David 17.12.: grau, rot nur die Überschreitung
   waldabstandslinien: { name: 'Waldabstandslinie', farbe: [0.1, 0.5, 0.2] },
   gewaesserabstandslinien: { name: 'Gewässerabstandslinie', farbe: [0.1, 0.35, 0.85] },
 } as const;
@@ -233,71 +234,98 @@ export function baender(linien: readonly number[], breite = BAND_M): Float32Arra
   }));
 }
 
-/** Wie weit die Schraffur über die eigene Parzelle hinausgeht, und wie weit höchstens von der Linie weg, m. */
-const PUFFER_M = 2.5, TIEF_M = 20;
+/** Tiefe des Schraffurbands, senkrecht zur Linie, m. */
+const TIEF_M = 1.5;
+type Ort = [number, number, number];
+
+/** Punktpaare zu Linienzügen verketten (Enden auf 0,1 m), jede Kette in einer Richtung. */
+function ketten(linien: readonly number[]): Ort[][] {
+  const k = kantenVon(linien);
+  const key = (x: number, z: number) => `${Math.round(x * 10)}:${Math.round(z * 10)}`;
+  const an = new Map<string, number[]>();
+  k.forEach((s, i) => { for (const e of [key(s[0]!, s[2]!), key(s[3]!, s[5]!)]) an.set(e, [...(an.get(e) ?? []), i]); });
+  const weg = new Array<boolean>(k.length).fill(false), aus: Ort[][] = [];
+  const laufe = (i: number, von: string) => {
+    const kette: Ort[] = [];
+    for (let n: number | undefined = i; n !== undefined;) {
+      weg[n] = true;
+      const s = k[n]!, vor = key(s[0]!, s[2]!) === von;
+      const a: Ort = [s[0]!, s[1]!, s[2]!], b: Ort = [s[3]!, s[4]!, s[5]!];
+      if (!kette.length) kette.push(vor ? a : b);
+      const ende = vor ? b : a;
+      kette.push(ende);
+      von = key(ende[0], ende[2]);
+      n = an.get(von)!.find((x) => !weg[x]);
+    }
+    aus.push(kette);
+  };
+  for (const [e, n] of an) if (n.length === 1 && !weg[n[0]!]) laufe(n[0]!, e);
+  k.forEach((s, i) => { if (!weg[i]) laufe(i, key(s[0]!, s[2]!)); });
+  return aus;
+}
 
 /**
- * David 16./17.12.: die Seite einer Linie, auf der nicht gebaut werden darf, grob schraffiert. Die Seite kommt aus der Sperrfläche des
- * Kerns, wo es eine gibt; sonst ist es die vom Gebäude (`bezug`) abgewandte: was man von dort nur über die Linie erreicht. Gezeichnet
- * wird auf der eigenen Parzelle und ${PUFFER_M} m darüber hinaus. Schräge Streifen, je Linienart einmal, ohne Überlappung. Reine Anzeige.
+ * David 16./17.12.: die Seite einer Linie, auf der nicht gebaut werden darf, als 1,5 m breites Band schräg schraffiert, entlang der
+ * GANZEN sichtbaren Linie. Die Seite je Linienzug: aus der Sperrfläche des Kerns, wo sie anliegt; sonst die vom Gebäude (`bezug`)
+ * abgewandte, und liegt eine Linie derselben Art dazwischen (Baulinien beidseits der Strasse, Ufer gegenüber), die zugewandte.
+ * Stellen nahe am Gebäude zählen mehr. Reine Anzeige.
  */
 export function schraffiert(
   linien: readonly number[], parzelle: readonly number[], bezug?: readonly [number, number], sperr: ReadonlyArray<readonly Pt[]> = [],
-  abstand = 1.3, breite = 0.4,
+  abstand = 0.9, breite = 0.3,
 ): Float32Array {
-  const lin = kantenVon(linien), par = kantenVon(parzelle);
-  if (lin.length === 0 || par.length === 0) return new Float32Array();
+  const alle = kantenVon(linien), par = kantenVon(parzelle);
+  if (alle.length === 0 || (!bezug && par.length === 0)) return new Float32Array();
   const [mx, mz] = bezug ?? [par.reduce((s, k) => s + k[0]!, 0) / par.length, par.reduce((s, k) => s + k[2]!, 0) / par.length];
-  const abstandZu = (x: number, z: number, k: readonly number[]) => {
-    const dx = k[3]! - k[0]!, dz = k[5]! - k[2]!, s = Math.max(0, Math.min(1, ((x - k[0]!) * dx + (z - k[2]!) * dz) / (dx * dx + dz * dz || 1)));
-    return { d: Math.hypot(x - k[0]! - dx * s, z - k[2]! - dz * s), y: k[1]! + (k[4]! - k[1]!) * s };
+  /** Wie viele Linien zwischen Gebäude und Punkt liegen (dicht beieinander zählt einmal, die am Punkt selbst nicht). */
+  const dazwischen = (x: number, z: number) => {
+    const rx = x - mx, rz = z - mz, weit = Math.hypot(rx, rz), treffer: number[] = [];
+    for (const k of alle) {
+      const sx = k[3]! - k[0]!, sz = k[5]! - k[2]!, n = rx * sz - rz * sx;
+      if (Math.abs(n) < 1e-9) continue;
+      const u = ((k[0]! - mx) * sz - (k[2]! - mz) * sx) / n, v = ((k[0]! - mx) * rz - (k[2]! - mz) * rx) / n;
+      if (u > 0 && (1 - u) * weit > 1.5 && v >= 0 && v <= 1) treffer.push(u * weit);
+    }
+    return treffer.sort((a, b) => a - b).filter((d, i, a) => i === 0 || d - a[i - 1]! > 0.5).length;
   };
-  const inParzelle = (x: number, z: number) => par.filter((k) => (k[2]! > z) !== (k[5]! > z) && x < k[0]! + ((k[3]! - k[0]!) * (z - k[2]!)) / (k[5]! - k[2]!)).length % 2 === 1;
-  const jenseits = (x: number, z: number) => lin.some((k) => {
-    const rx = mx - x, rz = mz - z, sx = k[3]! - k[0]!, sz = k[5]! - k[2]!, n = rx * sz - rz * sx;
-    if (Math.abs(n) < 1e-9) return false;
-    const u = ((k[0]! - x) * sz - (k[2]! - z) * sx) / n, v = ((k[0]! - x) * rz - (k[2]! - z) * rx) / n;
-    return u >= 0 && u <= 1 && v >= 0 && v <= 1;
-  });
-  /** Höhe, wenn der Punkt schraffiert wird, sonst undefined. */
-  const hier = (x: number, z: number): number | undefined => {
-    if (!inParzelle(x, z) && !par.some((k) => abstandZu(x, z, k).d <= PUFFER_M)) return undefined;
-    let nah = { d: Infinity, y: 0 };
-    for (const k of lin) { const a = abstandZu(x, z, k); if (a.d < nah.d) nah = a; }
-    if (nah.d > TIEF_M) return undefined;
-    // mit Sperrfläche des Kerns genau diese (David 17.12.: nichts darüber hinaus)
-    const gesperrt = sperr.length ? sperr.some((r) => imRing([x, z], r)) : jenseits(x, z);
-    return gesperrt ? nah.y + 0.6 : undefined;
-  };
-  // Streifen 45° schräg zur längsten Strecke (sonst sähen sie wie weitere Linien aus)
-  let lang = 0, w = 0;
-  for (const k of lin) { const l = Math.hypot(k[3]! - k[0]!, k[5]! - k[2]!); if (l > lang) { lang = l; w = Math.atan2(k[5]! - k[2]!, k[3]! - k[0]!); } }
-  const tx = Math.cos(w + Math.PI / 4), tz = Math.sin(w + Math.PI / 4), nx = -tz, nz = tx;
-  const ecken = par.map((k) => [k[0]!, k[2]!] as const);
-  const bereich = (f: (p: readonly [number, number]) => number) => [Math.min(...ecken.map(f)) - PUFFER_M, Math.max(...ecken.map(f)) + PUFFER_M] as const;
-  const [qa, qb] = bereich(([x, z]) => x * nx + z * nz), [la, lb] = bereich(([x, z]) => x * tx + z * tz);
-  // David 17.12.: kein Strich über den Rand: jeder Strich in vier Bahnen, die Enden auf 1 cm an den Rand herangesucht
-  const aus: number[] = [], S = 0.2, STUECK = 5, BAHNEN = 4, bahn = breite / BAHNEN;
-  for (let q = Math.ceil(qa / abstand) * abstand; q <= qb; q += abstand) {
-    for (let j = 0; j < BAHNEN; j++) {
-      const ort = (s: number, seite: number) => [nx * (q + seite) + tx * s, nz * (q + seite) + tz * s] as const;
-      const bei = (s: number) => { const [x, z] = ort(s, (j + 0.5) * bahn); return hier(x, z); };
-      const rand = (drin: number, draussen: number) => { for (let k = 0; k < 5; k++) { const m = (drin + draussen) / 2; if (bei(m) === undefined) draussen = m; else drin = m; } return drin; };
-      let von: { s: number; y: number } | undefined, letzte = { s: la, y: 0 }, schritte = 0;
-      const zeichne = () => {
-        if (!von || letzte.s <= von.s) return;
-        const p = ort(von.s, j * bahn), r = ort(letzte.s, j * bahn), u = ort(letzte.s, (j + 1) * bahn), v = ort(von.s, (j + 1) * bahn);
-        for (const [[x, z], y] of [[p, von.y], [r, letzte.y], [u, letzte.y], [p, von.y], [u, letzte.y], [v, von.y]] as const) aus.push(x, y, z);
-      };
-      for (let s = la; s <= lb + S; s += S) {
-        const y = s <= lb ? bei(s) : undefined;
-        if (y === undefined) {
-          if (von) { const ende = rand(letzte.s, s); letzte = { s: ende, y: letzte.y }; zeichne(); von = undefined; }
-          continue;
-        }
-        if (!von) { const anfang = s > la ? rand(s, s - S) : s; von = { s: anfang, y }; schritte = 0; letzte = { s, y }; continue; }
-        letzte = { s, y };
-        if (++schritte === STUECK) { zeichne(); von = { s, y }; schritte = 0; }
+  const gesperrt = (x: number, z: number) => sperr.some((r) => imRing([x, z], r));
+  const aus: number[] = [], belegt = new Set<string>();
+  for (const kette of ketten(linien)) {
+    const bis = [0];
+    for (let i = 1; i < kette.length; i++) bis.push(bis[i - 1]! + Math.hypot(kette[i]![0] - kette[i - 1]![0], kette[i]![2] - kette[i - 1]![2]));
+    const lang = bis[bis.length - 1]!;
+    if (lang < breite) continue;
+    let i = 1;
+    /** Punkt und Richtung beim Bogenmass s. */
+    const bei = (s: number) => {
+      while (i > 1 && bis[i - 1]! > s) i--;
+      while (i < kette.length - 1 && bis[i]! < s) i++;
+      const a = kette[i - 1]!, b = kette[i]!, l = bis[i]! - bis[i - 1]! || 1, t = (s - bis[i - 1]!) / l;
+      return { p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t] as Ort, tx: (b[0] - a[0]) / l, tz: (b[2] - a[2]) / l };
+    };
+    // welche Seite (+1 = links der Laufrichtung)
+    let stimme = 0;
+    const schritt = Math.max(2, lang / 50);
+    for (let s = Math.min(schritt, lang) / 2; s < lang; s += schritt) {
+      const { p, tx, tz } = bei(s), nx = -tz, nz = tx, gewicht = 1 / (1 + (p[0] - mx) ** 2 + (p[2] - mz) ** 2);
+      const links = gesperrt(p[0] + nx * 0.5, p[2] + nz * 0.5), rechts = gesperrt(p[0] - nx * 0.5, p[2] - nz * 0.5);
+      if (links !== rechts) { stimme += (links ? 1 : -1) * gewicht * 1000; continue; }
+      const weg = (mx - p[0]) * nx + (mz - p[2]) * nz > 0 ? -1 : 1;
+      stimme += (dazwischen(p[0], p[2]) % 2 ? -weg : weg) * gewicht;
+    }
+    const seite = stimme < 0 ? -1 : 1;
+    for (let s = 0; s + breite <= lang; s += abstand) {
+      const a = bei(s), b = bei(s + breite);
+      // dieselbe Linie doppelt (Lauf und ganzes Feld): nur einmal schraffieren
+      const platz = `${Math.round(a.p[0] / 0.6)}:${Math.round(a.p[2] / 0.6)}`;
+      if (belegt.has(platz)) continue;
+      belegt.add(platz);
+      // 45° schräg, sonst sähen die Striche wie weitere Linien aus
+      const dx = (-a.tz * seite + a.tx) * TIEF_M, dz = (a.tx * seite + a.tz) * TIEF_M;
+      const ort = (q: Ort, f: number) => [q[0] + dx * f, q[1] + 0.6, q[2] + dz * f] as const;
+      for (let n = 0; n < 3; n++) {
+        const p = ort(a.p, n / 3), r = ort(b.p, n / 3), u = ort(b.p, (n + 1) / 3), v = ort(a.p, (n + 1) / 3);
+        for (const q of [p, r, u, p, u, v]) aus.push(...q);
       }
     }
   }
@@ -330,79 +358,54 @@ function schneide(poly: readonly P3[], achse: 0 | 1, wert: number, groesser: boo
   return aus;
 }
 
-/**
- * UMG.4: die Teile des Dreiecks ausserhalb des Rechtecks [e0, n0, e1, n1] als Dreiecke (LV95 mit Höhe). Vier Streifen ohne Überlappung:
- * links, rechts, und dazwischen unten und oben. Was ganz auf einer Seite liegt, bleibt, wie es ist; was ganz drin liegt, entfällt.
- */
-export function ausserhalbRechteck(dreieck: readonly [P3, P3, P3], k: readonly [number, number, number, number]): Array<[P3, P3, P3]> {
-  const [e0, n0, e1, n1] = k, alle = (f: (p: P3) => boolean) => dreieck.every(f);
-  if (alle((p) => p[0] <= e0) || alle((p) => p[0] >= e1) || alle((p) => p[1] <= n0) || alle((p) => p[1] >= n1)) return [[...dreieck]];
-  if (alle((p) => p[0] >= e0 && p[0] <= e1 && p[1] >= n0 && p[1] <= n1)) return [];
-  const streifen: Array<Array<[0 | 1, number, boolean]>> = [
-    [[0, e0, false]], [[0, e1, true]],
-    [[0, e0, true], [0, e1, false], [1, n0, false]], [[0, e0, true], [0, e1, false], [1, n1, true]],
-  ];
+/** Der Teil eines Dreiecks (LV95 mit Höhe) im Rechteck [e0, n0, e1, n1], als Dreiecke. */
+export function innerhalbRechteck(dreieck: readonly [P3, P3, P3], [e0, n0, e1, n1]: Kasten): Array<[P3, P3, P3]> {
+  const grenzen: Array<[0 | 1, number, boolean]> = [[0, e0, true], [0, e1, false], [1, n0, true], [1, n1, false]];
+  const poly = grenzen.reduce<P3[]>((p, [achse, wert, gr]) => (p.length ? schneide(p, achse, wert, gr) : p), [...dreieck]);
   const aus: Array<[P3, P3, P3]> = [];
-  for (const s of streifen) {
-    const poly = s.reduce<P3[]>((p, [achse, wert, gr]) => (p.length ? schneide(p, achse, wert, gr) : p), [...dreieck]);
-    for (let i = 1; i + 1 < poly.length; i++) {
-      const [a, b, c] = [poly[0], poly[i], poly[i + 1]];
-      if (Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) > 1e-9) aus.push([a, b, c]);
-    }
+  for (let i = 1; i + 1 < poly.length; i++) {
+    const [a, b, c] = [poly[0], poly[i], poly[i + 1]];
+    if (Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) > 1e-9) aus.push([a, b, c]);
   }
   return aus;
 }
 
-/**
- * Das grosse Gelände als Netz ohne das Rechteck des Mess-TIN: dort zeichnet das Mess-TIN selbst, so sieht es unter dem Haus aus wie ohne
- * grosses Gelände. UMG.4: die Dreiecke am Rand werden genau an der Kante geschnitten; vorher lagen dort beide halbdurchsichtigen
- * Flächen übereinander, und um das Mess-TIN lag ein dunkleres Quadrat (David 3.12.).
- * UMG.6 (DAR.3 A6, «weisse Linie über dem First»): wo der echte Rand des Mess-TIN vom Rechteck abweicht oder die Höhen springen, schien
- * der Hintergrund durch. Darum: ein Dreieck, das nicht ganz unter dem Mess-TIN liegt (Ecken und Schwerpunkt), bleibt ganz; das grosse
- * Gelände liegt GROSS_TIEFER_M tiefer (wo beide übereinander liegen, zeigt sich das Mess-TIN, ohne Flimmern); am echten Rand des
- * Mess-TIN schliesst ein senkrechter Streifen zwischen beiden Höhen die Fuge.
- */
-export const GROSS_TIEFER_M = 0.03;
-/** Die Dreiecke eines TIN-Textes in LV95 (E, N, H je Ecke). */
-const tinDreiecke = (tin: string): number[] => [...tin.matchAll(/\(\(([^()]+)\)\)/g)].flatMap((m) => {
-  const e = m[1].split(',').slice(0, 3).map((t) => t.trim().split(/\s+/).map(Number));
-  return e.length === 3 && e.every((p) => p.length === 3 && p.every(Number.isFinite)) ? e.flat() : [];
-});
-async function grossesNetz(g: GeladeneUmgebung, messTin: string | undefined, ab: Abbildung): Promise<MeshData | undefined> {
+/** Strecken (Punktpaare, Viewer-Lage) auf das konvexe Viereck beschnitten, im Grundriss (x, z). */
+export function imViereck(linien: readonly number[], ecken: ReadonlyArray<readonly [number, number]>): number[] {
+  const sinn = Math.sign(ecken.reduce((s, p, i) => { const q = ecken[(i + 1) % ecken.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0));
+  const aus: number[] = [];
+  for (let i = 0; i + 5 < linien.length; i += 6) {
+    const [x, y, z, x2, y2, z2] = linien.slice(i, i + 6);
+    let t0 = 0, t1 = 1;
+    ecken.forEach((p, k) => {
+      const q = ecken[(k + 1) % ecken.length];
+      const abstand = (px: number, pz: number) => sinn * ((q[0] - p[0]) * (pz - p[1]) - (q[1] - p[1]) * (px - p[0]));   // >= 0: drin
+      const a = abstand(x, z), b = abstand(x2, z2);
+      if (a < 0 && b < 0) t1 = -1;
+      else if (a < 0) t0 = Math.max(t0, a / (a - b));
+      else if (b < 0) t1 = Math.min(t1, a / (a - b));
+    });
+    if (t0 >= t1) continue;
+    const bei = (t: number) => [x + t * (x2 - x), y + t * (y2 - y), z + t * (z2 - z)];
+    aus.push(...bei(t0), ...bei(t1));
+  }
+  return aus;
+}
+
+/** Das grosse Gelände als Netz, auf den Ausschnitt der Anzeige beschnitten. */
+async function grossesNetz(g: GeladeneUmgebung, kasten: Kasten, ab: Abbildung): Promise<MeshData | undefined> {
   const t = g.gelaende;
   if (!t) return undefined;
-  const mess = messTin ? tinDreiecke(messTin) : [];
-  let k: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < mess.length; i += 3) k = [Math.min(k[0], mess[i]), Math.min(k[1], mess[i + 1]), Math.max(k[2], mess[i]), Math.max(k[3], mess[i + 1])];
-  const messGelaende = mess.length ? indexTerrain(Float64Array.from(mess)) : undefined;
-  const unterMess = (e: number, n: number) => !!messGelaende && drapeSegment([e, n, 0, e + 1e-3, n, 0], messGelaende).length > 0;
-  const punkt = (i: number): P3 => [t.punkte[i * 3], t.punkte[i * 3 + 1], t.punkte[i * 3 + 2] - GROSS_TIEFER_M];
-  const punkte: P3[] = Array.from({ length: t.punkte.length / 3 }, (_, i) => punkt(i)), indices: number[] = [];
+  const punkte: P3[] = Array.from({ length: t.punkte.length / 3 }, (_, i): P3 => [t.punkte[i * 3], t.punkte[i * 3 + 1], t.punkte[i * 3 + 2]]), indices: number[] = [];
   for (let i = 0; i < t.indices.length; i += 3) {
     const [a, b, c] = t.indices.subarray(i, i + 3), d = [punkte[a], punkte[b], punkte[c]] as const;
-    const teile = k.every(Number.isFinite) ? ausserhalbRechteck(d, k) : [[...d]];
-    if (teile.length === 1 && teile[0][0] === d[0] && teile[0][1] === d[1] && teile[0][2] === d[2]) { indices.push(a, b, c); continue; }
-    const ganzUnter = d.every((p) => unterMess(p[0], p[1])) && unterMess((d[0][0] + d[1][0] + d[2][0]) / 3, (d[0][1] + d[1][1] + d[2][1]) / 3);
-    if (!ganzUnter) { indices.push(a, b, c); continue; }   // am echten Rand: ganz, sonst bliebe eine Lücke
-    for (const teil of teile) for (const p of teil) { indices.push(punkte.length); punkte.push(p); }   // neue Ecken am Schnitt
+    if (d.every((p) => p[0] >= kasten[0] && p[0] <= kasten[2] && p[1] >= kasten[1] && p[1] <= kasten[3])) { indices.push(a, b, c); continue; }
+    for (const teil of innerhalbRechteck(d, kasten)) for (const p of teil) { indices.push(punkte.length); punkte.push(p); }
   }
-  // der Randstreifen: Kanten des Mess-TIN, die nur ein Dreieck hat, von der tieferen bis zur höheren der beiden Flächen
-  const gross = indexTerrain(Float64Array.from(Array.from({ length: t.indices.length }, (_, j) => punkte[t.indices[j]]).flat()));
-  const hoehe = (e: number, n: number) => drapeSegment([e, n, 0, e + 1e-3, n, 0], gross)[0]?.z0;
-  const kanten = new Map<string, [number, number]>();
-  const name = (o: number) => `${mess[o]},${mess[o + 1]}`;
-  for (let o = 0; o < mess.length; o += 9) for (const [x, y] of [[0, 3], [3, 6], [6, 0]]) {
-    const s1 = name(o + x), s2 = name(o + y), schluessel = s1 < s2 ? `${s1}|${s2}` : `${s2}|${s1}`;
-    if (kanten.has(schluessel)) kanten.delete(schluessel); else kanten.set(schluessel, [o + x, o + y]);
-  }
-  for (const [p, q] of kanten.values()) {
-    const hp = hoehe(mess[p], mess[p + 1]), hq = hoehe(mess[q], mess[q + 1]);
-    if (hp === undefined || hq === undefined) continue;
-    const ecke = (o: number, h: number): P3 => [mess[o], mess[o + 1], h];
-    const [po, pu] = [Math.max(mess[p + 2], hp), Math.min(mess[p + 2], hp) - 0.3], [qo, qu] = [Math.max(mess[q + 2], hq), Math.min(mess[q + 2], hq) - 0.3];
-    for (const e of [ecke(p, po), ecke(q, qo), ecke(q, qu), ecke(p, po), ecke(q, qu), ecke(p, pu)]) { indices.push(punkte.length); punkte.push(e); }
-  }
-  return gelaendeNetz(punkte, indices, ab);
+  // nur die benutzten Ecken, sonst reicht das Netz für «alles zeigen» weiter als das Bild
+  const neu = new Map<number, number>(), benutzt: P3[] = [];
+  const um = indices.map((i) => neu.get(i) ?? (neu.set(i, benutzt.push(punkte[i]) - 1), benutzt.length - 1));
+  return gelaendeNetz(benutzt, um, ab);
 }
 
 /** Entfernt Gelände, Parzellengrenzen und Nachbargebäude (vor jedem Lauf); ein laufendes Zeichnen oder Nachladen bricht ab. */
@@ -457,13 +460,19 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
     const lage = lageImViewer(modelId);
     if (!lage) { ohne('Umgebung', 'das Modell hat keine Georeferenz'); return gruende; }
     const { ab, bodenY, modell } = lage;
-    const netz = d.tin ? await terrainNetz(d.tin, ab) : undefined;
-    const weit = gross && await grossesNetz(gross, netz && d.tin, ab);
-    // UMG.4: die beiden Flächen stossen an der Kante des Mess-TIN aneinander, ohne sich zu überlappen
-    const tin = netz || weit ? gelaende(verbinde([netz, weit].flatMap((m) => (m ? [dreiecke(m)] : [])))) : undefined;
-    const netze: MeshData[] = [netz, weit].flatMap((m) => (m ? [m] : []));
-    const linien = async (ringe: ReadonlyArray<readonly Pt[]>) => (await Promise.all(ringe.map((r) => ringLinien(r, ab, bodenY)))).flat();
     const ringe = (g: ReadonlyArray<{ wkt: string }> | undefined) => (g ?? []).flatMap((x) => ringeAusWkt(x.wkt));
+    // David 17.12.: mit dem nachgeladenen Gelände nur der Ausschnitt «eigene und angrenzende Parzellen», und nur EIN Gelände
+    const kasten = gross ? anzeigeKasten(ringe(d.parzelle), d.nachbarParzellen ?? []) : undefined;
+    const kastenRing: Pt[] | undefined = kasten && [[kasten[0], kasten[1]], [kasten[2], kasten[1]], [kasten[2], kasten[3]], [kasten[0], kasten[3]]];
+    const ecken = kastenRing && (await Promise.all(kastenRing.map(([e, n]) => ab(e, n)))).flatMap((p): Array<[number, number]> => (p ? [[p.x, p.z]] : []));
+    const schnitt = (l: number[]) => (ecken?.length === 4 ? imViereck(l, ecken) : l);
+    const drin = (u: Umrissflaeche) => !kastenRing || anteil(u, kastenRing) >= 0.5;
+    const weit = gross && kasten && await grossesNetz(gross, kasten, ab);
+    const netz = !weit && d.tin ? await terrainNetz(d.tin, ab) : undefined;   // das Mess-TIN nur als Ersatz
+    const flaeche = weit || netz;
+    const tin = flaeche ? gelaende(verbinde([dreiecke(flaeche)])) : undefined;
+    const netze: MeshData[] = flaeche ? [flaeche] : [];
+    const linien = async (ringe: ReadonlyArray<readonly Pt[]>) => (await Promise.all(ringe.map((r) => ringLinien(r, ab, bodenY)))).flat();
     // ohne TIN wie bisher flach auf ±0.00
     const lege = (l: number[], o: { flach?: boolean; weg?: boolean } = {}): Projektion => (tin ? projiziere(l, tin, modell, o) : { linien: l, laenge: 0, aufTin: 0, versatz: 0 });
     const teil = (p: Projektion) => `${p.aufTin.toFixed(1)} von ${p.laenge.toFixed(1)} m`;
@@ -473,7 +482,7 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
     // UMG.4: mit den Liegenschaften des ganzen Geländes alle Parzellen darauf, sonst die angrenzenden des Vorlaufs
     const alle = gross?.linien?.parzellen, mitte = eigeneRinge[0] && innererPunkt(eigeneRinge[0]);
     const nachbarRinge = alle?.length ? alle.filter((r) => !(mitte && imRing(mitte, r))) : (d.nachbarParzellen ?? []);
-    const nachbarnFlach = ohneDoppelte(ohneKanten(await linien(nachbarRinge), eigeneFlach));   // vor dem Teilen: danach haben gleiche Kanten andere Stücke
+    const nachbarnFlach = schnitt(ohneDoppelte(ohneKanten(await linien(nachbarRinge), eigeneFlach)));   // vor dem Teilen: danach haben gleiche Kanten andere Stücke
     if (!nachbarnFlach.length) ohne('Nachbarparzellen', 'im Lauf nicht vorhanden');
     const eigene = lege(eigeneFlach), nachbarn = lege(nachbarnFlach, { weg: !!(alle?.length && weit) });
     if (alle?.length) gruende.push(`Anzeige: ${nachbarRinge.length} Parzellen um die eigene aus dem ganzen Feld des Geländes${weit ? ', nur auf dem Gelände' : ''}`);
@@ -492,13 +501,16 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
     const legende: LegendenEintrag[] = [];
     for (const [art, { name, farbe }] of Object.entries(LINIEN_ARTEN) as Array<[LinienArt, (typeof LINIEN_ARTEN)[LinienArt]]>) {
       const lauf = d.abstandslinien?.[art] ?? [], dazu = gross?.linien?.abstandslinien?.[art] ?? [];
-      const flach = ohneDoppelte(await linienAusWkt([...lauf, ...dazu], ab, bodenY));   // die des Laufs liegen meist auch im ganzen Feld
+      const flach = schnitt(ohneDoppelte(await linienAusWkt([...lauf, ...dazu], ab, bodenY)));   // die des Laufs liegen meist auch im ganzen Feld
       if (!flach.length) continue;
       const p = lege(flach, { weg: !!weit });   // eine Baulinie reicht oft weit über das Gelände hinaus: nur der Teil darauf
       const positions = baender(p.linien);
       if (positions.length) netze.push(netzAus(positions, [...farbe, 1], true));
       // die Baulinie grau, die Abstandslinien in ihrer Farbe
-      const sperr = await Promise.all((d.sperrflaechen?.[art] ?? []).map(async (r) => { const l = await ringLinien(r, ab, bodenY); return Array.from({ length: l.length / 6 }, (_, i): Pt => [l[i * 6]!, l[i * 6 + 2]!]); }));
+      // David 17.12.: die verbotene Seite aus der Fläche des Kerns (Sperrfläche, sonst die nicht bebaubare Fläche), gezeichnet wird nur das Band
+      const anzeigeArt = art === 'waldabstandslinien' ? 'wald' : art === 'gewaesserabstandslinien' ? 'gewaesser' : undefined;
+      const ausAnzeige = (useKernLauf.getState().lauf?.darstellung?.anzeige?.flaechen ?? []).filter((f) => f.art === anzeigeArt).flatMap((f) => f.ringe.slice(0, 1) as unknown as Array<Array<[number, number]>>);
+      const sperr = await Promise.all((d.sperrflaechen?.[art]?.length ? d.sperrflaechen[art]! : ausAnzeige).map(async (r) => { const l = await ringLinien(r, ab, bodenY); return Array.from({ length: l.length / 6 }, (_, i): Pt => [l[i * 6]!, l[i * 6 + 2]!]); }));
       const striche = schraffiert(p.linien, eigeneFlach, bezug, sperr);
       // am Hang auf das Gelände legen (TIN, wo höher das Gelände des Modells), sonst verschwinden Striche darin
       for (let i = 0; tin && i + 2 < striche.length; i += 3) {
@@ -516,6 +528,7 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
     let eigeneAus = 0, ersetztAus = 0;
     for (const f of gross?.gebaeude ?? []) {
       const u = grundriss(f), innen = Math.max(0, ...eigeneRinge.map((r) => anteil(u, r)));
+      if (!drin(u)) continue;
       if (aufErsetztem(u, d.ersetzt)) { ersetztAus++; continue; }
       if (innen > EIGEN_ANTEIL) { eigeneAus++; continue; }
       if (innen > 0.02) gruende.push(`Anzeige: Nachbargebäude ${f.name} liegt zu ${(innen * 100).toFixed(0)} % auf der eigenen Parzelle, gezeichnet`);
@@ -526,7 +539,7 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
       }
       echte.push(u);
     }
-    const umrisse = ringe(d.gebaeude);
+    const umrisse = ringe(d.gebaeude).filter((r) => drin(r.map(([x, y]) => ({ x, y }))));
     const offen = umrisse.filter((r) => !echte.some((u) => ueberlappung(u, r) >= 0.5));
     if (gross?.gebaeude) {
       gruende.push(`Anzeige: ${echte.length} Nachbargebäude mit Höhe und Dach aus swissBUILDINGS3D (${TEXT_SWISSTOPO}), damit ${umrisse.length - offen.length} von ${umrisse.length} AV-Nachbarn; geprüft wird daran nichts`);
@@ -542,10 +555,10 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
     else if (gebaeude.length) gruende.push(`Anzeige: ${gross ? `${offen.length} von ${umrisse.length} Nachbargebäuden` : 'Nachbargebäude'} nur als Grundriss auf dem Gelände (${gross?.gebaeude ? 'in swissBUILDINGS3D nicht gefunden' : 'die Vermessung kennt keine Höhen'}; geprüft wird daran nichts)`);
     if (signal.aborted) return [];   // geleert, während gerechnet wurde
     // UMG.6 (CHK.3 A1): unter dem Modellgelände nur dieses zeigen; erst jetzt, das Gelände der Linien (tin) bleibt ganz
-    const ausgeschnitten = modell ? [netz, weit].reduce((s, m) => s + (m ? unterModellWeg(m, modell) : 0), 0) : 0;
+    const ausgeschnitten = modell ? [flaeche].reduce((s, m) => s + (m ? unterModellWeg(m, modell) : 0), 0) : 0;
     if (ausgeschnitten) gruende.push(`Anzeige: ${ausgeschnitten} Dreiecke des Umgebungsgeländes unter dem Gelände des Modells (IfcSite) weggelassen (nur Bild)`);
     kernGelaendeSetzen(tin ? { tin, ...(modell ? { modell } : {}) } : undefined, modelId);   // DAR.2: dort liegen auch die Linien des Kerns
-    umgebung3dSetzen({ eigene: new Float32Array(eigene.linien), nachbarn: new Float32Array([...nachbarn.linien, ...gebaeude]), gelaende: netz ?? null, weitere: netze.filter((m) => m !== netz) });
+    umgebung3dSetzen({ eigene: new Float32Array(eigene.linien), nachbarn: new Float32Array([...nachbarn.linien, ...gebaeude]), gelaende: flaeche ?? null, weitere: netze.filter((m) => m !== flaeche) });
     // UMG.9 (A4): die IfcAnnotation liegen auf Modellebene; solange die Umgebung gezeichnet ist, nur in der Anzeige aus (UMG.10: aller Modelle)
     const annotationen = gatherModelStores(useViewerStore.getState()).reduce((n, s) => n + (s.store?.getEntitiesByType('IfcAnnotation').length ?? 0), 0);
     annotationenZahlSetzen(annotationen);
@@ -553,7 +566,7 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
     if (weit || gross?.gebaeude) legende.push({ text: `Gelände und Gebäude: ${TEXT_SWISSTOPO} (nur Anzeige)` });
     useUmgebungLegende.getState().setze(legende);
     // UMG.6: die Nummern der Liegenschaften des ganzen Geländes (nur Anzeige)
-    const schilder = gross?.linien?.nummern?.length ? await schilderAus(gross.linien.nummern, ab, bodenY, tin, mitte) : undefined;
+    const schilder = gross?.linien?.nummern?.length ? await schilderAus(gross.linien.nummern.filter((n) => drin(n.ring.map(([x, y]) => ({ x, y })))), ab, bodenY, tin, mitte) : undefined;
     if (!signal.aborted) nummernSetzen('umgebung', schilder);
     // UMG.9: die weggelassenen nennen
     if (schilder?.length || schilder?.ausserhalb) gruende.push(`Anzeige: ${schilder.length} Parzellennummern${schilder.ausserhalb ? ` (${schilder.ausserhalb} ausserhalb des Geländes nicht beschriftet)` : ''} (GIS-ZH, Feld nummer)${schilder.some((x) => x.eigene) ? ', die eigene hervorgehoben' : ''}`);
@@ -574,22 +587,30 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
 }
 
 /**
- * UMG.3: lädt nach dem Urteil das grosse Gelände und die Nachbargebäude mit Dach und zeichnet die Umgebung neu. Gibt die neuen Hinweise
- * zurück; undefined, wenn die Zeichnung inzwischen weg ist (neuer Lauf, Prüfmodus, Modell entfernt) oder nichts zu zeichnen war. Wirft nie.
+ * David 17.12.: holt Gelände, Gebäude, Parzellen und Linien für den Ausschnitt; läuft neben dem Prüfen. Bis zur Zeichnung steht
+ * «Umgebung wird geladen» in der Legende, gezeichnet wird nur einmal. undefined ohne Parzelle.
  */
-export async function umgebungNachladen(modelId: string, d: UmgebungDaten, lade: LadeUmgebung = ladeUmgebung, ladeLinien: (k: Kasten) => Promise<WeiteLinien> = ladeLinienWeit): Promise<string[] | undefined> {
+export function umgebungLaden(d: Pick<UmgebungDaten, 'parzelle' | 'nachbarParzellen'>, lade: LadeUmgebung = ladeUmgebung, ladeLinien: (k: Kasten) => Promise<WeiteLinien> = ladeLinienWeit): Promise<GeladeneUmgebung | undefined> {
   const signal = umgebung3dSignal();
-  const ringe = (g: ReadonlyArray<{ wkt: string }> | undefined) => (g ?? []).flatMap((x) => ringeAusWkt(x.wkt));
-  const kasten = anzeigeKasten(ringe(d.parzelle), [...(d.nachbarParzellen ?? []), ...ringe(d.gebaeude)]);
-  if (!useUmgebung3d.getState().eigene || !kasten) return undefined;
+  const kasten = anzeigeKasten((d.parzelle ?? []).flatMap((x) => ringeAusWkt(x.wkt)), d.nachbarParzellen ?? []);
+  if (!kasten) return Promise.resolve(undefined);
+  useUmgebungLegende.getState().setze([{ text: LAEDT }]);
   const text = (err: unknown) => (err instanceof Error ? err.message.split('\n')[0] : String(err));
-  // UMG.4: Parzellen und Abstandslinien für das ganze Gelände gleichzeitig mit dem Gelände
-  const [geladen, linien] = await Promise.all([
+  return Promise.all([
     lade(kasten, signal).catch((err): GeladeneUmgebung => ({ hinweise: [`Anzeige: nur kleines Gelände, ${text(err)}`] })),
     ladeLinien(kasten).catch((err): WeiteLinien => ({ hinweise: [`Anzeige: Parzellen nur im Feld des Laufs (${text(err)})`] })),
-  ]);
-  if (signal.aborted) return undefined;
-  const gross: GeladeneUmgebung = { ...geladen, linien };
+  ]).then(([geladen, linien]) => ({ ...geladen, linien }));
+}
+
+
+/**
+ * Zeichnet die geladene Umgebung. Gibt die Hinweise zurück; undefined, wenn inzwischen geleert wurde (neuer Lauf, Prüfmodus, Modell
+ * entfernt) oder nichts zu zeichnen war. Wirft nie.
+ */
+export async function umgebungNachladen(modelId: string, d: UmgebungDaten, lade: LadeUmgebung = ladeUmgebung, ladeLinien: (k: Kasten) => Promise<WeiteLinien> = ladeLinienWeit, signal = umgebung3dSignal(), laedt = umgebungLaden(d, lade, ladeLinien)): Promise<string[] | undefined> {
+  const gross = await laedt;
+  if (!gross || signal.aborted) return undefined;
   const gruende = await zeichneUmgebung(modelId, d, gross, signal);
-  return signal.aborted ? undefined : [...gross.hinweise, ...linien.hinweise, ...gruende];
+  if (useUmgebungLegende.getState().eintraege[0]?.text === LAEDT) useUmgebungLegende.getState().setze([]);
+  return signal.aborted ? undefined : [...gross.hinweise, ...(gross.linien?.hinweise ?? []), ...gruende];
 }

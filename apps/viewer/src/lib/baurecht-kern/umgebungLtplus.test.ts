@@ -31,9 +31,11 @@ describe('Umgebung aus LTplus (UMG.3)', () => {
     assert.equal(aufErsetztem(auf, []), false);
   });
 
-  it('Kasten: eigene Parzelle ± 60 m und alles Gezeichnete mit 5 m Rand; ohne Punkte keiner', () => {
-    assert.deepEqual(anzeigeKasten([quadrat(100, 100, 20)], []), [40, 40, 180, 180]);
-    assert.deepEqual(anzeigeKasten([quadrat(100, 100, 20)], [quadrat(170, 90, 40)]), [40, 40, 215, 180]);
+  it('David 17.12.: Ausschnitt = eigene Parzelle ± 15 m und normale Nachbarn ganz; Strassen- und Grossparzellen bestimmen ihn nicht', () => {
+    assert.deepEqual(anzeigeKasten([quadrat(100, 100, 20)], []), [85, 85, 135, 135]);
+    assert.deepEqual(anzeigeKasten([quadrat(100, 100, 20)], [quadrat(130, 90, 20)]), [85, 85, 155, 135]);
+    const strasse: Array<[number, number]> = [[0, 122], [500, 122], [500, 130], [0, 130]];
+    assert.deepEqual(anzeigeKasten([quadrat(100, 100, 20)], [strasse, quadrat(130, 90, 200)]), [85, 85, 135, 135]);
     assert.equal(anzeigeKasten([], []), undefined);
   });
 

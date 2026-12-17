@@ -10,13 +10,14 @@
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { useViewerStore } from '@/store';
+import { LAEDT } from './umgebungLegende';
 import { kernAufLauf } from '@/components/viewer/KernPruefung';
 import { selectPickedGlobalId, toggleGlobalIdInSelection } from '@/components/viewer/viewport-selection';
 import { TERRAIN_OVERLAY_EXPRESS_ID } from '@/lib/geo/terrain-mesh';
 import { useKernLauf } from './paket';
 import type { Vorlauf } from './einKlick';
 import { umgebung3dLeeren, umgebung3dSetzen, useUmgebung3d } from './overlay3d';
-import { ausserhalbRechteck, baender, gelaende, imRing, ohneDoppelte, ohneKanten, projiziere, ringLinien, terrainNetz, umgebungLeeren, umgebungNachladen, UMGEBUNG_HEBEN_M, zeichneUmgebung, type Abbildung, type UmgebungDaten } from './umgebungAnzeige';
+import { innerhalbRechteck, baender, gelaende, imRing, ohneDoppelte, ohneKanten, projiziere, ringLinien, terrainNetz, umgebungLeeren, umgebungNachladen, UMGEBUNG_HEBEN_M, zeichneUmgebung, type Abbildung, type UmgebungDaten } from './umgebungAnzeige';
 import { useUmgebungLegende } from './umgebungLegende';
 import type { GeladeneUmgebung } from './umgebungLtplus';
 import { ontologieAusDateien } from '@/lib/rdf/ontologieAusDateien.testhilfe';
@@ -105,6 +106,8 @@ beforeEach(() => {
 });
 afterEach(() => { (globalThis as { Worker?: unknown }).Worker = echt.Worker; globalThis.fetch = echt.fetch; });
 
+// David 17.12.: mit Netz wird nur einmal gezeichnet, nach dem Laden
+const gezeichnet = async () => { while (useUmgebungLegende.getState().eintraege[0]?.text === LAEDT) await new Promise((r) => setTimeout(r, 10)); await new Promise((r) => setTimeout(r, 0)); };
 const anzeigeHinweise = () => useKernLauf.getState().lauf!.hinweise.filter((h) => h.startsWith('Anzeige'));
 
 describe('Umgebung nach der Prüfung (UMG.1)', () => {
@@ -126,6 +129,7 @@ describe('Umgebung nach der Prüfung (UMG.1)', () => {
 
   it('Ein Klick: Parzelle und Nachbarparzellen aus dem Vorlauf, Nachbargebäude aus der Antwort an den Kern', async () => {
     await kernAufLauf('A', VORLAUF, 0, []);
+    await gezeichnet();
     const a = anzeige();
     assert.equal(a.eigene, 4 * ZAHLEN);
     assert.equal(a.nachbarn, 3 * ZAHLEN + 4 * ZAHLEN);   // eine Nachbarparzelle ohne die gemeinsame Kante, ein Grundriss (das eigene Haus zählt nicht)
@@ -140,6 +144,7 @@ describe('Umgebung nach der Prüfung (UMG.1)', () => {
   it('Geodienste ohne Antwort: nur die Nachbargebäude fehlen', async () => {
     mitGebaeude = false;
     await kernAufLauf('A', VORLAUF, 0, []);
+    await gezeichnet();
     assert.equal(anzeige().nachbarn, 3 * ZAHLEN);
     assert.ok(anzeigeHinweise().some((h) => h.startsWith('Anzeige ohne Nachbargebäude')));
   });
@@ -212,25 +217,13 @@ describe('Projektion auf das TIN (UMG.3)', () => {
   const ebene = (e: number, n: number) => 100 + 2 * e + 3 * n;   // eine schiefe Ebene: die Höhe der neuen Ecken muss darauf liegen
   const ecke = (e: number, n: number) => [e, n, ebene(e, n)] as const;
 
-  it('UMG.4 ausserhalbRechteck: Fläche ohne das Rechteck, keine Überlappung, Höhe auf der Ebene des Dreiecks', () => {
-    const k = [4, 4, 6, 6] as const;
-    for (const d of [[ecke(0, 0), ecke(10, 0), ecke(0, 10)], [ecke(10, 0), ecke(10, 10), ecke(0, 10)], [ecke(5, 3), ecke(7, 5), ecke(5, 7)]] as const) {
-      const teile = ausserhalbRechteck(d, k);
-      const drinnen = flaeche(d) - teile.reduce((s, t) => s + flaeche(t), 0);
-      assert.ok(drinnen >= -1e-9 && drinnen <= 4 + 1e-9, String(drinnen));
-      for (const t of teile) {
-        for (const p of t) nahe(p[2], ebene(p[0], p[1]));
-        const m = [0, 1].map((i) => (t[0][i] + t[1][i] + t[2][i]) / 3);
-        assert.ok(!(m[0] > 4 && m[0] < 6 && m[1] > 4 && m[1] < 6), `Teil im Rechteck: ${m}`);
-      }
-    }
-    // beide Dreiecke zusammen decken das Quadrat 10 × 10 ohne das Rechteck 2 × 2
+  it('David 17.12.: innerhalbRechteck gibt nur den Teil im Ausschnitt, Höhe auf der Ebene des Dreiecks', () => {
+    const k = [4, 4, 6, 6] as [number, number, number, number];
     const beide = [[ecke(0, 0), ecke(10, 0), ecke(0, 10)], [ecke(10, 0), ecke(10, 10), ecke(0, 10)]] as const;
-    nahe(beide.flatMap((d) => ausserhalbRechteck(d, k)).reduce((s, t) => s + flaeche(t), 0), 96);
-    // ganz aussen: bleibt dasselbe Dreieck; ganz drin: entfällt
-    const aussen = [ecke(20, 0), ecke(30, 0), ecke(20, 10)] as const;
-    assert.deepEqual(ausserhalbRechteck(aussen, k), [[...aussen]]);
-    assert.deepEqual(ausserhalbRechteck([ecke(4.5, 4.5), ecke(5.5, 4.5), ecke(5, 5.5)], k), []);
+    const teile = beide.flatMap((d) => innerhalbRechteck(d, k));
+    nahe(teile.reduce((s, t) => s + flaeche(t), 0), 4);
+    for (const t of teile) for (const p of t) nahe(p[2], ebene(p[0], p[1]));
+    assert.deepEqual(innerhalbRechteck([ecke(20, 0), ecke(30, 0), ecke(20, 10)], k), []);
   });
 
   it('gemeinsame Kante: ohneKanten vor dem Teilen nimmt sie ganz weg, die eigene bleibt allein', async () => {
@@ -249,36 +242,10 @@ describe('Projektion auf das TIN (UMG.3)', () => {
   });
 });
 
-describe('Fuge am Rand des Mess-TIN (UMG.6, DAR.3 A6)', () => {
-  it('feines Raster: ganz unter dem Mess-TIN weg, am Rand ganz, 3 cm tiefer; senkrechter Streifen an jeder Randkante', async () => {
-    const { umgebungNachladen: nachladen } = await import('./umgebungAnzeige');
-    const punkte: number[] = [], indices: number[] = [];
-    const E = 2689990, N = 1229980, n = 30;
-    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) punkte.push(E + i, N + j, 510);
-    const k = (i: number, j: number) => i * (n + 1) + j;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) indices.push(k(i, j), k(i + 1, j), k(i + 1, j + 1), k(i, j), k(i + 1, j + 1), k(i, j + 1));
-    const daten: UmgebungDaten = { tin: TIN, parzelle: [{ wkt: wkt(RING) }] };
-    await nachladen('m1', daten, async () => ({ gelaende: { punkte: Float64Array.from(punkte), indices: Uint32Array.from(indices) }, hinweise: [] }), async () => ({ hinweise: [] }));
-    const g = useUmgebung3d.getState().weitere![0];
-    const p = (i: number) => [g.positions[i * 3], g.positions[i * 3 + 1], g.positions[i * 3 + 2]];
-    let eben = 0, senkrecht = 0, flaeche = 0;
-    const ys = new Set<number>();
-    for (let i = 0; i < g.indices.length; i += 3) {
-      const [a, b, c] = [0, 1, 2].map((j) => p(g.indices[i + j]));
-      const f = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) / 2;
-      if (f < 1e-6) senkrecht++; else { eben++; flaeche += f; [a, b, c].forEach((q) => ys.add(Math.round(q[1] * 100) / 100)); }
-    }
-    // weggelassen wird nur, was das Mess-TIN (10 × 10 m) deckt: mindestens die 8 × 8 Quadrate ganz innen, höchstens seine 10 × 10
-    assert.ok(eben >= 2 * n * n - 2 * 10 * 10 && eben <= 2 * n * n - 2 * 8 * 8, String(eben));
-    assert.ok(Math.abs(flaeche - eben / 2) < 0.01 && flaeche + 10 * 10 >= n * n - 0.01, String(flaeche));   // keine Lücke
-    assert.deepEqual([...ys], [9.97]);   // 510 − 500 − 0.03
-    assert.equal(senkrecht, 4 * 2);   // vier Randkanten des Mess-TIN, je zwei Dreiecke
-  });
-});
-
 describe('grosses Gelände und Gebäude nachladen (UMG.3)', () => {
   const PARZELLE = [{ wkt: wkt(RING) }];
-  const DATEN: UmgebungDaten = { tin: TIN, parzelle: PARZELLE, gebaeude: [{ wkt: wkt(NACHBARHAUS) }, { wkt: wkt(NACHBARHAUS.map(([e, n]) => [e + 60, n])) }],
+  // Ein-Punkt-Ringe: spannen den Ausschnitt über das ganze Testfeld auf und zeichnen selbst nichts
+  const DATEN: UmgebungDaten = { tin: TIN, parzelle: PARZELLE, nachbarParzellen: [[[2689905, 1229905]], [[2690195, 1230195]]], gebaeude: [{ wkt: wkt(NACHBARHAUS) }, { wkt: wkt(NACHBARHAUS.map(([e, n]) => [e + 60, n])) }],
     abstandslinien: { verkehrsbaulinien: [{ wkt: '<http://www.opengis.net/def/crs/EPSG/0/2056> LINESTRING (2689990 1230012, 2690400 1230012)' }] } };
   const haus = (x: number, y: number, name: string) => {
     const p = [[0, 0], [5, 0], [5, 5], [0, 5]].flatMap(([dx, dy]) => [x + dx, y + dy, 501]), o = p.map((v, i) => (i % 3 === 2 ? v + 7 : v));
@@ -294,23 +261,14 @@ describe('grosses Gelände und Gebäude nachladen (UMG.3)', () => {
 
   it('alles auf dem grossen Gelände; eigenes Gebäude weg, Nachbar mit Dach, der fehlende nur als Grundriss; Baulinie nur auf dem Gelände', async () => {
     const h = (await umgebungNachladen('m1', DATEN, async () => GROSS, ohneLinien))!;
+    console.log(h.join("\n"));
     const netze = letzte();
     assert.ok(netze.every((m) => m.expressId === netze[0].expressId));
-    assert.deepEqual(netze.map((m) => m.indices.length / 3), [2, netze[1].indices.length / 3, netze[2].indices.length / 3, netze[3].indices.length / 3, 2, 2]);   // David 16.12.: das vierte Netz ist die schattierte Seite der Baulinie   // Mess-TIN, grosses Gelände, Band, Dach, Wand
-    // UMG.6 (A6): ein Dreieck, das nicht ganz unter dem Mess-TIN liegt, bleibt ganz (keine Lücke); hier sind es beide grossen
-    const g = netze[1], p = (i: number) => [g.positions[i * 3], g.positions[i * 3 + 2]];
-    let f = 0;
-    for (let i = 0; i < g.indices.length; i += 3) {
-      const [a, b, c] = [0, 1, 2].map((j) => p(g.indices[i + j]));
-      f += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
-      const m = [0, 1].map((j) => (a[j] + b[j] + c[j]) / 3);
-      }
-    assert.ok(Math.abs(f - 300 * 300) < 0.01, String(f));
-    assert.deepEqual([...new Set(g.color)], [...new Set(netze[0].color)]);   // gleiche Farbe wie das Mess-TIN
+    assert.deepEqual(netze.map((m) => m.indices.length / 3), [2, netze[1].indices.length / 3, netze[2].indices.length / 3, 2, 2]);   // David 17.12.: nur EIN Gelände (ohne Mess-TIN); das dritte Netz ist die schattierte Seite der Baulinie   // Mess-TIN, grosses Gelände, Band, Dach, Wand
     assert.ok(h.some((x) => x.startsWith('Anzeige: 1 Nachbargebäude mit Höhe und Dach') && x.includes('damit 1 von 2 AV-Nachbarn')), h.join('\n'));
     assert.ok(h.some((x) => x.startsWith('Anzeige: 1 bestehende Gebäude auf der eigenen Parzelle ausgeblendet')));
     assert.ok(h.some((x) => x.startsWith('Anzeige: 1 von 2 Nachbargebäuden nur als Grundriss auf dem Gelände (in swissBUILDINGS3D nicht gefunden')), h.join('\n'));
-    assert.ok(h.some((x) => x === 'Anzeige: Verkehrsbaulinie (1): 210.0 von 410.0 m auf dem Gelände'), h.join('\n'));
+    assert.ok(h.some((x) => x === 'Anzeige: Verkehrsbaulinie (1): 210.0 von 210.0 m auf dem Gelände'), h.join('\n'));
     assert.ok(h.some((x) => x.includes('eigene Parzelle 80.0 von 80.0 m')));
     assert.deepEqual(useUmgebungLegende.getState().eintraege.map((e) => e.text), ['Verkehrsbaulinie', 'Gelände und Gebäude: © swisstopo (nur Anzeige)']);
     umgebungLeeren();
@@ -330,7 +288,7 @@ describe('grosses Gelände und Gebäude nachladen (UMG.3)', () => {
     const h = (await umgebungNachladen('m1', DATEN, async () => GROSS, linien))!;
     assert.ok(h.includes('Anzeige: Feld'));
     assert.ok(h.includes('Anzeige: 3 Parzellen um die eigene aus dem ganzen Feld des Geländes, nur auf dem Gelände'), h.join('\n'));
-    assert.ok(h.some((x) => x.startsWith('Anzeige: Verkehrsbaulinie (1, im ganzen Feld 1): 260.0 von 460.0 m')), h.join('\n'));
+    assert.ok(h.some((x) => x.startsWith('Anzeige: Verkehrsbaulinie (1, im ganzen Feld 1): 260.0 von 260.0 m')), h.join('\n'));
     const x = [...useUmgebung3d.getState().nachbarn!].filter((_, i) => i % 3 === 0);
     assert.ok(x.some((v) => v >= 100 && v <= 120));   // die Parzelle weit weg ist da
     assert.ok(x.every((v) => v <= 300));              // die ausserhalb des Geländes nicht

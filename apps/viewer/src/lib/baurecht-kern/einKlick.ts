@@ -27,6 +27,7 @@ import { bPrompts, bZonendatei, leseCheckAntwort, B_SERIE, B_CHECKLISTE_VERSION 
 import { fetchAddressNearPoint } from '@/lib/geo/address-fetch';
 import { AtlasIvhbError } from '@/lib/atlas/ivhbApi';
 import { fetchAtlasUeberChat } from '@/lib/atlas/atlasUeberChat';
+import { beobachte } from './warten';
 import { sha256Hex } from '@/lib/rdf/promptVorlagen';
 import { useViewerStore } from '@/store';
 import { gatherModelStores } from '@/hooks/gatherModelStores';
@@ -138,14 +139,23 @@ export function modellGeladen(): void {
   if (!state.models.get(wahl.modelId)?.geometryResult?.meshes?.length) throw new Error('Das Modell lädt noch (keine Geometrie): warten, bis es fertig geladen ist, dann prüfen.');
 }
 
+const meldung = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** API.1: `f`, bei einem Fehler, den `wiederholen` annimmt, einmal wiederholt. */
+export async function einmalWiederholt<T>(f: () => Promise<T>, wiederholen: (e: unknown) => boolean): Promise<T> {
+  try { return await f(); } catch (e) { if (!wiederholen(e)) throw e; return f(); }
+}
+
 const QUELLEN: Quellen = {
   modell: modellGeladen,
   lv95: resolveAnchorLv95,
-  parzelleText: fetchParcelGeoJsonText,
-  zonen: (ring) => fetchZonesForRing(ring).catch(() => null),
-  gemeinde: (lv95) => fetchGemeindeAt(lv95).then((g) => g.name).catch(() => undefined),
-  adresse: (lv95, egrid) => fetchAddressNearPoint(lv95, { targetEgrid: egrid }).then((a) => a.address).catch(() => undefined),
-  atlas: (adresse, o) => fetchAtlasUeberChat(adresse, { ...o, json: true }),
+  // API.1: Parzelle und Zone ohne Antwort einmal wiederholt; danach ein Fehler mit Dienst und Grund (nicht still «keine Zone»)
+  parzelleText: (lv95) => einmalWiederholt(() => beobachte('Parzelle', 'geo.admin.ch', () => fetchParcelGeoJsonText(lv95)), (e) => /nicht erreichbar/.test(meldung(e)))
+    .catch((e) => { throw /nicht erreichbar/.test(meldung(e)) ? new Error(`Parzelle (geo.admin.ch) nicht erreichbar, einmal wiederholt: ${meldung(e)}`) : e; }),
+  zonen: (ring) => einmalWiederholt(() => beobachte('Zonenplan', 'maps.zh.ch', () => fetchZonesForRing(ring)), () => true)
+    .catch((e) => { throw new Error(`Zonenplan (maps.zh.ch) nicht erreichbar, einmal wiederholt: ${meldung(e)}`); }),
+  gemeinde: (lv95) => beobachte('Gemeinde', 'geo.admin.ch', () => fetchGemeindeAt(lv95)).then((g) => g.name).catch(() => undefined),
+  adresse: (lv95, egrid) => beobachte('Adresse', 'geo.admin.ch', () => fetchAddressNearPoint(lv95, { targetEgrid: egrid })).then((a) => a.address).catch(() => undefined),
+  atlas: (adresse, o) => beobachte('Sollwerte', 'Atlas', () => fetchAtlasUeberChat(adresse, { ...o, json: true })),
   atlasAbstandMs: ATLAS_ABSTAND_MS,
 };
 

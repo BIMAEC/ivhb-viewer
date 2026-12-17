@@ -26,6 +26,8 @@ declare module '@pruefung/baurecht' {
     geodienste?: Partial<Record<GeodienstSchluessel, Geodienst[]>>;
     /** Geodienste ohne Bodenbedeckung, je Schlüssel der Grund (Umgebung.leer); der Kern meldet die Urteile dann in r3 */
     leer?: Partial<Record<GeodienstSchluessel, string>>;
+    /** API.1: Quellen, die auch nach einer Wiederholung nicht antworteten; der Kern macht daraus einen Hinweis und Pruefpaket.ausfaelle */
+    ausfaelle?: QuellenStatus[];
     ohneWaldabstandslinie?: boolean;
     ohneGewaesserabstandslinie?: boolean;
     katasterFlaeche?: string;
@@ -47,12 +49,20 @@ declare module '@pruefung/baurecht' {
     shacl?: { conforms: boolean; meldungen: number };
     schritte: Record<string, { ms: number; tripel?: number }>;
     offen: string[];
+    /** API.1: ausgefallene Quellen (nur bei einem Ausfall) */
+    ausfaelle?: QuellenStatus[];
     /** Nur mit { mitGraph: true }; der Worker liest daraus die Werte der Rückmeldung und schickt das Paket ohne (TS.V10). */
     graph?: {
       regeln?: { getQuads(s: null, p: null, o: null, g: null): Array<{ subject: { value: string }; predicate: { value: string }; object: { value: string } }> };
     };
   }
   export function pruefe(ifc: Uint8Array, kontext: Kontext, optionen?: { mitGraph?: boolean }): Promise<Pruefpaket>;
+  /** API.1: Stand einer Quelle des Kontexts (kontext/ausfall.ts) */
+  export interface QuellenStatus { name: string; dienst: string; status: 'ok' | 'fehler' | 'zeitueberschreitung'; zeit: string; versuche: number; grund?: string }
+  /** API.1: «Geodaten teilweise nicht geladen: … Betroffene Prüfungen sind als nicht prüfbar markiert.»; leer ohne Ausfall */
+  export function ausfallText(ausfaelle: readonly QuellenStatus[]): string;
+  /** API.1: Name je WFS-Ebene für die Anzeige («Baulinien») */
+  export const EBENE_NAME: Record<keyof typeof EBENEN, string>;
   export function comunicaZahlenWieOxigraph(decimalLiteral: unknown): void;
   export function comunicaDoubleWieOxigraph(doubleLiteral: unknown): void;
   /** TS.I13: alle Angleichungen von Comunica in der Reihenfolge des Kerns, dann eine QueryEngine (src/browser.ts); nur in lib/baurecht-kern/comunicaMessen.ts */
@@ -184,6 +194,8 @@ declare module '@pruefung/baurecht' {
   export function hrefJeKachel(features: ReadonlyArray<{ id: string; assets: Record<string, { href: string }> }>, ek: number, nk: number): string | undefined;
   export function aufZentimeter(z: ArrayLike<number>): number[];
   export function terrainStac(umrisse: string[], w: { nachWgs84: (e: number, n: number) => number[]; geotiff: unknown }): Promise<string>;
+  /** API.1: STAC und Kacheln um den Kasten vorab holen und merken; wirft nie */
+  export function terrainVorwaermen(kasten: readonly [number, number, number, number], w: { nachWgs84: (e: number, n: number) => number[]; geotiff: unknown }): Promise<void>;
   // zonendatei.ts
   export function zonendateiFuer(dateien: ReadonlyArray<readonly [string, string, string] | string>, gemeinde: string | undefined, code: string | undefined):
     { gemeinde: string; code: string; text: string } | undefined;

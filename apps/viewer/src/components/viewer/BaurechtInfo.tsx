@@ -34,6 +34,7 @@ export function BaurechtAbout() {
         <Ext href="https://github.com/BIMAEC/IVHB-IFC-Checker">Prüfpaket und CLI</Ext>
         <Ext href="https://github.com/BIMAEC/IFC-LITE-IVHB-Pr-fer">Viewer</Ext>
         <Ext href="https://w3id.org/ivhb">Ontologie</Ext>
+        <Ext href="https://www.ifclite.com/">ifc-lite (Original von LTplus, im Browser)</Ext>
       </div>
       <p className="text-center text-xs text-muted-foreground">
         Lizenzen: Ontologie CC BY 4.0, Prüfkern MIT, Viewer MPL-2.0 (Fork von ifc-lite).

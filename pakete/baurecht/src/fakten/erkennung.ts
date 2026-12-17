@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // Erzeugt mit tools/zielbild/erkennung-uebersetzen.mjs aus ontologie/werkzeug/erkennung.ttl und zuerich.ttl – nicht von Hand ändern.
-// sha256 der TTL (ohne CR) 6bd2dfaed7f6a317db63a393a57ee476b7ab3b58669ca60fabdb4f87e16eb337. Die Regeln mit ivhba:ziel, die fakten.ts ausführt; Bedeutung der Felder: erkennung.ttl.
-export const ERKENNUNG_SHA256 = '6bd2dfaed7f6a317db63a393a57ee476b7ab3b58669ca60fabdb4f87e16eb337';
+// sha256 der TTL (ohne CR) 69affcc2c4255cda605ecceb4e467fd41183de12f955ae0468cb777d144f7758. Die Regeln mit ivhba:ziel, die fakten.ts ausführt; Bedeutung der Felder: erkennung.ttl.
+export const ERKENNUNG_SHA256 = '69affcc2c4255cda605ecceb4e467fd41183de12f955ae0468cb777d144f7758';
 /** Eine Abbildung: IFC-Angabe -> Ist-Graph. funktion = Name einer Funktion in fakten.ts (FUNKTION). */
 export interface ErkAbbildung {
   id: string; facette?: string; name?: string; beziehung?: string; klasse?: string[]; nurFuer?: string[]; praedikat?: string[];

@@ -47,6 +47,22 @@ export * from './kontext/bodenbedeckung.ts';
 export * from './kontext/zonendatei.ts';
 export * from './kontext/nachbarn.ts';
 export * from './kontext/live.ts';
+export * from './kontext/ausfall.ts';
+import { artVon, ausfallText, grundAusfall, type QuellenStatus } from './kontext/ausfall.ts';
+/** API.1: Masse, deren Urteil ohne Terrain gleich bleibt (an A–E und den 6 Modellen des Prüfdurchlaufs geprüft, docs/api1.md). Fällt das
+ *  Terrain aus, sind alle anderen «nicht prüfbar»: AZ, Gewerbeanteil und Gebäudelänge hängen über die Geschosse (Untergeschoss) und den
+ *  Umriss (§ 2c ABV) vom Terrain ab, ohne dass sie in MASSE_AUS_TERRAIN stehen. */
+export const OHNE_TERRAIN_GLEICH: readonly string[] = ['lichteHoehe', 'lichteHoeheHalbeFlaeche', 'gewaesserraumUeberschneidung'];
+function ohneTerrainAusfall(urteile: readonly Urteil[], r3: readonly R3[], grund: string): { urteile: Urteil[]; r3: R3[] } {
+  const weg = urteile.filter((u) => !OHNE_TERRAIN_GLEICH.includes(u.mass));
+  const da = new Set(r3.map((x) => `${x.fokus}|${x.mass}`));
+  const neu = weg.filter((u) => !da.has(`${u.fokus}|${u.mass}`) && da.add(`${u.fokus}|${u.mass}`)).map((u) => ({ fokus: u.fokus, grund, mass: u.mass }));
+  return { urteile: urteile.filter((u) => OHNE_TERRAIN_GLEICH.includes(u.mass)), r3: [...r3, ...neu] };
+}
+
+/** API.1: Terrain fern jedes Modells (Südwestecke des LV95-Bereichs), wenn swissALTI3D nicht antwortet: es deckt kein Gebäude */
+const TERRAIN_FERN = 'TIN Z (((2480000 1070000 0, 2480001 1070000 0, 2480000 1070001 0, 2480000 1070000 0)))';
+import { NICHT_ERREICHBAR } from './kontext/umgebung.ts';
 export { materialisiere, rezeptElemente, tinWkt, tinGeom } from './geometrie/index.ts';
 export { netzeAusLite, schichtenAusLite, karteAusLite } from './geometrie/lite.ts';
 export { messe } from './messen/messe.ts';
@@ -57,8 +73,8 @@ export { leseCheckAntwort, normalisiereWert, zoneTtl, ATLAS_QUELLE, rendernPlatz
 export { ontologieIndex, indexAusQuads, begriffHinweise, ontologieTexte, pruefeZonendatei, freigabeDateien, GRENZEN as ZONEN_GRENZEN, type Bericht as ZonenBericht, type Meldung as ZonenMeldung, type FehlenderBegriff } from './zonen/validator.ts';
 // TS.I13: Einstieg Browser/Viewer, Comunica mit allen Angleichungen an einer Stelle (auch cli/umgebung.mjs)
 export { comunicaMitAngleichungen, pruefeImBrowser, type ComunicaTeile, type BrowserWerkzeuge, type BrowserKontext } from './browser.ts';
-export { r3OhneGeodienst, MASSE_AUS_GEODIENST, r3OhneTerrain, MASSE_AUS_TERRAIN, GRUND_TERRAIN, meldungenZonenLage, ZONE_ANTEIL_MIN, type ZonenLage } from './pruefen/leer.ts';
-import { r3OhneGeodienst, r3OhneTerrain, r3OhneIsExternal, hinweiseOhneSeiten, hinweiseAzGegencheck, meldungenZonenLage, type ZonenLage } from './pruefen/leer.ts';
+export { r3OhneGeodienst, MASSE_AUS_GEODIENST, r3OhneQuelle, MASSE_AUS_LINIE, r3OhneTerrain, MASSE_AUS_TERRAIN, GRUND_TERRAIN, meldungenZonenLage, ZONE_ANTEIL_MIN, type ZonenLage } from './pruefen/leer.ts';
+import { r3OhneGeodienst, r3OhneQuelle, r3OhneTerrain, r3OhneIsExternal, hinweiseOhneSeiten, hinweiseAzGegencheck, meldungenZonenLage, type ZonenLage } from './pruefen/leer.ts';
 export { hoehenbezugHinweis, HOEHENBEZUG_LEER, HOEHENBEZUG_LHN95 } from './pruefen/hoehenbezug.ts';
 import { hoehenbezugHinweis } from './pruefen/hoehenbezug.ts';
 import { begriffHinweise, indexAusQuads } from './zonen/validator.ts';
@@ -112,6 +128,8 @@ export interface Kontext {
   /** Geodienste, die leer blieben, je Schlüssel der Grund (umgebungHolen.leer, z. B. «Geodienst lieferte keine Bodenbedeckung»,
    *  «Geodienst nicht erreichbar»); die betroffenen Urteile stehen dann in r3 mit diesem Grund (pruefen/leer.ts) */
   leer?: Partial<Record<GeodienstSchluessel, string>>;
+  /** API.1: Quellen, die auch nach einer Wiederholung nicht antworteten; kommen als Hinweis und als `ausfaelle` ins Prüfpaket */
+  ausfaelle?: import('./kontext/ausfall.ts').QuellenStatus[];
   /** ERS.2: projektierte Linien und Flächen (Rechtsstatus laufendeAenderung…); nur Hinweise, kein Urteil */
   projektiert?: Projektiert[];
   /** Wald- oder Gewässerabstandslinien: Ebene da, keine Linie in Kraft */
@@ -150,6 +168,8 @@ export interface Pruefpaket {
   schritte: Record<string, { ms: number; tripel?: number }>;
   /** Schritte, die noch nicht verdrahtet sind oder denen eine Eingabe fehlte */
   offen: string[];
+  /** API.1: ausgefallene Quellen (nur bei einem Ausfall) */
+  ausfaelle?: import('./kontext/ausfall.ts').QuellenStatus[];
   graph?: { fakten: FaktenStore; regeln?: RegelStore; messen?: unknown[] };
 }
 
@@ -185,9 +205,24 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
   const terrainHinweise: string[] = [];
   let umrisseDesKerns: string[] = [];   // ERS.2: für die Hinweise zu den projektierten Linien
   const kt = kontext.terrain;
+  // API.1: ohne Antwort (auch nach einer Wiederholung) geht die Prüfung ohne Terrain weiter: ein Terrain fern des Modells, das kein
+  // Gebäude deckt; dann gilt der bestehende Weg «Terrain deckt das Gebäude nicht» (r3OhneTerrain) mit dem Grund des Ausfalls.
+  let terrainAusfall: QuellenStatus | undefined;
   const terrain = kt && (async (umrisse: string[]) => {
     umrisseDesKerns = umrisse;
-    const r = await kt(umrisse);
+    const hole = async () => { const x = await kt(umrisse); if ((typeof x === 'string' ? x : x.tin) === '') throw new Error('kein Terrain (leer)'); return x; };
+    let r: Awaited<ReturnType<typeof kt>>;
+    try { r = await hole(); }
+    catch (e1) {
+      let e = e1;
+      if ((e1 as Error)?.name !== 'KontextNichtPruefbar') { try { r = await hole(); e = undefined; } catch (e2) { e = e2; } }   // live: schon wiederholt
+      if (e !== undefined) {
+        terrainAusfall = { name: 'Terrain swissALTI3D', dienst: 'data.geo.admin.ch', status: artVon(e), zeit: new Date().toISOString(), versuche: 2,
+          grund: e instanceof Error ? e.message : String(e) };
+        return TERRAIN_FERN;
+      }
+    }
+    r = r!;
     if (typeof r === 'string') return r;
     for (const h of r.hinweise ?? []) if (!terrainHinweise.includes(h)) terrainHinweise.push(h);
     return r.hoehenbezug?.length ? { tin: r.tin, hoehenbezug: r.hoehenbezug } : r.tin;   // ivhb:hoehenbezug am Terrain
@@ -200,6 +235,7 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
   let mess: MusterStore | undefined, messgraph: 'ts' | 'python' | 'keiner' = 'keiner', messweg: 'v1' | 'v2' | undefined;
   let messQuads: unknown[] | undefined;
   const leer: Partial<Record<GeodienstSchluessel, string>> = { ...kontext.leer };
+  const ausfallNachbarn: QuellenStatus[] = [];
   let ohneTerrain: string[] = [];
   let ohneIsExternal: Array<[string, string[]]> = [];
   let nachbarHinweise: string[] = [];
@@ -214,7 +250,10 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
     const n3 = w.n3 as unknown as N3Messen;
     const r = await messeModell({ n3, lite: kontext.ifclite, store, fakten: alsQuads(kontext.rdf.fabrik, f.liste) as never, kontext,
       ontologie: kontext.ontologie, werkzeuge: kontext.messen, wasm: kontext.wasm, terrain, nachbarn: kontext.nachbarn, modell: kontext.modell ?? 'modell', zonen: kontext.zonen });
-    if (r.nachbarnLeer) leer.avGebaeude = r.nachbarnLeer;
+    if (r.nachbarnLeer === NICHT_ERREICHBAR) {   // API.1: Nachbarsuche ohne Antwort (zweimal): Quelle mit Grund, als Ausfall
+      const s: QuellenStatus = { name: 'Nachbargebäude (Bodenbedeckung)', dienst: 'maps.zh.ch', status: 'fehler', zeit: new Date().toISOString(), versuche: 2, grund: 'keine Antwort' };
+      ausfallNachbarn.push(s); leer.avGebaeude = grundAusfall(s);
+    } else if (r.nachbarnLeer) leer.avGebaeude = r.nachbarnLeer;
     nachbarHinweise = r.nachbarnHinweise ?? [];   // ERS.1: Ersatzbau
     ohneTerrain = r.messgraph.ohneTerrain;
     ohneIsExternal = r.messgraph.ohneIsExternal ?? [];
@@ -251,7 +290,8 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
     const daten = pruefEingang(df, mess, zonen as never, kontext.modell ?? 'modell', {
       katasterFlaeche: kontext.katasterFlaeche, gruenflaeche: kontext.gruenflaeche,
       ohneWaldabstandslinie: kontext.ohneWaldabstandslinie, ohneGewaesserabstandslinie: kontext.ohneGewaesserabstandslinie,
-    }, pruefEigenschaften(onto.quads as never), undefined, [...new Set(onto.quads.filter((q) => IVHBA_ANZEIGE.includes(q.predicate.value)).map((q) => q.subject.value))]);
+    }, pruefEigenschaften(onto.quads as never), undefined, [...new Set(onto.quads.filter((q) => IVHBA_ANZEIGE.includes(q.predicate.value)
+      || (q.predicate.value === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' && /^https:\/\/w3id\.org\/ivhb\/ableitung#\w+Anzeige$/.test(q.subject.value))).map((q) => q.subject.value))]);
     schritt('pruefeingang', daten.length);
     const p = await pruefeRegeln(w, onto, daten as never);
     schritt('regeln_shacl', p.graph.size);
@@ -273,7 +313,10 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
     if (!index) { index = indexAusQuads(onto.quads as never); begriffIndexMerken.set(onto, index); }
     paket.hinweise = [...paket.hinweise, ...begriffHinweise(kontext.zonen, index, w.n3.Parser as never)];
     if (Object.keys(leer).length) paket.r3 = [...paket.r3, ...r3OhneGeodienst(df, p.graph as unknown as MusterStore, e.urteile, leer)];
-    if (ohneTerrain.length) Object.assign(paket, r3OhneTerrain(df, p.graph as unknown as MusterStore, paket.urteile, paket.r3, ohneTerrain, kontext.geodienste));
+    if (Object.keys(leer).length) Object.assign(paket, r3OhneQuelle(df, p.graph as unknown as MusterStore, paket.urteile, paket.r3, leer));   // API.1
+    if (ohneTerrain.length) Object.assign(paket, r3OhneTerrain(df, p.graph as unknown as MusterStore, paket.urteile, paket.r3, ohneTerrain, kontext.geodienste,
+      terrainAusfall ? grundAusfall(terrainAusfall) : undefined));
+    if (terrainAusfall) Object.assign(paket, ohneTerrainAusfall(paket.urteile, paket.r3, grundAusfall(terrainAusfall)));
     if (ohneIsExternal.length) paket.r3 = r3OhneIsExternal(paket.r3, ohneIsExternal);
     if (ohneSeiten) paket.hinweise = [...paket.hinweise, ...hinweiseOhneSeiten(ohneSeiten)];
     const azh = hinweiseAzGegencheck(paket.urteile, azGegencheck);
@@ -287,6 +330,9 @@ export async function pruefeStore(store: LiteStore, kontext: Kontext, optionen: 
       paket.hinweise = [...paket.hinweise, ...ph.map((text) => ({ fokus: '', text }))];
     }
   }
+  // API.1: ausgefallene Quellen als ein Hinweis über dem Ergebnis; ohne Ausfall nichts
+  const ausfaelle = [...(kontext.ausfaelle ?? []), ...ausfallNachbarn, ...(terrainAusfall ? [terrainAusfall] : [])].filter((s) => s.status !== 'ok');
+  if (ausfaelle.length) { paket.ausfaelle = ausfaelle; paket.hinweise = [{ fokus: '', text: ausfallText(ausfaelle) }, ...paket.hinweise]; }
   if (optionen.mitGraph && !paket.graph) paket.graph = { fakten: faktenGraph };
   const hb = hoehenbezugHinweis(f.hoehenbezug);                                  // TS.H2: nur ein Hinweis, Urteile bleiben
   if (hb) paket.hinweise = [...paket.hinweise, hb];

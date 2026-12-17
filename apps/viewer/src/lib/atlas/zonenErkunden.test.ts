@@ -16,7 +16,7 @@ import { Parser } from 'n3';
 import * as kern from '@pruefung/baurecht';
 import { checklistenElemente } from './atlasCheckliste';
 import {
-  antwortenJson, beantwortet, freigabeMoeglich, freigeben, frageLaeufe, richtigMoeglich, vergleiche, wertVonEingabe, zaehle, zaehleBestaetigt,
+  antwortenJson, beantwortet, bzoUnvollstaendig, fehlendeTeile, grundVon, freigabeMoeglich, freigeben, frageLaeufe, richtigMoeglich, vergleiche, wertVonEingabe, zaehle, zaehleBestaetigt,
   type AtlasAbfrage, type Bestaetigung, type Lauf,
 } from './zonenErkunden';
 import { vergleichsquellen } from './zonenErkundenQuellen';
@@ -64,7 +64,7 @@ describe('Neue Zone erkunden: Läufe und Übereinstimmung', () => {
     assert.equal(zeilen[0].klasse, 'uneinig');
     const z = zaehle(zeilen, laeufe);
     assert.equal(z.punkte, zeilen.length);
-    assert.equal(z.einig + z.mehrheit + z.uneinig, z.punkte);
+    assert.equal(z.einig + z.mehrheit + z.uneinig + z.ohne, z.punkte); // «ohne»: Punkte, die kein Lauf nennt
     assert.equal(z.uneinig, 1); // grenzabstand_klein
     const fh = zeilen.find((x) => x.punkt === 'fassadenhoehe')!;
     assert.equal(fh.klasse, 'mehrheit'); // 2 von 3 gleich
@@ -72,7 +72,7 @@ describe('Neue Zone erkunden: Läufe und Übereinstimmung', () => {
     assert.equal(z.mehrheit, 1); // fassadenhoehe
   });
 
-  it('ein fehlgeschlagener Lauf wird nicht wiederholt und zählt nicht; der Nenner sinkt', async () => {
+  it('ein abgebrochener Lauf wird nicht wiederholt; er zählt nur für die beantworteten Teile', async () => {
     let aufrufe = 0;
     const laeufe = await frageLaeufe(PROMPTS, async (p, i) => {
       aufrufe++;
@@ -83,7 +83,8 @@ describe('Neue Zone erkunden: Läufe und Übereinstimmung', () => {
     assert.deepEqual(laeufe.map((l) => l.gelesen), [true, false, true]);
     assert.match(laeufe[1].grund ?? '', /Zu viele Anfragen/);
     const zeilen = vergleiche(laeufe);
-    assert.ok(zeilen.every((z) => z.von === 2));
+    assert.deepEqual([...new Set(zeilen.map((z) => z.von))].sort(), [2, 3]); // Punkte aus Teil 1 hat auch Lauf 2
+    assert.equal(fehlendeTeile(laeufe), 'Teil 2/3 in einzelnen Läufen ohne Antwort');
     assert.equal(zaehle(zeilen, laeufe).gelesen, 2);
   });
 
@@ -92,6 +93,29 @@ describe('Neue Zone erkunden: Läufe und Übereinstimmung', () => {
     assert.deepEqual(laeufe.map((l) => l.gelesen), [false, false, true]);
     assert.match(laeufe[0].grund ?? '', /keine Punkte \(Adresse nicht gefunden\)/);
     assert.match(laeufe[1].grund ?? '', /keine lesbare Antwort/);
+  });
+
+  it('BZO nur auszugsweise: unbeantwortete Teile sind «ohne», nie einig; Grund in voller Länge', async () => {
+    const fehler = `Die BZO liegt nur auszugsweise vor. ${'Eine vollständige Suche ist nicht möglich. '.repeat(4)}`;
+    const laeufe = await frageLaeufe(PROMPTS, async (p, i) => (i.teil === 1 ? abfrage(p, i) : JSON.stringify({ punkte: [], fehler })));
+    const zeilen = vergleiche(laeufe);
+    const z = zaehle(zeilen, laeufe);
+    assert.equal(z.einig + z.mehrheit + z.uneinig + z.ohne, z.punkte);
+    assert.ok(z.ohne > 0 && z.einig > 0);
+    assert.ok(zeilen.filter((x) => x.klasse === 'ohne').every((x) => !richtigMoeglich(x)));
+    assert.equal(fehlendeTeile(laeufe), 'Teil 2/3 in allen Läufen ohne Antwort');
+    assert.equal(grundVon({ ...laeufe[0], grund: 'abgeschnitten' }), `Teil 2: ${fehler}`);
+    assert.equal(bzoUnvollstaendig(laeufe), true);
+    // nur ein Lauf antwortet: 1/1 ist nie «einig»
+    const einer = await frageLaeufe(PROMPTS, async (p, i) => (i.lauf === 1 ? abfrage(p, i) : JSON.stringify({ punkte: [], fehler })));
+    const e = zaehle(vergleiche(einer), einer);
+    assert.equal(e.einig, 0);
+    assert.ok(e.mehrheit > 0);
+    // gar keine Antwort: nichts ist einig
+    const nichts = await frageLaeufe(PROMPTS, async () => JSON.stringify({ punkte: [], fehler }));
+    const n = zaehle(vergleiche(nichts), nichts);
+    assert.equal(n.einig, 0);
+    assert.equal(n.ohne, n.punkte);
   });
 
   it('Quellen: IVHB-Begriff und Kanton aus der Ontologie', () => {

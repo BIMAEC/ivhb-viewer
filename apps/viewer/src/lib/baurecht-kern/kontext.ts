@@ -65,6 +65,17 @@ export interface KachelBild {
 /** Terrain-Rückruf für den Kern: terrainStac des Kerns mit proj4 (LV95 -> WGS84) und geotiff.js aus dem Viewer.
  *  KT.2: mit `ring` (Parzelle in LV95) umfasst der Kasten Parzelle und Baukörper (Rand wie bisher), wie der Live-Kontext der CLI
  *  (pakete/baurecht/src/kontext/live.ts, KT.1); so misst der Kern Hangneigung und Falllinie über das Grundstück gleich wie die CLI. */
+/** API.1 (GRZ.1): Rand um die Parzelle für den Vorabruf; das Terrain der Prüfung (Parzelle und Baukörper ± 6 m) liegt darin, dann nimmt
+ *  terrainStac die gemerkte STAC-Antwort und die geöffneten Kacheln. */
+const VORAB_RAND_M = 30;
+/** API.1 (GRZ.1): STAC und Kacheln um die Parzelle holen, sobald die Parzelle bekannt ist, parallel zu Umgebung und Rezepten. Wirft nie. */
+export async function terrainVorwaermen(ring: ReadonlyArray<readonly [number, number]>): Promise<void> {
+  if (!ring.length) return;
+  const es = ring.map((p) => p[0]), ns = ring.map((p) => p[1]);
+  const kasten: [number, number, number, number] = [Math.min(...es) - VORAB_RAND_M, Math.min(...ns) - VORAB_RAND_M, Math.max(...es) + VORAB_RAND_M, Math.max(...ns) + VORAB_RAND_M];
+  try { await kern.terrainVorwaermen(kasten, { nachWgs84: (e, n) => proj4(kern.LV95_PROJ4, 'WGS84', [e, n]), geotiff: await import('geotiff') }); } catch { /* nur Vorabruf */ }
+}
+
 export async function terrainStac(umrisse: string[], ring?: ReadonlyArray<readonly [number, number]>): Promise<string> {
   const mit = ring?.length ? [...umrisse, `POLYGON((${ring.map(([e, n]) => `${e} ${n}`).join(', ')}))`] : umrisse;
   return kern.terrainStac(mit, { nachWgs84: (e, n) => proj4(kern.LV95_PROJ4, 'WGS84', [e, n]), geotiff: await import('geotiff') });

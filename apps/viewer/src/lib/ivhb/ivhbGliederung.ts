@@ -461,7 +461,8 @@ function kapitelAusPaket(
       const s = !l && u.mass === 'fassadenHoehe' ? seiten.find((x) => x.fokus === u.fokus && x.bruestung === true) : undefined;
       if (s?.von && s.nach) {
         const opB = opDes(u);
-        return [{ fokus: u.fokus, von: s.von, nach: s.nach, laenge: u.ist, ...(u.grenze !== undefined ? { soll: u.grenze } : {}), ...(opB ? { op: opB } : {}), ok: !u.verletzt, bisBruestung: true, text: `${mass(u.ist, 'm')} bis Oberkante Brüstung${u.grenze !== undefined ? ` (${opB ?? 'max'} ${mass(u.grenze, 'm')})` : ''}` }];
+        const zb = d?.zusammensetzung?.[`${u.mass} ${u.fokus}`];   // David 17.12.: den Zuschlag auch an den Brüstungsseiten nennen
+        return [{ ...(zb ? { zusammen: `Zuschlag ${zahl2(zb.zuschlag)} + Grundwert ${zahl2(zb.basis)}` } : {}), fokus: u.fokus, von: s.von, nach: s.nach, laenge: u.ist, ...(u.grenze !== undefined ? { soll: u.grenze } : {}), ...(opB ? { op: opB } : {}), ok: !u.verletzt, bisBruestung: true, text: `${mass(u.ist, 'm')} bis Oberkante Brüstung${u.grenze !== undefined ? ` (${opB ?? 'max'} ${mass(u.grenze, 'm')})` : ''}` }];
       }
       if (!l) return [];
       // an Überschreitung of 0 has no line of its own: the Abstand of the nearest Seite, said so
@@ -470,7 +471,7 @@ function kapitelAusPaket(
       // KOR.4 (David 11.12.): je Seite nur die Linie des Urteils; die lotrechte Messung ohne Urteil wird nicht gezeichnet
       const op = opDes(u);
       const zs = d?.zusammensetzung?.[`${u.mass} ${u.fokus}`];
-      return [{ ...(zs ? { zusammen: `${zahl2(zs.zuschlag)} + ${zahl2(zs.basis)}` } : {}), fokus: u.fokus, von: l.von, nach: l.nach, laenge: u.ist, ...(u.grenze !== undefined ? { soll: u.grenze } : {}), ...(op ? { op } : {}), ok: !u.verletzt, ...(u.mass === 'grenzAbstandEcke' ? { ecke: true as const } : {}), ...(l.lotrecht ? { lotrecht: l.lotrecht } : {}) }];
+      return [{ ...(zs ? { zusammen: `Zuschlag ${zahl2(zs.zuschlag)} + Grundwert ${zahl2(zs.basis)}` } : {}), fokus: u.fokus, von: l.von, nach: l.nach, laenge: u.ist, ...(u.grenze !== undefined ? { soll: u.grenze } : {}), ...(op ? { op } : {}), ok: !u.verletzt, ...(u.mass === 'grenzAbstandEcke' ? { ecke: true as const } : {}), ...(l.lotrecht ? { lotrecht: l.lotrecht } : {}) }];
     });
   /** DAR.1: the Seiten of the Urteile that have no line. */
   const orte = (us: readonly PaketUrteil[]): IvhbPunkt['orte'] =>

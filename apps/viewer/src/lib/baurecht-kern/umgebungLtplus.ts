@@ -19,7 +19,9 @@ export const TEXT_SWISSTOPO = '© swisstopo';
 /** Rasterweite des Anzeige-Geländes, m. 1 m: ein Feld von 170 m gibt rund 58 000 Dreiecke (0.5 m: 230 000). */
 export const ANZEIGE_RASTER_M = 1;
 /** GIS-Feld des Laufs: eigene Liegenschaft ± 60 m (wie RAND_M der Geodienste). */
-export const FELD_RAND_M = 60;
+export const FELD_RAND_M = 15;
+/** Grösser oder länger zählt als Strassen- oder Grossparzelle und bestimmt den Ausschnitt nicht. */
+const NACHBAR_FLAECHE = 3, NACHBAR_LAENGE_M = 60;
 /** Rand um alles Gezeichnete, m. */
 const RAND_M = 5;
 /** Nach dieser Zeit bleibt es bei der kleinen Anzeige. */
@@ -36,12 +38,15 @@ export interface GeladeneUmgebung {
 }
 export type LadeUmgebung = (kasten: Kasten, signal: AbortSignal) => Promise<GeladeneUmgebung>;
 
-/** Kasten des Anzeige-Geländes: eigene Parzelle ± 60 m und alles, was sonst gezeichnet wird; undefined ohne Punkte. */
-export function anzeigeKasten(eigene: ReadonlyArray<readonly Pt[]>, weitere: ReadonlyArray<readonly Pt[]>): Kasten | undefined {
+/** David 17.12.: Ausschnitt der Anzeige: die eigene Parzelle und die angrenzenden, ganz; Strassenparzellen und andere sehr grosse oder lange nicht. */
+export function anzeigeKasten(eigene: ReadonlyArray<readonly Pt[]>, nachbarn: ReadonlyArray<readonly Pt[]>): Kasten | undefined {
   let k: Kasten = [Infinity, Infinity, -Infinity, -Infinity];
   const nimm = (r: readonly Pt[], rand: number) => r.forEach(([e, n]) => { k = [Math.min(k[0], e - rand), Math.min(k[1], n - rand), Math.max(k[2], e + rand), Math.max(k[3], n + rand)]; });
+  const laenge = (r: readonly Pt[]) => Math.max(...[0, 1].map((i) => Math.max(...r.map((p) => p[i])) - Math.min(...r.map((p) => p[i]))));
+  const flaeche = (r: readonly Pt[]) => Math.abs(ringArea(xy(r)));
+  const eigenF = eigene.reduce((s, r) => s + flaeche(r), 0), eigenL = Math.max(0, ...eigene.map(laenge));
   eigene.forEach((r) => nimm(r, FELD_RAND_M));
-  weitere.forEach((r) => nimm(r, RAND_M));
+  nachbarn.filter((r) => flaeche(r) <= NACHBAR_FLAECHE * eigenF && laenge(r) <= Math.max(NACHBAR_LAENGE_M, eigenL)).forEach((r) => nimm(r, RAND_M));
   return k.every(Number.isFinite) ? k : undefined;
 }
 
@@ -94,8 +99,9 @@ export async function ladeUmgebung(kasten: Kasten, signal: AbortSignal, o: { fet
   const { buildSiteContext, swisstopoOnlyFetch } = await import('@ifc-lite/site-context');
   const { createSwissGeodata } = await import('@ifc-lite/geodata-ch');
   const frist = AbortSignal.any([signal, AbortSignal.timeout(o.timeout_ms ?? LADEN_TIMEOUT_MS)]);
-  // ohne HTTP-Cache: Bereichsanfragen (COG) kamen daraus mit falschen Bytes (TS.V11c, terrain.ts clientOhneCache)
-  const holen = swisstopoOnlyFetch((u, init) => (o.fetch ?? globalThis.fetch)(u, { ...init, cache: 'no-store', signal: init?.signal ? AbortSignal.any([init.signal, frist]) : frist }));
+  // Bereichsanfragen (COG) ohne HTTP-Cache: sie kamen daraus mit falschen Bytes (TS.V11c, terrain.ts clientOhneCache); alles andere
+  // (Kacheln der Gebäude, Verzeichnisse) darf der Browser behalten (David 17.12.: Tempo)
+  const holen = swisstopoOnlyFetch((u, init) => (o.fetch ?? globalThis.fetch)(u, { ...init, ...(new Headers(init?.headers).has('range') ? { cache: 'no-store' as const } : {}), signal: init?.signal ? AbortSignal.any([init.signal, frist]) : frist }));
   const gemeinsam = {
     centre: { x: (kasten[0] + kasten[2]) / 2, y: (kasten[1] + kasten[3]) / 2 },
     radius: Math.max(kasten[2] - kasten[0], kasten[3] - kasten[1]) / 2,

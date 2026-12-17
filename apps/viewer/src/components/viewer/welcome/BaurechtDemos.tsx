@@ -13,7 +13,7 @@ import { waitForModelSettled } from '@/lib/tours/demo-kit';
 import { pruefen } from '../KernPruefung';
 
 export const DEMOS = [
-  { datei: 'Modell_A.ifc', titel: 'Demo A: Satteldach', text: 'Einfamilienhaus mit Satteldach, Lukarne, Kamin und Solaranlage – Höhen, Geschosse, Grenzabstände, Ausnützungsziffer.' },
+  { datei: 'Modell_A.ifc', titel: 'Demo A: Satteldach', text: 'Einfamilienhaus mit Satteldach (Neftenbach, Zone WG2/45) – Höhen, Geschosse, Grenzabstände; das Gartenhaus ist zu niedrig (lichte Höhe 2,20 m, min 2,40 m).' },
   { datei: 'Modell_B.ifc', titel: 'Demo B: Attika', text: 'Wohnhaus mit Flachdach und Attikageschoss (Elgg) – Rücksprung der Attika, Hauptwohnseite, Fassadenhöhe.' },
 ] as const;
 

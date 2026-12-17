@@ -1,6 +1,6 @@
 /* Interaktive Modellierungsrichtlinie: Beispielhaus (three.js) + Anforderungs-Panel.
    Die Anforderungen kommen aus data.js (erzeugt aus dem IDS). Das Haus kommt aus haus.js (erzeugt aus dem
-   IFC «EFH_Grundlage» mit build_haus.py): Geometrie und die Werte unter «Dieses Element im IFC» sind die des IFC. */
+   IFC «Modell A» mit build_variante_a.py und build_haus.py): Geometrie und die Werte unter «Dieses Element im IFC» sind die des IFC. */
 (function () {
   'use strict';
   var D = window.RICHTLINIE;
@@ -44,16 +44,6 @@
       tb.appendChild(row);
     });
     return add(t, tb);
-  }
-  function copyBtn(text) {
-    var b = h('button', 'copy', 'kopieren');
-    b.type = 'button';
-    b.addEventListener('click', function () {
-      var done = function () { b.textContent = 'kopiert'; setTimeout(function () { b.textContent = 'kopieren'; }, 1200); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done);
-      else done();
-    });
-    return b;
   }
   // Angezeigte Kennung: die aus dem IDS (z. B. «01»), intern bleibt der Schlüssel IVHB-xx
   function kz(id) { return (SPECS[id] && SPECS[id].kennung) || id; }
@@ -144,7 +134,7 @@
     return s;
   }
 
-  /* ---------- Haus aus dem IFC (haus.js, erzeugt aus EFH_Grundlage) ---------- */
+  /* ---------- Haus aus dem IFC (haus.js, erzeugt aus Modell A) ---------- */
   var HAUS = window.HAUS;
   var STOREYS = HAUS.geschosse;
   var BB = HAUS.bbox;                                   // minx, miny, minz, maxx, maxy, maxz (three.js-Achsen)
@@ -420,13 +410,12 @@
     var pf = function (v) { return Array.isArray(v) ? v.join(' · ') : v; };
     var bool = function (f2_, v) { return (f2_.datentyp === 'IFCBOOLEAN' && v) ? String(v).toUpperCase() : v; };
     if (f.typ === 'property') {
-      var key = f.pset + '.' + f.name;
-      var c = h('span'); add(c, h('code', null, f.name), copyBtn(key));
+      var c = h('span'); add(c, h('span', null, f.name));
       if (f.auchErlaubt && f.auchErlaubt.length) add(c, h('span', 'sub', ' (auch ' + f.auchErlaubt.join(', ') + ')'));
       return [f.pset, c, ifcn(f.datentyp), f.wert ? pf(bool(f, f.wert)) : 'beliebig'];
     }
-    if (f.typ === 'attribute') return ['Attribut', h('code', null, f.name), '', f.wert ? pf(f.wert) : 'vorhanden'];
-    if (f.typ === 'classification') return ['Klassifikation «' + f.system + '»', h('code', null, 'Identification'), 'IfcLabel', pf(f.wert)];
+    if (f.typ === 'attribute') return ['Attribut', f.name, '', f.wert ? pf(f.wert) : 'vorhanden'];
+    if (f.typ === 'classification') return ['Klassifikation «' + f.system + '»', 'Identification', 'IfcLabel', pf(f.wert)];
     if (f.typ === 'partOf') return ['Beziehung ' + (f.relation ? f.relation.split(' ').map(ifcn).join(' oder ') : '(beliebig)'), (Array.isArray(f.name) ? f.name : [f.name]).map(ifcn).join(' oder '), '', 'erforderlich'];
     return [f.typ, f.name || '', '', ''];
   }
@@ -442,7 +431,7 @@
   function specCard(id) {
     var s = SPECS[id], box_ = h('section', 'spec');
     var top = h('h2'); add(top, badge(id), document.createTextNode(s.titel));
-    add(box_, top, h('p', 'sub', 'Kapitel ' + s.kapitel + ' der Richtlinie · ' + s.klasse));
+    add(box_, top, h('p', 'sub', 'Kapitel ' + s.kapitel + ' der Richtlinie' + (s.klasse ? ' · ' + s.klasse : '')));
     add(box_, h('p', null, s.text));
     add(box_, h('h3', null, 'Gilt für'), h('p', null, giltText(s)));
     add(box_, h('h3', null, 'Pflichteigenschaften im IFC'),
@@ -457,9 +446,6 @@
       add(box_, h('h3', null, 'Hinweise'), ul);
     }
     if (s.nichtGeprueft) add(box_, h('h3', null, 'Vom IDS nicht geprüft'), h('p', 'note', s.nichtGeprueft));
-    var det = h('details');
-    add(det, h('summary', null, 'Text aus dem IDS'), h('p', null, s.beschreibung), h('p', 'mono', s.anleitung));
-    add(box_, det);
     return box_;
   }
   function renderPanel() {
@@ -527,6 +513,9 @@
     b.addEventListener('click', function () { setDach(b.getAttribute('data-dach')); });
   });
   setDach('balken');
+  // Nur eine Dachart im Haus (z. B. Modell A): Umschalter ausblenden
+  var zweiDacharten = HAUS.items.some(function (it) { return it.dach; });
+  if (!zweiDacharten) document.querySelectorAll('.dachwahl').forEach(function (d) { d.hidden = true; });
   toggle('tglExplode', 'explode');
   toggle('tglGlass', 'glass');
   toggle('tglSection', 'section', function () {
@@ -592,12 +581,12 @@
     a.href = url; a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
   }
-  /* «Modellierung in Revit»: Menü mit den Dateien, zuoberst die Anleitung als PDF (Druck von revit-druck.html) */
+  /* «Modellierung in Revit»: Menü mit den Dateien, zuoberst die Modellierungsrichtlinie für Revit als PDF */
   (function () {
     var liste = document.getElementById('revitListe'), menu = document.getElementById('revitMenu');
     function eintrag(el, name, text) { add(el, h('strong', null, name), h('span', null, text)); add(liste, el); return el; }
-    var pdf = h('a', 'file'); pdf.href = '../Modellierung_in_Revit_Baugesetz.pdf'; pdf.download = 'Modellierung_in_Revit_Baugesetz.pdf';
-    eintrag(pdf, 'Modellierung_in_Revit_Baugesetz.pdf', 'Anleitung für Revit 2027 mit dem Plug-in und von Hand');
+    var pdf = h('a', 'file'); pdf.href = '../Modellierungsrichtlinie_Revit_Baugesetz.pdf'; pdf.download = 'Modellierungsrichtlinie_Revit_Baugesetz.pdf';
+    eintrag(pdf, 'Modellierungsrichtlinie_Revit_Baugesetz.pdf', 'Modellierungsrichtlinie für Revit 2027, mit dem Plug-in und von Hand');
     D.revit.dateien.forEach(function (f) {
       var b = h('button', 'file'); b.type = 'button';
       eintrag(b, f.name, f.beschreibung);
@@ -626,7 +615,7 @@
   /* ---------- Hinweise beim Öffnen: wie der Rundgang im Viewer (hervorgehobene Stelle, Karte mit Schritten) ---------- */
   var HINWEISE = [
     { ziel: '#view', lage: 'innen', titel: 'Wie muss das Modell aussehen?',
-      text: 'Klicke im Beispielhaus ein Bauteil an. Rechts erscheint, welche IFC-Eigenschaften die Baugesuchsprüfung verlangt und welche Werte das Bauteil im Beispielmodell hat. Ein ✗ heisst: Die Eigenschaft fehlt in diesem Modell.' },
+      text: 'Klicke im Beispielhaus ein Bauteil an. Rechts erscheint, welche IFC-Eigenschaften die Baugesuchsprüfung verlangt und welche Werte das Bauteil im Beispielmodell hat.' },
     { ziel: '#navList', lage: 'rechts', titel: 'Prüfpunkte',
       text: 'Ein Prüfpunkt blendet den Rest aus (Fokus) und zeigt rechts, was das IDS dafür verlangt. Die Farbe ist die Farbe der Bauteile im Haus.' },
     { ziel: '.dachwahl', lage: 'rechts', titel: 'Dachart',
@@ -634,10 +623,11 @@
     { ziel: '.toolbar', lage: 'oben', titel: 'Ansicht und Darstellung',
       text: 'Explosion und Schnitt zeigen die Geschosse und Räume.' },
     { ziel: '.quick', lage: 'unten', titel: 'Checkliste und Downloads',
-      text: 'Oben findest du die Checkliste, die Export-Einstellungen, SIA 416, das IDS und die Richtlinie als PDF. «Modellierung in Revit» bietet die Revit-Anleitung (PDF) und die Dateien für Revit an. «Hinweise» zeigt diese Hinweise wieder.' },
+      text: 'Oben findest du die Checkliste, die Export-Einstellungen, das IDS und die Richtlinie als PDF. «Modellierung in Revit» bietet die Revit-Anleitung (PDF) und die Dateien für Revit an. «Hinweise» zeigt diese Hinweise wieder.' },
     { ziel: null, titel: 'Grenzen',
       text: 'Das IDS prüft nur, ob Elemente und Eigenschaften vorhanden sind und zulässige Werte haben. Es prüft nicht die Beziehung zwischen Räumen und Wänden, ob ein Bau freistehend ist, ob die Öffnung eines Fensters in einer Wand liegt und ob jedes Dachelement LoadBearing trägt. Grenzwerte der Gemeinde werden nicht geprüft.' }
   ];
+  if (!zweiDacharten) HINWEISE = HINWEISE.filter(function (s) { return s.ziel !== '.dachwahl'; });
   var hw = h('div', 'hw'); hw.hidden = true;
   var hwSpot = h('div', 'hw-spot');
   var hwCard = h('div', 'hw-card');

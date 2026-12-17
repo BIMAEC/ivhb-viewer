@@ -3,7 +3,7 @@
 Prototyp aus der Masterarbeit MSc Virtual Design and Construction (FHNW, HS 2026): Baurechtsprüfung eines IFC-Modells
 mit der «IVHB Grundontologie für IFC-Prüfung + Erweiterungen Kanton Zürich».
 
-**Viewer öffnen:** https://ivhb-check.ch/ (Prototyp, Stand 17.12.2026, Mittag)
+**Viewer öffnen:** https://ivhb-check.ch/ (Prototyp, Stand 17.12.2026, Abend)
 
 ## Inhalt
 | Was | Wo |

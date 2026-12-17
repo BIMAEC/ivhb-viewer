@@ -18,6 +18,7 @@
 
 import type { Geodienst, GeodienstSchluessel } from '../index.ts';
 import { datumIso, QUELLE } from './protokoll.ts';
+import { ANFRAGE_TIMEOUT_MS, grundAusfall, mitWiederholung, type QuellenStatus } from './ausfall.ts';
 import { bfsVon, bodenArtVon } from './bodenbedeckung.ts';
 import { MESSPARAMETER } from '../messparameter-vorgabe.ts';
 
@@ -59,7 +60,7 @@ export const wfsAbfrageMit = (fetchJe: (ebene: Ebene) => typeof fetch): WfsAbfra
 export async function wfsTyp(typ: string, kasten: Box, f: typeof fetch): Promise<WfsFeature[]> {
   const p = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', OUTPUTFORMAT: 'geojson', SRSNAME: SRS,
     TYPENAMES: typ, BBOX: `${kasten.join(',')},${SRS}` });
-  const r = await f(`${WFS_GISZH}?${p}`, { signal: AbortSignal.timeout(30000) });
+  const r = await f(`${WFS_GISZH}?${p}`, { signal: AbortSignal.timeout(ANFRAGE_TIMEOUT_MS) });   // API.1: 20 s (vorher 30 s), dann einmal wiederholt
   if (!r.ok) throw new Error(`WFS ${typ}: HTTP ${r.status}`);
   const d = (await r.json()) as { features?: unknown };
   if (!Array.isArray(d.features)) throw new Error(`WFS ${typ}: keine features`);
@@ -160,16 +161,32 @@ export interface Umgebung {
   ohneWaldabstandslinie?: boolean;
   ohneGewaesserabstandslinie?: boolean;
   kasten?: Box;
-  /** Geodienste, die ohne Bodenbedeckung blieben (auch nach der Wiederholung), je Schlüssel der Grund */
+  /** Geodienste, die ohne Bodenbedeckung blieben (auch nach der Wiederholung), je Schlüssel der Grund; API.1: auch die Geodienste
+   *  einer Ebene, die nach einer Wiederholung nicht antwortete (Grund «nicht prüfbar (Quelle …)») */
   leer?: Partial<Record<GeodienstSchluessel, string>>;
+  /** API.1: Stand je abgefragter Ebene (ok, Fehler, Zeitüberschreitung) */
+  status?: QuellenStatus[];
   fehler: string[];
 }
+
+/** API.1: Name der Ebene für Hinweis und Grund */
+export const EBENE_NAME: Record<Ebene, string> = {
+  liegenschaften: 'Liegenschaften', bodenbedeckung: 'Bodenbedeckung', strassenachsen: 'Strassenachsen', verkehrsbaulinien: 'Baulinien',
+  waldabstandslinien: 'Waldabstandslinien', gewaesserabstandslinien: 'Gewässerabstandslinien', waldgrenzen: 'Waldgrenzen', gewaesserraum: 'Gewässerraum',
+};
+/** API.1: welche Geodienste fehlen, wenn eine Ebene ausfällt (die Bodenbedeckung über bodenGrund) */
+const LEER_JE_EBENE: ReadonlyArray<[Ebene, GeodienstSchluessel[]]> = [
+  ['liegenschaften', ['strassengebiet']], ['strassenachsen', ['strassengebiet']], ['verkehrsbaulinien', ['verkehrsbaulinien']],
+  ['waldabstandslinien', ['waldabstandslinien']], ['gewaesserabstandslinien', ['gewaesserabstandslinien']], ['waldgrenzen', ['waldgrenzen']],
+  ['gewaesserraum', ['gewaesserraum']],
+];
+const DIENST_GISZH = 'maps.zh.ch';
 
 /** Gründe, wenn die Bodenbedeckung ausbleibt (Kontext.leer, r3) */
 export const KEINE_BODENBEDECKUNG = 'Geodienst lieferte keine Bodenbedeckung';
 export const NICHT_ERREICHBAR = 'Geodienst nicht erreichbar';
 
-/** Gesamtzeit für die Ebenen nach der eigenen Liegenschaft (je Abfrage 30 s): danach werden die übrigen nicht mehr abgefragt. */
+/** Gesamtzeit für die Ebenen nach der eigenen Liegenschaft (je Abfrage 20 s, API.1): danach werden die übrigen nicht mehr abgefragt. */
 const GESAMT_MS = 90_000;
 
 /** Ein Punkt sicher im Ring (auch bei L- oder U-Form): auf der waagrechten Linie durch die mittlere Höhe die Mitte des ersten
@@ -208,6 +225,17 @@ export function avGebaeudeEintraege(nachbarn: readonly Nachbar[]): Geodienst[] {
  * (resultate.gebaeudeabstand.nachbarn, aus dem eigenen Umriss gesucht; dieselbe Quelle wie av_gebaeude_aus_lauf).
  * Eine Ebene, die nicht antwortet, fehlt im Ergebnis und steht in `fehler`.
  */
+/** WFS.2: führt `f` für alle Einträge aus, höchstens `n` gleichzeitig; das Ergebnis steht in der Reihenfolge der Einträge. */
+export async function jeHoechstens<T, R>(n: number, eintraege: readonly T[], f: (x: T) => Promise<R>): Promise<R[]> {
+  const aus: R[] = new Array(eintraege.length);
+  let naechster = 0;
+  const arbeiter = async () => { while (naechster < eintraege.length) { const i = naechster++; aus[i] = await f(eintraege[i]); } };
+  await Promise.all(Array.from({ length: Math.min(n, eintraege.length) }, arbeiter));
+  return aus;
+}
+/** WFS.2: so viele WFS-Abfragen gleichzeitig */
+export const WFS_GLEICHZEITIG = 4;
+
 export async function umgebungHolen(parzelle: readonly Pt[], nachbarn?: readonly Nachbar[], wfs: WfsAbfrage = wfsAbfrage): Promise<Umgebung> {
   const fehler: string[] = [];
   const g: Partial<Record<GeodienstSchluessel, Geodienst[]>> = {};
@@ -217,13 +245,30 @@ export async function umgebungHolen(parzelle: readonly Pt[], nachbarn?: readonly
 
   // Kasten: eigene Liegenschaft ± 60 m (D.6). Die eigene ist die, deren Fläche einen inneren Punkt der Parzelle enthält.
   const m = innererPunkt(parzelle);
-  let eigen: WfsFeature | undefined;
-  try {
-    eigen = (await wfs('liegenschaften', kastenVon([[parzelle]], 0))).find((f) => polys(f.geometry).some((p) => imPoly(m, p)));
-  } catch (e) { fehler.push(`Liegenschaften: ${String(e)}`); }
+  // API.1: jede Ebene ohne Antwort einmal wiederholt; der Stand je Ebene steht in `status`
+  const status: QuellenStatus[] = [];
+  // WFS.2: Fehler und Stand je Abfrage erst gesammelt, damit sie bei gleichzeitigen Abfragen in der Reihenfolge von EBENEN stehen
+  const holeEinzeln = async (e: Ebene, k: Box) => {
+    const r = await mitWiederholung(EBENE_NAME[e], DIENST_GISZH, () => wfs(e, k));
+    const f = r.fehler.map((x) => `${e}: ${String(x)}`);
+    if (r.fehler.length) f.push(`${e}: ${r.wert ? 'nach einer Wiederholung geladen' : 'auch nach einer Wiederholung ohne Antwort'}`);
+    return { wert: r.wert, f, st: r.status };
+  };
+  const hole = async (e: Ebene, k: Box): Promise<WfsFeature[] | undefined> => {
+    const r = await holeEinzeln(e, k);
+    fehler.push(...r.f); status.push(r.st);
+    return r.wert;
+  };
+  const ausfall = (e: Ebene) => status.find((s) => s.name === EBENE_NAME[e] && s.status !== 'ok');
+  const lg = await hole('liegenschaften', kastenVon([[parzelle]], 0));
+  const eigen = lg?.find((f) => polys(f.geometry).some((p) => imPoly(m, p)));
   if (!eigen) {
-    if (!fehler.length) fehler.push('Liegenschaften: keine Liegenschaft enthält die Parzelle');
-    return { geodienste: g, fehler };
+    if (lg) { fehler.push('Liegenschaften: keine Liegenschaft enthält die Parzelle'); return { geodienste: g, fehler, status }; }
+    // ohne Liegenschaften kein Kasten: alle Ebenen fehlen
+    const grund = grundAusfall(ausfall('liegenschaften')!);
+    const leer: Partial<Record<GeodienstSchluessel, string>> = {};
+    for (const s of ['strassengebiet', 'bodenflaechen', ...LEER_JE_EBENE.flatMap(([, ks]) => ks)] as GeodienstSchluessel[]) leer[s] = grund;
+    return { geodienste: g, fehler, status, leer };
   }
   // BFS-Nummer der eigenen Liegenschaft an die Parzelle (Verweis auf die Gemeinde)
   const bfsEigen = bfsVon(eigen.properties?.bfsnr);
@@ -231,18 +276,29 @@ export async function umgebungHolen(parzelle: readonly Pt[], nachbarn?: readonly
   const kasten = kastenVon(polys(eigen.geometry), RAND_M);
   const roh: Partial<Record<Ebene, WfsFeature[]>> = {};
   const start = Date.now();
-  for (const e of Object.keys(EBENEN) as Ebene[]) {   // nacheinander, wie umgebung-wfs.js; zusammen höchstens GESAMT_MS
-    if (Date.now() - start > GESAMT_MS) { fehler.push(`${e}: nicht abgefragt (Geodienste über ${GESAMT_MS / 1000} s)`); continue; }
-    try { roh[e] = await wfs(e, kasten); } catch (err) { fehler.push(`${e}: ${String(err)}`); }
-    // K1a 27.11.: maps.zh.ch gab für die Bodenbedeckung zweimal HTTP 200 mit 0 Flächen; im Kanton Zürich hat jeder Kasten
-    // Bodenbedeckung, darum bei 0 Flächen oder ohne Antwort einmal wiederholen; bleibt sie aus, steht es in `leer`
-    if (e === 'bodenbedeckung' && !roh[e]?.length) {
-      fehler.push(`bodenbedeckung: ${roh[e] ? 'leer (0 Flächen)' : 'ohne Antwort'}, einmal wiederholt`);
-      try { roh[e] = await wfs(e, kasten); } catch (err) { fehler.push(`${e}: ${String(err)}`); }
+  // WFS.2: gleichzeitig (höchstens WFS_GLEICHZEITIG), zusammen höchstens GESAMT_MS; Fehler und Stand in der Reihenfolge von EBENEN
+  const jeEbene = await jeHoechstens(WFS_GLEICHZEITIG, Object.keys(EBENEN) as Ebene[], async (e) => {
+    const f: string[] = [], st: QuellenStatus[] = [];
+    if (Date.now() - start > GESAMT_MS) {
+      const grund = `nicht abgefragt (Geodienste über ${GESAMT_MS / 1000} s)`;
+      f.push(`${e}: ${grund}`);
+      st.push({ name: EBENE_NAME[e], dienst: DIENST_GISZH, status: 'zeitueberschreitung', zeit: new Date().toISOString(), versuche: 0, grund });
+      return { f, st };
     }
-  }
-  // K1c: 0 Treffer und keine Antwort (Netzfehler, HTTP-Status) getrennt
-  const bodenGrund = roh.bodenbedeckung?.length ? undefined : roh.bodenbedeckung ? KEINE_BODENBEDECKUNG : NICHT_ERREICHBAR;
+    const r = await holeEinzeln(e, kasten);   // API.1: ohne Antwort einmal wiederholt
+    roh[e] = r.wert; f.push(...r.f); st.push(r.st);
+    // K1a 27.11.: maps.zh.ch gab für die Bodenbedeckung zweimal HTTP 200 mit 0 Flächen; im Kanton Zürich hat jeder Kasten
+    // Bodenbedeckung, darum bei 0 Flächen einmal wiederholen; bleibt sie aus, steht es in `leer`
+    if (e === 'bodenbedeckung' && roh[e] && !roh[e].length) {
+      f.push('bodenbedeckung: leer (0 Flächen), einmal wiederholt');
+      try { roh[e] = await wfs(e, kasten); } catch (err) { f.push(`${e}: ${String(err)}`); }
+    }
+    return { f, st };
+  });
+  for (const x of jeEbene) { fehler.push(...x.f); status.push(...x.st); }
+  // K1c: 0 Treffer und keine Antwort (Netzfehler, HTTP-Status) getrennt; API.1: ohne Antwort mit Quelle und Art des Ausfalls
+  const bodenGrund = roh.bodenbedeckung?.length ? undefined : roh.bodenbedeckung ? KEINE_BODENBEDECKUNG
+    : (ausfall('bodenbedeckung') ? grundAusfall(ausfall('bodenbedeckung')!) : NICHT_ERREICHBAR);
   if (bodenGrund) fehler.push(`bodenbedeckung: ${bodenGrund}`);
 
   if (roh.bodenbedeckung) {
@@ -309,9 +365,11 @@ export async function umgebungHolen(parzelle: readonly Pt[], nachbarn?: readonly
       return w ? [{ wkt: w, ...(Object.keys(merkmale).length ? { merkmale } : {}) }] : [];
     });
   }
+  const leer: Partial<Record<GeodienstSchluessel, string>> = bodenGrund ? { strassengebiet: bodenGrund, bodenflaechen: bodenGrund } : {};
+  for (const [e, ks] of LEER_JE_EBENE) { const a = ausfall(e); if (a) for (const k of ks) leer[k] ??= grundAusfall(a); }   // API.1
   return {
-    geodienste: g, kasten, fehler,
-    ...(bodenGrund ? { leer: { strassengebiet: bodenGrund, bodenflaechen: bodenGrund } } : {}),
+    geodienste: g, kasten, fehler, status,
+    ...(Object.keys(leer).length ? { leer } : {}),
     ...(ohneWald !== undefined ? { ohneWaldabstandslinie: ohneWald } : {}),
     ...(ohneGewaesser !== undefined ? { ohneGewaesserabstandslinie: ohneGewaesser } : {}),
   };

@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { registerEnglish, type TranslationKey } from '@/i18n';
 import { BAURECHT_TAB, VALIDIEREN_TAB } from '@/lib/pruefergebnis/pruefmodus';
 import { useViewerStore } from '@/store';
-import { BaurechtKnoepfe, ValidierenKnoepfe, VersionenGruppe } from './ribbon/BaurechtGruppe';
+import { BaurechtKnoepfe, ValidierenKnoepfe } from './ribbon/BaurechtGruppe';
 import { RIBBON_TABS } from './ribbon/ribbon-tabs';
 import { Scale } from 'lucide-react';
 import { RichtlinieHost } from './RichtlinieHost';
@@ -108,7 +108,7 @@ export function BaurechtRegister() {
   const zu = useViewerStore((s) => s.ribbonCollapsed);
   const [ziel, setZiel] = useState<Element | null>(null);
   useEffect(() => {
-    if ((tab !== BAURECHT_TAB && tab !== VALIDIEREN_TAB && tab !== 'file') || zu) { setZiel(null); return undefined; }
+    if ((tab !== BAURECHT_TAB && tab !== VALIDIEREN_TAB) || zu) { setZiel(null); return undefined; }
     // Radix mounts the band's content a render or more after the tab change (longer while a model loads): look now and
     // again whenever the ribbon changes, not just once
     const suche = () => setZiel(document.querySelector('.ribbon-band-frame .shell-ribbon-band > div'));
@@ -118,5 +118,5 @@ export function BaurechtRegister() {
     waechter.observe(ribbon, { childList: true, subtree: true });
     return () => waechter.disconnect();
   }, [tab, zu]);
-  return <>{ziel ? createPortal(tab === 'file' ? <VersionenGruppe /> : tab === VALIDIEREN_TAB ? <ValidierenKnoepfe /> : <BaurechtKnoepfe />, ziel) : null}<RichtlinieHost /></>;
+  return <>{ziel ? createPortal(tab === VALIDIEREN_TAB ? <ValidierenKnoepfe /> : <BaurechtKnoepfe />, ziel) : null}<RichtlinieHost /></>;
 }

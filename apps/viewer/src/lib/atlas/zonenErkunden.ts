@@ -11,7 +11,7 @@
 
 import * as kern from '@pruefung/baurecht';
 import teileText from '@pruefung/root/pakete/baurecht/daten/checkliste-teile.json?raw';
-import { checklistenElemente, leseCheckAntwort } from './atlasCheckliste';
+import { B_TEILE, checklistenElemente, leseCheckAntwort } from './atlasCheckliste';
 
 const TEILE = JSON.parse(teileText) as Record<string, string[]>;
 
@@ -55,7 +55,7 @@ export async function frageLaeufe(
         const gelesen = leseCheckAntwort(antwort);
         lauf.teile.push({ teil: p.teil, antwort });
         if (!gelesen) { lauf.gelesen = false; lauf.grund = `Teil ${p.teil}: keine lesbare Antwort`; break; }
-        if (!gelesen.punkte.length) { lauf.gelesen = false; lauf.grund = `Teil ${p.teil}: keine Punkte (${String(gelesen.fehler ?? '').slice(0, 100) || 'Fehlerantwort'})`; break; }
+        if (!gelesen.punkte.length) { lauf.gelesen = false; lauf.grund = `Teil ${p.teil}: keine Punkte (${String(gelesen.fehler ?? '') || 'Fehlerantwort'})`; break; }
       } catch (e) {
         if (optionen.abbruch?.aborted) throw e;
         lauf.teile.push({ teil: p.teil, fehler: fehlerText(e) });
@@ -71,7 +71,8 @@ export async function frageLaeufe(
 
 // ------------------------------------------------------------------------------------------------ Übereinstimmung
 
-export type Klasse = 'einig' | 'mehrheit' | 'uneinig';
+/** «ohne» = kein Lauf hat zum Punkt etwas gesagt (Teil nicht beantwortet oder Punkt nicht genannt): nicht gefunden, nie «einig». */
+export type Klasse = 'einig' | 'mehrheit' | 'uneinig' | 'ohne';
 
 /** Der Eintrag eines Laufs zu einem Punkt. `schluessel` ist die vergleichbare Form («fehlt» = der Punkt stand nicht in der Antwort). */
 export interface LaufZelle {
@@ -95,10 +96,10 @@ export interface Zeile {
   art?: string;
   /** die Frage der Checkliste, für den Menschen */
   frage?: string;
-  /** je gelesenem Lauf */
+  /** je Lauf (L1, L2, L3); «fehlt», wo der Lauf den Teil des Punkts nicht beantwortet hat */
   laeufe: LaufZelle[];
   klasse: Klasse;
-  /** Anzahl Läufe mit dem häufigsten Wert, von wie vielen gelesenen Läufen */
+  /** Anzahl Läufe mit dem häufigsten Wert, von wie vielen Läufen, die den Teil des Punkts beantwortet haben */
   anzahl: number;
   von: number;
   /** der häufigste Wert; bei «uneinig» der erste unter den gleich häufigen */
@@ -123,10 +124,17 @@ function zelleVon(p: { ergebnis: string; wert?: unknown; fundstelle?: string | n
   return { ...basis, schluessel: 'unklar', anzeige: '?' };
 }
 
+const teilDesPunkts = (punkt: string, thema: string | undefined) => Object.keys(TEILE).find((k) => TEILE[k].includes(punkt) || TEILE[k].includes(String(thema)));
+
+/** Die Teile, zu denen der Lauf eine lesbare Antwort mit Punkten hat. */
+function beantworteteTeile(lauf: Lauf): Set<string> {
+  return new Set(lauf.teile.filter((t) => t.antwort !== undefined && leseCheckAntwort(t.antwort)?.punkte.length).map((t) => String(t.teil)));
+}
+
 /** Die Antworten eines Laufs (Teile) → ein Eintrag je Punkt; nennen zwei Teile einen Punkt, gilt der Teil, dem er zugeteilt ist. */
 function zellenJeLauf(lauf: Lauf, elemente: readonly Element[]): Map<string, LaufZelle> {
   const thema = new Map(elemente.map((e) => [e.id, e.thema]));
-  const teilVon = (punkt: string) => Object.keys(TEILE).find((k) => TEILE[k].includes(punkt) || TEILE[k].includes(String(thema.get(punkt))));
+  const teilVon = (punkt: string) => teilDesPunkts(punkt, thema.get(punkt));
   const aus = new Map<string, { teil: number; zelle: LaufZelle }>();
   for (const t of lauf.teile) {
     const a = t.antwort === undefined ? null : leseCheckAntwort(t.antwort);
@@ -140,36 +148,72 @@ function zellenJeLauf(lauf: Lauf, elemente: readonly Element[]): Map<string, Lau
 }
 
 /**
- * Je Punkt der Checkliste die Antworten der gelesenen Läufe und ihre Übereinstimmung: alle gleich = einig (n/n), mehr als die Hälfte
- * gleich = Mehrheit, sonst uneinig. «nicht geregelt» und «fehlt» zählen als eigene Werte. Zuerst die Zeilen, die nicht einig sind.
+ * Je Punkt der Checkliste die Antworten der Läufe, die den Teil des Punkts beantwortet haben, und ihre Übereinstimmung: alle gleich =
+ * einig (n/n, mindestens 2), mehr als die Hälfte gleich = Mehrheit, sonst uneinig; kein Lauf hat etwas gesagt = ohne. «nicht geregelt» und «fehlt»
+ * zählen als eigene Werte. Zuerst die Zeilen, die nicht einig sind.
  */
 export function vergleiche(laeufe: readonly Lauf[], elemente: readonly Element[] = checklistenElemente() as unknown as Element[]): Zeile[] {
-  const gelesen = laeufe.filter((l) => l.gelesen).map((l) => zellenJeLauf(l, elemente));
-  const von = gelesen.length;
+  const jeLauf = laeufe.map((l) => ({ zellen: zellenJeLauf(l, elemente), teile: beantworteteTeile(l), voll: l.gelesen }));
+  // zu welchem Teil ein Punkt gehört: die Zuteilung (nur Ausnahmen), sonst der Teil, in dem ihn irgendein Lauf genannt hat
+  const genanntIn = new Map(laeufe.flatMap((l) => l.teile.flatMap((t) => (t.antwort === undefined ? [] : leseCheckAntwort(t.antwort)?.punkte ?? []).map((p) => [p.punkt, String(t.teil)] as const))));
   const zeilen = elemente.map((e): Zeile => {
-    const zellen = gelesen.map((m) => m.get(e.id) ?? FEHLT);
+    const teil = String(teilDesPunkts(e.id, e.thema) ?? genanntIn.get(e.id));
+    const zellen = jeLauf.map((l) => l.zellen.get(e.id) ?? FEHLT);
+    const gezaehlt = zellen.filter((_, i) => jeLauf[i].voll || jeLauf[i].teile.has(teil) || jeLauf[i].zellen.has(e.id));
+    const von = gezaehlt.length;
     const zaehler = new Map<string, LaufZelle[]>();
-    for (const z of zellen) zaehler.set(z.schluessel, [...(zaehler.get(z.schluessel) ?? []), z]);
+    for (const z of gezaehlt) zaehler.set(z.schluessel, [...(zaehler.get(z.schluessel) ?? []), z]);
     const gruppen = [...zaehler.values()].sort((a, b) => b.length - a.length);
     const spitze = gruppen[0] ?? [FEHLT];
     const anzahl = spitze.length;
-    const klasse: Klasse = von === 0 || anzahl === von ? 'einig' : anzahl * 2 > von ? 'mehrheit' : 'uneinig';
+    const klasse: Klasse = von === 0 || (anzahl === von && spitze[0].schluessel === 'fehlt') ? 'ohne'
+      : anzahl === von && anzahl >= 2 ? 'einig' : anzahl * 2 > von ? 'mehrheit' : 'uneinig';   // ein einziger Lauf ist nie «einig»
     return {
       punkt: e.id, thema: e.thema, typ: e.typ, einheit: e.einheit, mass: e.mass, messweise: e.messweise, vorlage: e.vorlage, art: e.art, frage: e.frage,
       laeufe: zellen, klasse, anzahl, von, mehrheit: spitze[0],
       fundstellen: [...new Set(zellen.map((z) => z.fundstelle).filter((f): f is string => !!f))],
     };
   });
-  const rang: Record<Klasse, number> = { uneinig: 0, mehrheit: 1, einig: 2 };
+  const rang: Record<Klasse, number> = { uneinig: 0, mehrheit: 1, ohne: 2, einig: 3 };
   return zeilen.map((z, i) => ({ z, i })).sort((a, b) => rang[a.z.klasse] - rang[b.z.klasse] || a.i - b.i).map((x) => x.z);
 }
 
-export interface Zaehlung { punkte: number; einig: number; mehrheit: number; uneinig: number; gelesen: number; laeufe: number }
+export interface Zaehlung {
+  punkte: number; einig: number; mehrheit: number; uneinig: number; ohne: number; gelesen: number; laeufe: number;
+  /** von den einigen: mit Wert (auch «unbegrenzt») bzw. «nicht geregelt» */
+  einigWert: number; einigNichtGeregelt: number;
+}
 export function zaehle(zeilen: readonly Zeile[], laeufe: readonly Lauf[]): Zaehlung {
+  const einig = zeilen.filter((z) => z.klasse === 'einig');
   return {
-    punkte: zeilen.length, einig: zeilen.filter((z) => z.klasse === 'einig').length, mehrheit: zeilen.filter((z) => z.klasse === 'mehrheit').length,
-    uneinig: zeilen.filter((z) => z.klasse === 'uneinig').length, gelesen: laeufe.filter((l) => l.gelesen).length, laeufe: laeufe.length,
+    punkte: zeilen.length, einig: einig.length, mehrheit: zeilen.filter((z) => z.klasse === 'mehrheit').length,
+    uneinig: zeilen.filter((z) => z.klasse === 'uneinig').length, ohne: zeilen.filter((z) => z.klasse === 'ohne').length,
+    einigWert: einig.filter((z) => z.mehrheit.ergebnis === 'wert' || z.mehrheit.ergebnis === 'ausdruecklich_nicht_begrenzt').length,
+    einigNichtGeregelt: einig.filter((z) => z.mehrheit.ergebnis === 'nicht_geregelt').length,
+    gelesen: laeufe.filter((l) => l.gelesen).length, laeufe: laeufe.length,
   };
+}
+
+/** «Teil 3 in allen Läufen ohne Antwort · Teil 2 in einzelnen Läufen ohne Antwort»; leer, wenn jeder Lauf alle Teile beantwortet hat. */
+export function fehlendeTeile(laeufe: readonly Lauf[]): string {
+  const jeLauf = laeufe.map(beantworteteTeile);
+  const ohne = B_TEILE.map(({ teil }) => String(teil)).map((t) => ({ t, n: jeLauf.filter((s) => !s.has(t)).length }));
+  return [['allen', ohne.filter((o) => o.n > 0 && o.n === laeufe.length)], ['einzelnen', ohne.filter((o) => o.n > 0 && o.n < laeufe.length)]]
+    .flatMap(([wo, liste]) => (liste.length ? [`Teil ${(liste as typeof ohne).map((o) => o.t).join('/')} in ${wo as string} Läufen ohne Antwort`] : []))
+    .join(' · ');
+}
+
+/** Der Grund eines nicht gelesenen Laufs in voller Länge (aus der Antwort: früher gespeicherte Gründe sind nach 100 Zeichen abgeschnitten). */
+export function grundVon(lauf: Lauf): string {
+  const t = lauf.teile[lauf.teile.length - 1];
+  const a = t?.antwort === undefined ? null : leseCheckAntwort(t.antwort);
+  return a && !a.punkte.length && a.fehler ? `Teil ${t.teil}: ${String(a.fehler)}` : lauf.grund ?? '';
+}
+
+/** Sagt Atlas in einer Antwort, dass ihm die BZO nur teilweise vorliegt? */
+export function bzoUnvollstaendig(laeufe: readonly Lauf[]): boolean {
+  return laeufe.some((l) => l.teile.some((t) => t.antwort !== undefined
+    && /auszugsweise|unvollständig|nur teilweise|nicht (aber )?(die )?vollständig/i.test(String(leseCheckAntwort(t.antwort)?.fehler ?? ''))));
 }
 
 // ------------------------------------------------------------------------------------------------ Bestätigen

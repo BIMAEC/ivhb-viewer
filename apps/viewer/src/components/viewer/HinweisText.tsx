@@ -18,11 +18,22 @@ function geschossVon(guid: string): string | undefined {
   return undefined;
 }
 
+/** RN.1: Name des Raums aus dem Modell, LongName vor Name (der Kern kennt ihn nur bei Räumen mit Fenster) */
+function raumNameVon(guid: string): string | undefined {
+  for (const { store } of gatherModelStores(useViewerStore.getState())) {
+    const id = store.entities.getExpressIdByGlobalId(guid);
+    if (id < 0) continue;
+    const r = raumNamenAusStruktur(store.spatialHierarchy?.project).get(id);
+    return r?.longName?.trim() || r?.name?.trim() || undefined;
+  }
+  return undefined;
+}
+
 export function HinweisText({ text, elemente, zeige }: { text: string; elemente?: readonly HinweisElement[]; zeige: (guids: string[]) => void }) {
   if (!elemente?.length) return <>{text}</>;
   return (
     <>
-      {textTeile(text, elemente, geschossVon).map((t, i) => (t.id
+      {textTeile(text, elemente, geschossVon, raumNameVon).map((t, i) => (t.id
         ? <button type="button" key={i} className="inline text-left underline underline-offset-2" title="Im 3D hervorheben (nochmals klicken: aufheben)"
             onClick={(e) => { e.stopPropagation(); zeige([t.id!]); }}>{t.text}</button>
         : <span key={i}>{t.text}</span>))}

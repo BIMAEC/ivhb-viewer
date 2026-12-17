@@ -18,6 +18,7 @@ import type { FileCommands } from '../../toolbar/useFileCommands';
 import { useWorkspacePanelControls } from '../../toolbar/useWorkspacePanelControls';
 import { surfaceCommand } from '../../surface-command-registry';
 import { RibbonExportGroup } from './RibbonExportGroup';
+import { VersionenGruppe } from '../BaurechtGruppe';
 import { RIBBON_EXPORT_ICONS } from './ribbon-export-icons';
 import {
   RibbonGroup,
@@ -71,6 +72,8 @@ export function FileTab({ fileCommands }: { fileCommands: FileCommands }) {
           active={activeWorkspacePanels.has('sources')}
           commandContext={{ activateRightPanel: () => handleToggleRightPanel('sources') }}
         />
+        {/* Baurecht fork (David 17.12.): «Modelle vergleichen» rechts neben Cloud-Speicher */}
+        <VersionenGruppe />
         <RibbonSmallStack>
           <RibbonCommandSmallButton
             commandId="file:add-model"

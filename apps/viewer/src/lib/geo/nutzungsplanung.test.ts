@@ -102,8 +102,8 @@ describe('fetchZonesForRing', () => {
     assert.equal(r.zonen[0].limits.vollgeschosse, 2);
   });
 
-  it('is null when the service fails or knows no zone (outside the canton)', async () => {
-    assert.equal(await fetchZonesForRing(parcel, { fetchImpl: fake({}, false), noCache: true }), null);
+  it('is null when the service knows no zone (outside the canton); API.1: throws when the service fails', async () => {
+    await assert.rejects(fetchZonesForRing(parcel, { fetchImpl: fake({}, false), noCache: true }), /maps\.zh\.ch: HTTP/);
     assert.equal(await fetchZonesForRing(parcel, { fetchImpl: fake({ features: [] }), noCache: true }), null);
   });
 });

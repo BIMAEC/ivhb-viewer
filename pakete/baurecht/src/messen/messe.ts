@@ -699,7 +699,8 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   // TF.3: Anzeige an der Parzelle: nicht bebaubare Fläche hinter jeder Wald- und Gewässerabstandslinie, und die Linie selbst
   for (const pz of [...store.match(null, N(RDF + 'type'), N(IVHBA + 'AVParzelle'))].map((q) => q.subject))
     for (const m of ['waldabstandslinienUeberschreitung', 'gewaesserabstandslinienUeberschreitung'])
-      for (const p of [...zuMass('flaecheVon', IVHB + m), ...zuMass('linieVon', IVHB + m)]) for (const o of objekte(pz as Term, p)) add(pz as Term, N(p), o);
+      // ABL.1: die Linie selbst mit festem Namen, nicht über ivhba:linieVon (sonst verdrängt sie im Viewer die Messlinie der Überschreitung)
+      for (const p of [...zuMass('flaecheVon', IVHB + m), IVHBA + m.replace('nUeberschreitung', 'Anzeige')]) for (const o of objekte(pz as Term, p)) add(pz as Term, N(p), o);
   for (const x of R.gruen) {
     zz('anrechenbareGruenflaeche', wert(N(s(x, 'pz')!), IVHB + 'anrechenbareGruenflaeche', x.g, UNIT + 'M2'));
     for (const p of zuMass('flaecheVon', IVHB + 'anrechenbareGruenflaeche')) for (const o of objekte(s(x, 'pz')!, p)) add(N(s(x, 'pz')!), N(p), o);

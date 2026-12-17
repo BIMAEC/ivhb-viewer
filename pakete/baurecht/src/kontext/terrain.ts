@@ -70,7 +70,33 @@ export function erlaubteKachel(href: string): boolean {
 }
 
 /** Zeitlimit je Netzaufruf des Terrains (STAC, Kopf der Kachel, Fenster); der Worker hat zusätzlich BAURECHT_TIMEOUT_MS für die ganze Prüfung. */
-export const TERRAIN_TIMEOUT_MS = 30_000;
+export const TERRAIN_TIMEOUT_MS = 8_000;   // API.1: 8 s je Anfrage (vorher 30 s; STAC antwortet sonst in < 0,1 s), dann einmal wiederholt (index.ts)
+
+/** API.1: Antworten von STAC (je Kasten) und geöffnete Kacheln (je href) für weitere Prüfungen derselben Sitzung; Fehler bleiben nicht.
+ *  Fiel STAC eben aus (Zeitüberschreitung, HTTP 5xx), wird es STAC_PAUSE_MS lang nicht erneut gefragt (der Lauf wartet nicht noch einmal). */
+const STAC_MERK = 20, STAC_PAUSE_MS = 60_000;
+const stacMerk = new Map<string, { bbox: readonly number[]; items: Promise<StacItem[]> }>();
+const kachelMerk = new Map<string, Promise<{ bild: GeotiffBild }>>();
+let stacAus: { bis: number; grund: string } | undefined;
+/** API.1: Merkliste leeren (Tests). */
+export function terrainMerkLeeren(): void { stacMerk.clear(); kachelMerk.clear(); stacAus = undefined; }
+const enthaelt = (a: readonly number[], b: readonly number[]) => a[0] <= b[0] && a[1] <= b[1] && a[2] >= b[2] && a[3] >= b[3];
+/** STAC-Items im Kasten (WGS84) über die Merkliste: ein gemerkter grösserer Kasten enthält alle Items des kleineren (STAC liefert jedes
+ *  Item, das den Kasten berührt; hrefJeKachel wählt je Kachel dasselbe). */
+function stacItemsMerk(bbox: readonly number[], fetchImpl?: typeof fetch): Promise<StacItem[]> {
+  if (stacAus && Date.now() < stacAus.bis) return Promise.reject(new Error(`STAC nicht erreichbar (${stacAus.grund}), vor weniger als ${STAC_PAUSE_MS / 1000} s`));
+  for (const m of stacMerk.values()) if (enthaelt(m.bbox, bbox)) return m.items;
+  const key = bbox.join(',');
+  const items = stacItems(bbox, fetchImpl).catch((e: unknown) => {
+    stacMerk.delete(key);
+    const t = e instanceof Error ? `${e.name} ${e.message}` : String(e);
+    if (/timeout|abort|HTTP 5\d\d/i.test(t)) stacAus = { bis: Date.now() + STAC_PAUSE_MS, grund: /HTTP 5\d\d/.exec(t)?.[0] ?? 'Zeitüberschreitung' };
+    throw e;
+  });
+  stacMerk.set(key, { bbox: [...bbox], items });
+  if (stacMerk.size > STAC_MERK) stacMerk.delete(stacMerk.keys().next().value!);
+  return items;
+}
 
 /** Die km-Kacheln (ek, nk) von swissALTI3D, die ein Kasten berührt, wie alti05.terrain_box (Python). */
 export function kachelnUm([e0, n0, e1, n1]: readonly [number, number, number, number]): Array<[number, number]> {
@@ -207,7 +233,7 @@ export async function terrainRasterStac(kasten: readonly [number, number, number
   const [e0, n0, e1, n1] = kasten;
   const [lon0, lat0] = w.nachWgs84(e0, n0);
   const [lon1, lat1] = w.nachWgs84(e1, n1);
-  const items = await stacItems([lon0, lat0, lon1, lat1], w.protokoll ? protokollFetch(w.protokoll, QUELLE + 'swissalti3d') : undefined);
+  const items = await stacItemsMerk([lon0, lat0, lon1, lat1], w.protokoll ? protokollFetch(w.protokoll, QUELLE + 'swissalti3d') : undefined);
   const geotiff = w.geotiff;
   const client = clientOhneCache(geotiff);
   const kacheln: string[] = [];
@@ -222,7 +248,13 @@ export async function terrainRasterStac(kasten: readonly [number, number, number
     }
     const h = terrainNichtLn02(href);
     if (h) hinweis?.(h);
-    const bild = await (await geotiff.fromCustomClient(client(href) as never, {}, AbortSignal.timeout(TERRAIN_TIMEOUT_MS))).getImage();
+    let offen = kachelMerk.get(href);   // API.1: geöffnete Kachel merken (Kopf nur einmal je Sitzung)
+    if (!offen) {
+      offen = (async () => ({ bild: await (await geotiff.fromCustomClient(client(href) as never, {}, AbortSignal.timeout(TERRAIN_TIMEOUT_MS))).getImage() }))();
+      offen.catch(() => kachelMerk.delete(href));
+      kachelMerk.set(href, offen);
+    }
+    const { bild } = await offen;
     const [ox, oy] = bild.getOrigin();
     return {
       ox, oy, breite: bild.getWidth(), hoehe: bild.getHeight(),
@@ -230,6 +262,25 @@ export async function terrainRasterStac(kasten: readonly [number, number, number
     };
   });
   return { ...r, kacheln };
+}
+
+/** API.1: STAC und die Kacheln um den Kasten (LV95) schon vor dem Messen holen und merken (Viewer: parallel zu den Rezepten). Wirft nie;
+ *  fällt STAC aus, ist das gemerkt, und terrainStac wartet danach nicht noch einmal. */
+export async function terrainVorwaermen(kasten: readonly [number, number, number, number], w: Pick<TerrainWerkzeuge, 'nachWgs84' | 'geotiff'>): Promise<void> {
+  try {
+    const [lon0, lat0] = w.nachWgs84(kasten[0], kasten[1]);
+    const [lon1, lat1] = w.nachWgs84(kasten[2], kasten[3]);
+    const items = await stacItemsMerk([lon0, lat0, lon1, lat1]);
+    const client = clientOhneCache(w.geotiff);
+    await Promise.all(kachelnUm(kasten).map(([ek, nk]) => hrefJeKachel(items, ek, nk)).filter((h): h is string => !!h && erlaubteKachel(h)).map((href) => {
+      if (!kachelMerk.has(href)) {
+        const offen = (async () => ({ bild: await (await w.geotiff.fromCustomClient(client(href) as never, {}, AbortSignal.timeout(TERRAIN_TIMEOUT_MS))).getImage() }))();
+        offen.catch(() => kachelMerk.delete(href));
+        kachelMerk.set(href, offen);
+      }
+      return kachelMerk.get(href)!.catch(() => undefined);
+    }));
+  } catch { /* gemerkt in stacAus; die Prüfung meldet es selbst */ }
 }
 
 /** TS.H3: Höhe des TIN aus rasterAlsTin am Punkt (e, n): dieselben Dreiecke (Diagonale Nordwest–Südost je Zelle), linear im

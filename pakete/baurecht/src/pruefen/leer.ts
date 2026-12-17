@@ -59,11 +59,36 @@ export function r3OhneGeodienst(df: Fabrik, g: MusterStore, urteile: readonly Ur
   return aus;
 }
 
+/** API.1: Masse, die von einer Linie oder Fläche aus dem Geodienst abhängen. Fehlt die Quelle (nicht erreichbar), ist jedes Urteil dazu
+ *  unsicher: ohne Baulinien oder Strassengebiet wird eine Strassenseite zur Grenzseite (Grenz- und Gebäudeabstand), ohne Abstandslinie
+ *  fehlt die Überschreitung ohne Grund. */
+const SEITEN_STRASSE = ['strassenAbstand', 'grenzAbstand', 'grenzAbstandEcke', 'gebaeudeAbstandGebaeude'];
+export const MASSE_AUS_LINIE: ReadonlyArray<[GeodienstSchluessel, readonly string[]]> = [
+  ['verkehrsbaulinien', ['baulinienUeberschreitung', ...SEITEN_STRASSE]], ['strassengebiet', SEITEN_STRASSE],
+  ['waldabstandslinien', ['waldabstandslinienUeberschreitung']],
+  ['gewaesserabstandslinien', ['gewaesserabstandslinienUeberschreitung']], ['waldgrenzen', ['waldAbstand']],
+  ['gewaesserraum', ['gewaesserraumUeberschneidung']],
+];
+
+/** API.1: Ist eine Quelle aus MASSE_AUS_LINIE ausgefallen (`leer` mit Grund «nicht prüfbar (Quelle …)»), fallen die Urteile ihrer Masse weg
+ *  und je Gebäude und Mass steht ein R3 mit dem Grund. Nur bei einem Ausfall; ohne `leer` und mit den Gründen von vor API.1 (Bodenbedeckung
+ *  leer) bleibt alles gleich. */
+export function r3OhneQuelle(df: Fabrik, g: MusterStore, urteile: readonly Urteil[], r3: readonly R3[],
+  leer: Partial<Record<GeodienstSchluessel, string>>): { urteile: Urteil[]; r3: R3[] } {
+  const grundJe = new Map<string, string>();
+  for (const [schl, masse] of MASSE_AUS_LINIE) if (leer[schl]?.startsWith('nicht prüfbar')) for (const m of masse) if (!grundJe.has(m)) grundJe.set(m, leer[schl]!);
+  if (!grundJe.size) return { urteile: [...urteile], r3: [...r3] };
+  const gebaeude = [...new Set(g.getQuads(null, df.namedNode(IVHB + 'hatSeite'), null, null).map((q) => kurz(q.subject.value)))].sort();
+  const alt = r3.filter((x) => !(x.mass && grundJe.has(x.mass)));
+  const neu = [...grundJe].flatMap(([mass, grund]) => gebaeude.map((fokus) => ({ fokus, grund, mass })));
+  return { urteile: urteile.filter((u) => !grundJe.has(u.mass)), r3: [...alt, ...neu] };
+}
+
 /** An den Gebäuden `ohne` (IRI), die das Terrain nicht deckt, kein Urteil eines Masses aus dem Terrain (auch kein falsches, z. B.
  *  zählt ohne Terrain das Untergeschoss als Vollgeschoss), sondern je Gebäude und geregeltem Mass ein R3. «Istwert fehlt» der Regeln (R3)
  *  zu diesen Massen entfällt, der Grund ist bekannt. Die Baumassenziffer steht an der Parzelle, sie fällt für alle Gebäude. */
 export function r3OhneTerrain(df: Fabrik, g: MusterStore, urteile: readonly Urteil[], r3: readonly R3[], ohne: readonly string[],
-  geodienste: Partial<Record<GeodienstSchluessel, unknown[]>> = {}): { urteile: Urteil[]; r3: R3[] } {
+  geodienste: Partial<Record<GeodienstSchluessel, unknown[]>> = {}, grund: string = GRUND_TERRAIN): { urteile: Urteil[]; r3: R3[] } {
   const nn = (v: string) => df.namedNode(v);
   const masse = [...MASSE_AUS_TERRAIN, ...MASSE_AUS_TERRAIN_LINIE.filter(([schl]) => geodienste[schl]?.length).map(([, m]) => m)];
   const fokusse = new Set(ohne.flatMap((b) => [kurz(b), ...g.getObjects(nn(b), nn(IVHB + 'hatSeite'), null).map((s) => kurz(s.value))]));
@@ -74,7 +99,7 @@ export function r3OhneTerrain(df: Fabrik, g: MusterStore, urteile: readonly Urte
   return {
     urteile: urteile.filter((u) => !weg(u.mass, u.fokus)),
     r3: [...r3.filter((x) => !(fehlt.has(x.grund) && weg(fehlt.get(x.grund)!, x.fokus))),
-      ...ohne.flatMap((b) => geregelt.map((mass) => ({ fokus: kurz(b), grund: GRUND_TERRAIN, mass })))],
+      ...ohne.flatMap((b) => geregelt.map((mass) => ({ fokus: kurz(b), grund, mass })))],   // API.1: bei Ausfall «nicht prüfbar (Quelle Terrain …)»
   };
 }
 

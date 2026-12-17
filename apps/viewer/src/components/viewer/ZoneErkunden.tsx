@@ -15,7 +15,7 @@ import * as kern from '@pruefung/baurecht';
 import { fetchAtlasUeberChat } from '@/lib/atlas/atlasUeberChat';
 import { anmelden, useAtlasAuth } from '@/lib/atlas/auth';
 import {
-  antwortenJson, beantwortet, freigabeMoeglich, freigeben, frageLaeufe, LAEUFE, richtigMoeglich, vergleiche, zaehle, zaehleBestaetigt,
+  antwortenJson, beantwortet, bzoUnvollstaendig, fehlendeTeile, grundVon, freigabeMoeglich, freigeben, frageLaeufe, LAEUFE, richtigMoeglich, vergleiche, zaehle, zaehleBestaetigt,
   type AtlasAbfrage, type Bestaetigung, type Lauf, type Wahl, type Zeile,
 } from '@/lib/atlas/zonenErkunden';
 import { vergleichsquellen, type Vergleich } from '@/lib/atlas/zonenErkundenQuellen';
@@ -55,19 +55,19 @@ function Zeilenkopf({ z }: { z: Zeile }) {
   );
 }
 
-function ZeileAnsicht({ z, v, b, setze, offen, umschalten }: {
-  z: Zeile; v: Vergleich; b: Bestaetigung | undefined; setze: (b: Bestaetigung | undefined) => void; offen: boolean; umschalten: () => void;
+function ZeileAnsicht({ z, v, b, setze, offen, umschalten, nichtGefunden }: {
+  z: Zeile; v: Vergleich; nichtGefunden: string; b: Bestaetigung | undefined; setze: (b: Bestaetigung | undefined) => void; offen: boolean; umschalten: () => void;
 }) {
   const ok = beantwortet(z, b);
-  const abweichend = z.klasse !== 'einig';
+  const abweichend = z.klasse !== 'einig';   // auch «1/1»: nur ein Lauf
   const zitate = [...new Set(z.laeufe.map((x) => x.zitat).filter(Boolean))] as string[];
   return (
     <>
       <tr className={`border-t align-top ${ok ? 'bg-green-50/60' : ''}`} data-testid="zone-zeile" data-punkt={z.punkt}>
         <td className="px-2 py-1 [overflow-wrap:anywhere]"><button type="button" className="text-left hover:underline" onClick={umschalten} title="Zitat, Fundstelle und Bemerkung">{offen ? '▾' : '▸'} <Zeilenkopf z={z} /></button></td>
         {Array.from({ length: LAEUFE }, (_, i) => <td key={i} className="px-2 py-1 whitespace-nowrap" data-testid={`zone-l${i + 1}`}>{z.laeufe[i]?.anzeige ?? ''}</td>)}
-        <td className={`px-2 py-1 whitespace-nowrap ${abweichend ? 'font-medium text-amber-700' : ''}`} data-testid="zone-einig">{z.von ? `${z.klasse === 'uneinig' ? 'uneinig' : `${z.anzahl}/${z.von}`}${abweichend ? ' ⚠' : ''}` : '–'}</td>
-        <td className="px-2 py-1 [overflow-wrap:anywhere]">{z.fundstellen.length ? z.fundstellen.join('; ') : '–'}</td>
+        <td className={`px-2 py-1 whitespace-nowrap ${abweichend ? 'font-medium text-amber-700' : ''}`} data-testid="zone-einig">{z.klasse === 'ohne' ? '–' : `${z.klasse === 'uneinig' ? 'uneinig' : `${z.anzahl}/${z.von}`}${abweichend ? ' ⚠' : ''}`}</td>
+        <td className="px-2 py-1 [overflow-wrap:anywhere]">{z.klasse === 'ohne' ? <span className="text-amber-700">{nichtGefunden}</span> : z.fundstellen.length ? z.fundstellen.join('; ') : '–'}</td>
         <td className="px-2 py-1 [overflow-wrap:anywhere]">{v.kanton ?? '–'}</td>
         <td className="px-2 py-1 [overflow-wrap:anywhere]">{v.begriff ?? '–'}{v.messweise ? <div className="text-muted-foreground">{v.messweise}</div> : null}{v.ivhbStelle ? <div className="text-muted-foreground">{v.ivhbStelle}</div> : null}</td>
         <td className="px-2 py-1">
@@ -157,6 +157,8 @@ function ZoneErkundenPanel() {
   const z = zaehle(zeilen, laeufe);
   const bestaetigt = zaehleBestaetigt(zeilen, bestaetigungen);
   const bereit = freigabeMoeglich(zeilen, bestaetigungen);
+  const teilweise = bzoUnvollstaendig(laeufe);
+  const fehlt = fehlendeTeile(laeufe);
 
   // ohne Modell: die Zone kommt von einer Adresse oder Parzelle; mit Modell von der Parzelle des Modells
   const zoneSuchen = async (mitAdresse = false) => {
@@ -263,13 +265,23 @@ function ZoneErkundenPanel() {
       {ergebnis && <div className="rounded border border-green-300 bg-green-50 px-2 py-1 text-green-900" data-testid="zone-ergebnis">{ergebnis}</div>}
       {laeufe.length > 0 && (
         <>
+          {teilweise && (
+            <div className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900" data-testid="zone-unvollstaendig">
+              Atlas kennt die BZO dieser Gemeinde nur teilweise; Zonendatei unvollständig. Auch «n.g.» kann hier «nicht gefunden» heissen.
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2" data-testid="zone-zaehlung">
             <span>
-              {z.gelesen} von {z.laeufe} Läufen gelesen · {z.punkte} Punkte: {z.einig} einig, {z.mehrheit} Mehrheit, {z.uneinig} uneinig
-              {laeufe.filter((l) => !l.gelesen).map((l) => <span key={l.lauf} className="ml-2 text-red-700">Lauf {l.lauf}: {l.grund}</span>)}
+              {z.laeufe} Läufe · {z.punkte} Punkte: {z.einig} einig ({z.einigWert} mit Wert, {z.einigNichtGeregelt} nicht geregelt) · {z.mehrheit} Mehrheit · {z.uneinig} uneinig · {z.ohne} ohne Antwort
+              {fehlt ? ` · ${fehlt}` : ''}
             </span>
             <span className="font-medium">{bestaetigt} von {z.punkte} bestätigt</span>
           </div>
+          {laeufe.some((l) => !l.gelesen) && (
+            <ul className="max-h-24 overflow-auto text-red-700" data-testid="zone-gruende">
+              {laeufe.filter((l) => !l.gelesen).map((l) => <li key={l.lauf}>Lauf {l.lauf}: {grundVon(l)}</li>)}
+            </ul>
+          )}
           <div className="min-h-0 flex-1 overflow-auto rounded border">
             <table className="w-full table-fixed border-collapse text-left">
               <colgroup>{['22%', '4%', '4%', '4%', '6%', '12%', '16%', '14%', '18%'].map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
@@ -280,7 +292,7 @@ function ZoneErkundenPanel() {
               </thead>
               <tbody>
                 {zeilen.map((r) => (
-                  <ZeileAnsicht key={r.punkt} z={r} v={quellen?.(r) ?? {}}
+                  <ZeileAnsicht key={r.punkt} z={r} v={quellen?.(r) ?? {}} nichtGefunden={teilweise ? 'nicht gefunden – BZO unvollständig bei Atlas' : 'nicht gefunden'}
                     b={bestaetigungen[r.punkt]} offen={offen === r.punkt} umschalten={() => setOffen(offen === r.punkt ? null : r.punkt)}
                     setze={(b) => setBestaetigungen((alt) => { const n = { ...alt }; if (b) n[r.punkt] = b; else delete n[r.punkt]; return n; })} />
                 ))}

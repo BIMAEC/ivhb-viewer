@@ -4,15 +4,21 @@
 
 /**
  * HZU.1-Nachtrag (David 16.12.: «anstatt GUID einfach mit Link zum Bauteil»): die Namen der Bauteile eines Hinweises im Text
- * finden. Ohne Namen steht im Text «ohne Namen»; daraus wird «ohne Namen (Geschoss)».
+ * finden. Ohne Namen steht im Text «ohne Namen»; daraus wird «ohne Namen im Geschoss «Geschoss»» (IDS.5, David 17.12.: der Name in Klammern las sich wie der Raumname).
+ * RN.1 (David 17.12.: «die Räume haben einen Namen, das ist ein Darstellungsfehler»): der Kern kennt den Namen nur bei Räumen mit
+ * Fenster; fehlt er, kommt er aus dem Modell (`raumName`, LongName vor Name): «Raum «Attika Wohnen» im Geschoss «Attika»».
  */
 export interface HinweisElement { id: string; name: string }
 export interface TextTeil { text: string; id?: string }
 
 /** Der Text in Stücken; ein Stück mit `id` ist der Link zu diesem Bauteil. Jedes Bauteil höchstens einmal; namenlose, die
  *  im Text nicht vorkommen, hängen hinten an. */
-export function textTeile(text: string, elemente: readonly HinweisElement[], geschoss: (id: string) => string | undefined = () => undefined): TextTeil[] {
-  const ohne = (id: string) => { const g = geschoss(id); return g ? `ohne Namen (${g})` : 'ohne Namen'; };
+export function textTeile(text: string, elemente: readonly HinweisElement[], geschoss: (id: string) => string | undefined = () => undefined,
+  raumName: (id: string) => string | undefined = () => undefined): TextTeil[] {
+  const ohne = (id: string) => {
+    const g = geschoss(id), n = raumName(id), wer = n ? `«${n}»` : 'ohne Namen';
+    return g ? `${wer} im Geschoss «${g}»` : wer;
+  };
   const treffer: Array<{ von: number; bis: number; text: string; id: string }> = [];
   const rest: TextTeil[] = [];
   // längere Namen zuerst, damit «Zimmer 2» nicht an «Zimmer» verloren geht

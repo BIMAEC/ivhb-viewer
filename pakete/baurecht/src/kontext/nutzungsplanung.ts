@@ -225,21 +225,23 @@ async function query(ring: readonly Pt[], options: ZoneQueryOptions): Promise<Pa
   const onAbort = () => controller.abort();
   options.signal?.addEventListener('abort', onAbort);
   try {
+    // API.1: kein Dienst (Netz, Zeitüberschreitung, HTTP-Status, keine features) wirft; null nur, wenn der Dienst keine Zone liefert
     const resp = await fetchImpl(`${NUTZUNGSPLAN_WFS_URL}?${params}`, { signal: controller.signal });
-    if (!resp.ok) return null;
+    if (!resp.ok) throw new Error(`maps.zh.ch: HTTP ${resp.status}`);
     const data = (await resp.json()) as { features?: WfsFeature[] };
-    if (!Array.isArray(data.features)) return null;
+    if (!Array.isArray(data.features)) throw new Error('maps.zh.ch: Antwort ohne features');
     const result = computeZoneShares(ring, parseZoneFeatures(data.features));
     return result.zonen.length > 0 ? result : null;
-  } catch {
-    return null;
+  } catch (e) {
+    if (controller.signal.aborted && !options.signal?.aborted) throw new Error('maps.zh.ch: Zeitüberschreitung (15 s)');
+    throw e;
   } finally {
     clearTimeout(timeoutId);
     options.signal?.removeEventListener('abort', onAbort);
   }
 }
 
-/** Zones of the parcel `ring` (LV95); `null` outside the canton or when the service is unreachable. */
+/** Zones of the parcel `ring` (LV95); `null` outside the canton (no zone); API.1: throws when the service is unreachable. */
 export function fetchZonesForRing(ring: readonly Pt[], options: ZoneQueryOptions = {}): Promise<ParcelZones | null> {
   if (ring.length < 3) return Promise.resolve(null);
   const key = ringKey(ring);
@@ -250,7 +252,7 @@ export function fetchZonesForRing(ring: readonly Pt[], options: ZoneQueryOptions
   const promise = query(ring, options).then((r) => {
     if (r === null) cache.delete(key); // never keep a failure
     return r;
-  });
+  }, (e) => { cache.delete(key); throw e; });
   if (!options.noCache) cache.set(key, promise);
   return promise;
 }

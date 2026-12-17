@@ -9,6 +9,8 @@
 // Dieselben Abbildungen führt fakten.ts aus (src/fakten/erkennung.ts). Klasse+PredefinedType kommen aus der lokalen bSDD-Kopie
 // (ifc43.ts). Reine Funktion: gleiche Tripel in gleicher Reihenfolge und gleiche Angaben = gleiche Datei. Kein Einfluss auf Urteile.
 // IDS.4: Form wie ids-editor.com (Einrückung je Element, Kopfkommentar), damit die Datei dort ohne Änderung weiterbearbeitet werden kann.
+// IDS.5 (David 17.12.2026): Kopf, Texte und Reihenfolge wie die finale IDS aus dem ids-editor (IDS_KOPF, IDS_KOMMENTAR); Werte aus
+// Messparametern als Aufzählung in der Schreibweise der Parameter (die IDS darf strenger sein; der Kern liest ohne Rücksicht darauf).
 // Reihenfolge: Spezifikationen und Anforderungen nach ivhba:reihe; Werte (ivhba:wert, ivhba:propertySet, ivhba:werteAus, ivhba:nurFuer)
 // wie in der Turtle-Datei; Klassen ohne ivhba:nurFuer alphabetisch. partOf ohne cardinality (IDS-Vorgabe: Teil von gilt immer);
 // ohne ivhba:pflicht an der Anforderung keine cardinality (IDS 1.0: dann «required»).
@@ -20,10 +22,20 @@ export { IFC43_SHA256 } from '../fakten/ifc43.ts';
 export interface IdsTerm { termType: string; value: string }
 export interface IdsQuad { subject: IdsTerm; predicate: IdsTerm; object: IdsTerm }
 export interface IdsInfo { title: string; version: string; date: string; description?: string; purpose?: string; milestone?: string; copyright?: string;
+  /** Kopfkommentar, Vorgabe IDS_KOMMENTAR */ kommentar?: string;
   /** IDS ifcVersion, Vorgabe «IFC4 IFC4X3_ADD2» (Konzept Frage 4 offen) */ ifcVersion?: string }
 
 const IV = 'https://w3id.org/ivhb/ableitung#', RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 const IVHB = 'https://w3id.org/ivhb#', RDFS = 'http://www.w3.org/2000/01/rdf-schema#', DCT = 'http://purl.org/dc/terms/';
+/** Kopf der IDS (ohne Version und Datum), wie die finale IDS aus dem ids-editor */
+export const IDS_KOPF = {
+  title: 'IDS Baurechtsvorprüfung',
+  description: 'Erzeugt aus ontologie/erkennung.ttl (ivhba:IdsSpezifikation) und merkmale.ttl, Stand ids4; Klassen aus bSDD IFC 4.3 (lokale Kopie, sha256 3a55b75ce6abb29de721264dcb010d6f645a2d1961f273c9964da9d7aa80ec1f). Grenzwerte kommen aus der Zonendatei und werden hier nicht geprüft. Eigene Psets heissen Ivhb_<Thema> (D25); der alte Name CustomPset_<Thema> ist im Übergang ebenfalls erlaubt. Pflicht oder optional: David 24.11.; «(optional)» = minOccurs 0.',
+  purpose: 'Eingabevertrag für die automatisierte Baurechtsprüfung nach IVHB und PBG Zürich',
+  milestone: 'Baugesuch',
+};
+/** Kopfkommentar der Datei, wie der ids-editor ihn schreibt */
+export const IDS_KOMMENTAR = 'Created with ids-editor.com';
 const IFCP = 'https://w3id.org/ivhb/ifcp/', BSDDP = 'https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/prop/';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -111,16 +123,14 @@ export function erzeugeIds(quads: IdsQuad[], info: IdsInfo): { xml: string; anza
     const b = eins(a, IV + 'abbildung');
     if (!b || !je.has(b)) throw new Error(`IDS: Anforderung ohne Abbildung (${a})`);
     const ab = (p: string) => eins(b, p), abs = (p: string) => werte(b, p);
-    // ivhba:werteAus: Werte stehen an Messparametern (ivhb:parameter); in der IDS als Muster ohne Rücksicht auf Gross- und Kleinschreibung,
-    // wie der Kern liest (ein XSD-Muster hat dafür keinen Schalter: je Buchstabe eine Klasse wie [Ww])
+    // ivhba:werteAus: Werte stehen an Messparametern (ivhb:parameter); in der IDS als Aufzählung in der Schreibweise der Parameter
+    // (IDS.5). Der Kern liest ohne Rücksicht auf Gross- und Kleinschreibung.
     const ausParametern = abs(IV + 'werteAus').map((p) => {
       const w = eins(p, IVHB + 'parameter');
       if (w === undefined) throw new Error(`IDS: ${p} ohne ivhb:parameter (zuerich.ttl geladen?)`);
       return w;
     });
-    const buchstabe = (c: string) => (c.toUpperCase() !== c.toLowerCase() ? `[${c.toUpperCase()}${c.toLowerCase()}]` : c.replace(/[.\\+*?^$()[\]{}|-]/g, '\\$&'));
-    const ohneSchreibweise = (vs: string[]) => vs.map((v) => [...v].map(buchstabe).join('')).join('|');
-    const werteXml = () => (ausParametern.length ? wertXml([], ohneSchreibweise(ausParametern)) : wertXml(abs(IV + 'wert'), ab(IV + 'muster')));
+    const werteXml = () => (ausParametern.length ? wertXml([...new Set(ausParametern)], undefined, 'value', true) : wertXml(abs(IV + 'wert'), ab(IV + 'muster')));
     const f = eins(b, IV + 'facette');
     if (f === 'attribute') return K('ids:attribute', [card(a)], [...wertXml([eins(b, IV + 'name') as string], undefined, 'name'), ...werteXml()]);
     if (f === 'material') return K('ids:material', [card(a)]);
@@ -201,6 +211,6 @@ export function erzeugeIds(quads: IdsQuad[], info: IdsInfo): { xml: string; anza
     K('ids:info', [], [...text('title', info.title), ...text('copyright', info.copyright), ...text('version', info.version), ...text('description', info.description), ...text('date', info.date),
       ...text('purpose', info.purpose), ...text('milestone', info.milestone)]),
     K('ids:specifications', [], specs)]);
-  const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<!--Erzeugt aus der Ontologie (werkzeug/erkennung.ttl, werkzeug/merkmale.ttl, zuerich.ttl); Form wie ids-editor.com-->\n' + schreibe(wurzel, '');
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<!--${info.kommentar ?? IDS_KOMMENTAR}-->\n` + schreibe(wurzel, '');
   return { xml, anzahl: { spezifikationen: specs.length, anforderungen } };
 }

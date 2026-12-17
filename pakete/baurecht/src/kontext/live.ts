@@ -22,11 +22,12 @@ import { extractExteriorRing, fetchParcelGeoJsonText } from './parzelle.ts';
 import { fetchZonesForRing, type ParcelZones } from './nutzungsplanung.ts';
 import { fetchBodenbedeckung, type Nachbargebaeude } from './bodenbedeckung.ts';
 import { nachbarnAusUmrissen, type ErsetztesGebaeude, type NachbarAntwort } from './nachbarn.ts';
-import { QUELLE_EBENE, umgebungHolen, wfsAbfrageMit, wfsTyp } from './umgebung.ts';
+import { jeHoechstens, QUELLE_EBENE, umgebungHolen, WFS_GLEICHZEITIG, wfsAbfrageMit, wfsTyp } from './umgebung.ts';
 import { PROJEKTIERT_EBENEN, projektiertAus, QUELLE_PROJEKTIERT, type Projektiert, type ProjektiertArt } from './projektiert.ts';
 import { protokollFetch, QUELLE, type Abruf } from './protokoll.ts';
 import { hoehenbezugDerKacheln, terrainStac, type TerrainAntwort, type TerrainWerkzeuge } from './terrain.ts';
 import { zonendateiFuer } from './zonendatei.ts';
+import { artVon, type QuellenStatus } from './ausfall.ts';
 import { ADRESS_RAND_M, adressenJeEgid, kastenUm, mitAdressen, mitStrassen, strassenImKasten } from './verweise.ts';
 
 /** Ein Netz in LV95 (wie Netz aus netzeAusLite mit IfcMapConversion): Typ und Punkte x, y, z hintereinander. */
@@ -54,8 +55,10 @@ export interface LiveKontext {
   terrain?: (umrisse: string[]) => Promise<string | TerrainAntwort>;
   /** Nachbargebäude zu den Umrissen der Baukörper (Kontext.nachbarn) */
   nachbarn: (umrisse: string[]) => Promise<NachbarAntwort>;
-  /** Geodienste ohne Bodenbedeckung, je Schlüssel der Grund (Kontext.leer) */
+  /** Geodienste ohne Bodenbedeckung, je Schlüssel der Grund (Kontext.leer); API.1: auch Ebenen ohne Antwort */
   leer?: Partial<Record<GeodienstSchluessel, string>>;
+  /** API.1: Ebenen, die auch nach einer Wiederholung nicht antworteten (Kontext.ausfaelle); nur bei einem Ausfall */
+  ausfaelle?: QuellenStatus[];
   /** Woher die Werte kommen, für die Ausgabe */
   quellen: {
     anker: { e: number; n: number };
@@ -72,6 +75,8 @@ export interface LiveKontext {
     abrufe: Abruf[];
     /** EGIDs mit mehreren Gebäudeadressen (darum ohne Verweis auf die Adresse) */
     mehrdeutigeAdressen?: string[];
+    /** API.1: Stand je Ebene der Geodienste (ok, Fehler, Zeitüberschreitung) */
+    status?: QuellenStatus[];
   };
   fehler: string[];
 }
@@ -110,6 +115,11 @@ const KANTONE: Record<string, string> = { AG: 'Aargau', AI: 'Appenzell Innerrhod
   FR: 'Freiburg', GE: 'Genf', GL: 'Glarus', GR: 'Graubünden', JU: 'Jura', LU: 'Luzern', NE: 'Neuenburg', NW: 'Nidwalden', OW: 'Obwalden', SG: 'St. Gallen',
   SH: 'Schaffhausen', SO: 'Solothurn', SZ: 'Schwyz', TG: 'Thurgau', TI: 'Tessin', UR: 'Uri', VD: 'Waadt', VS: 'Wallis', ZG: 'Zug', ZH: 'Zürich' };
 
+/** API.1: `f`, bei einem Fehler, den `wiederholen` annimmt, einmal wiederholt. */
+async function nochmal<T>(f: () => Promise<T>, wiederholen: (e: unknown) => boolean): Promise<T> {
+  try { return await f(); } catch (e) { if (!wiederholen(e)) throw e; return f(); }
+}
+
 /** Der Kontext live; wirft KontextNichtPruefbar, wenn Parzelle oder Zone fehlen oder die Parzelle ausserhalb des Kantons Zürich liegt (wie der Einklick des Viewers). */
 export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = {}): Promise<LiveKontext> {
   const fehler: string[] = [];
@@ -120,10 +130,12 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
   const abrufe: Abruf[] = [];
   const pf = (q: string) => protokollFetch(abrufe, QUELLE + q);
   let text: string;
-  try { text = await fetchParcelGeoJsonText(anker, pf('geoadmin-cadastralwebmap')); }
+  const nichtErreichbar = (e: unknown) => (e instanceof Error ? e.message : String(e)).startsWith('geo.admin.ch nicht erreichbar');
+  try { text = await nochmal(() => fetchParcelGeoJsonText(anker, pf('geoadmin-cadastralwebmap')), nichtErreichbar); }   // API.1
   catch (e) {
     const m = e instanceof Error ? e.message : String(e);
-    throw m.startsWith('geo.admin.ch nicht erreichbar') ? new KontextNichtPruefbar(`Parzellenabfrage (${m})`, 'dienst') : new KontextNichtPruefbar(`Parzellenabfrage: ${m}`, 'keineParzelle');
+    throw nichtErreichbar(e) ? new KontextNichtPruefbar(`Parzellenabfrage (${m}; ${artVon(e) === 'zeitueberschreitung' ? 'Zeitüberschreitung, ' : ''}einmal wiederholt)`, 'dienst')
+      : new KontextNichtPruefbar(`Parzellenabfrage: ${m}`, 'keineParzelle');
   }
   const fc = JSON.parse(text) as { features: Array<{ properties: { is_target_parcel?: boolean; egrid?: string; label?: string }; geometry: unknown }> };
   const ziel = fc.features.find((f) => f.properties.is_target_parcel === true);
@@ -132,8 +144,8 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
   const kanton = /^([A-Z]{2}) /.exec(ziel.properties.label ?? '')?.[1];   // Label des Katasters: «<Kanton> <Nummer>»
   if (kanton && kanton !== 'ZH') throw new KontextNichtPruefbar(`Parzelle ${ziel.properties.label} liegt im Kanton ${KANTONE[kanton] ?? kanton} (Kataster), ausserhalb des Kantons Zürich: nicht prüfbar`, 'ausserhalb');
   let zonen: Awaited<ReturnType<typeof fetchZonesForRing>>;
-  try { zonen = await fetchZonesForRing(ring, { noCache: true, fetchImpl: pf('giszh-ogd-0156') }); }
-  catch (e) { throw new KontextNichtPruefbar(`Zonenabfrage (GIS-ZH, ogd-0156) nicht erreichbar: ${e instanceof Error ? e.message : String(e)}`, 'dienst'); }
+  try { zonen = await nochmal(() => fetchZonesForRing(ring, { noCache: true, fetchImpl: pf('giszh-ogd-0156') }), () => true); }   // API.1
+  catch (e) { throw new KontextNichtPruefbar(`Zonenabfrage (GIS-ZH, ogd-0156) nicht erreichbar, einmal wiederholt: ${e instanceof Error ? e.message : String(e)}`, 'dienst'); }
   if (!zonen?.zonen.length) throw new KontextNichtPruefbar(`Kontext live: keine Zone (Nutzungsplanung GIS-ZH) auf Parzelle ${ziel.properties.label ?? '?'}`, 'keineZone');
   const z = zonen.zonen[0];
   const datei = o.zonendateien ? zonendateiFuer(o.zonendateien, z.gemeinde, z.code) : undefined;
@@ -148,13 +160,17 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
   // ERS.2: projektierte Linien und Flächen im selben Kasten; eine Ebene ohne Antwort steht in `fehler`, nie Abbruch
   let projektiert: Projektiert[] | undefined;
   if (u.kasten) {
-    projektiert = [];
-    for (const art of Object.keys(PROJEKTIERT_EBENEN) as ProjektiertArt[]) {
-      try { projektiert.push(...projektiertAus(art, await wfsTyp(PROJEKTIERT_EBENEN[art], u.kasten, protokollFetch(abrufe, QUELLE_PROJEKTIERT[art])))); }
-      catch (e) { fehler.push(`projektiert ${art}: ${String(e)}`); }
-    }
+    // WFS.2: gleichzeitig (höchstens WFS_GLEICHZEITIG), Ergebnis und Fehler in der Reihenfolge von PROJEKTIERT_EBENEN
+    const kasten = u.kasten;
+    const jeArt = await jeHoechstens(WFS_GLEICHZEITIG, Object.keys(PROJEKTIERT_EBENEN) as ProjektiertArt[], async (art) => {
+      try { return { p: projektiertAus(art, await wfsTyp(PROJEKTIERT_EBENEN[art], kasten, protokollFetch(abrufe, QUELLE_PROJEKTIERT[art]))) }; }
+      catch (e) { return { f: `projektiert ${art}: ${String(e)}` }; }
+    });
+    projektiert = jeArt.flatMap((x) => x.p ?? []);
+    fehler.push(...jeArt.flatMap((x) => (x.f ? [x.f] : [])));
   }
-  const quellen: LiveKontext['quellen'] = { anker, parzelle: { egrid: ziel.properties.egrid, label: ziel.properties.label, ring }, zonen, abrufe,
+  const ausfaelle = (u.status ?? []).filter((s) => s.status !== 'ok');
+  const quellen: LiveKontext['quellen'] = { anker, parzelle: { egrid: ziel.properties.egrid, label: ziel.properties.label, ring }, zonen, abrufe, ...(u.status ? { status: u.status } : {}),
     ...(datei ? { zonendatei: { gemeinde: datei.gemeinde, code: datei.code } } : {}), ...(u.kasten ? { kasten: u.kasten } : {}) };
   const nachbarn = async (umrisse: string[]) => {
     const r = await nachbarnAusUmrissen(umrisse, ring, (p, opt) => fetchBodenbedeckung(p, { ...opt, fetchImpl: pf('giszh-ogd-0401') }));
@@ -192,12 +208,20 @@ export async function kontextLive(netze: readonly NetzLv95[], o: LiveOptionen = 
       // Kasten um Parzelle und Baukörper, Rand wie bisher
       // (RAND_M); für Hangneigung und Falllinie über das Grundstück (messen/hangneigung.ts). Raster und Diagonale bleiben landesweit gleich.
       const parzelle = `POLYGON((${ring.map(([e, n]) => `${e} ${n}`).join(', ')}))`;
-      const tin = await terrainStac([...umrisse, parzelle], { ...(o.terrain as TerrainWerkzeuge), protokoll: abrufe }, (h) => { if (!hinweise.includes(h)) hinweise.push(h); },
+      // API.1: ohne Antwort einmal wiederholt; danach bricht die Prüfung mit dem Grund ab (kein Urteil ohne Terrain)
+      const hole = () => terrainStac([...umrisse, parzelle], { ...(o.terrain as TerrainWerkzeuge), protokoll: abrufe }, (h) => { if (!hinweise.includes(h)) hinweise.push(h); },
         (k) => { hoehenbezug = hoehenbezugDerKacheln(k); });
+      let tin: string;
+      try { tin = await nochmal(hole, () => true); }
+      catch (e) {
+        throw new KontextNichtPruefbar(`Terrain (swissALTI3D, data.geo.admin.ch) nicht erreichbar${artVon(e) === 'zeitueberschreitung' ? ' (Zeitüberschreitung)' : ''}, `
+          + `einmal wiederholt: ${e instanceof Error ? e.message : String(e)}`, 'dienst');
+      }
       return { tin, ...(hinweise.length ? { hinweise } : {}), ...(hoehenbezug.length ? { hoehenbezug } : {}) };
     } } : {}),
     nachbarn,
     ...(u.leer ? { leer: u.leer } : {}),
+    ...(ausfaelle.length ? { ausfaelle } : {}),
     quellen,
     fehler,
   };

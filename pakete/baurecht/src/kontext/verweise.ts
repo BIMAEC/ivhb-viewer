@@ -36,7 +36,7 @@ export function kastenUm(punkte: readonly Pt[], rand: number): Kasten | undefine
 async function identify(ebene: string, kasten: Kasten, fetchImpl: typeof fetch): Promise<Record<string, unknown>[]> {
   const q = new URLSearchParams({ geometryType: 'esriGeometryEnvelope', geometry: kasten.map((v) => v.toFixed(1)).join(','), tolerance: '0',
     layers: `all:${ebene}`, sr: '2056', returnGeometry: 'false', limit: String(GRENZE) });
-  const r = await fetchImpl(`${IDENTIFY}?${q}`);
+  const r = await fetchImpl(`${IDENTIFY}?${q}`, { signal: AbortSignal.timeout(20_000) });   // API.1: nie unbegrenzt warten
   if (!r.ok) throw new Error(`${ebene}: HTTP ${r.status}`);
   const j = await r.json() as { results?: Array<{ attributes?: Record<string, unknown>; properties?: Record<string, unknown> }> };
   const res = j.results ?? [];

@@ -34,7 +34,8 @@ export function BaurechtDatenschutz() {
       </SettingsGroup>
 
       <SettingsGroup title="Atlas">
-        <p>Atlas (Baurechtsbot) wird nur auf Knopfdruck gefragt, über den lokalen Relay des Viewers, der den Schlüssel verwaltet. Gesendet werden die Adresse oder der EGRID und die Frage.</p>
+        <p>Atlas (Baurechtsbot von Squaretech) wird nur auf Knopfdruck gefragt und nur, wenn Sie sich mit Ihrem eigenen Atlas-Konto angemeldet haben. Ihr Browser sendet direkt an Atlas (Anmeldung: <span className="font-medium text-foreground">auth.squaretech.ch</span>; Fragen: ein Server von Atlas in der Schweiz auf <span className="font-medium text-foreground">azurecontainerapps.io</span>). Dazwischen steht kein Server von ivhb-check.ch.</p>
+        <p>Gesendet werden die Adresse oder der EGRID und die Frage; bei der Prüfung mit Atlas (Variante B) die Fragen zu den Werten der BZO. Bei «Atlas fragen» zu einem Ergebnis gehen dazu das Prüfresultat und die Angaben zu den gewählten Bauteilen mit. Das IFC-Modell bleibt im Browser. Die Anmeldung wird nur für diesen Tab gespeichert.</p>
       </SettingsGroup>
 
       <SettingsGroup title="Analyse und Telemetrie">

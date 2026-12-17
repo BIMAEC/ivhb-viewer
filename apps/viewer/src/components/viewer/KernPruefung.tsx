@@ -12,17 +12,18 @@
  * dann der Kern) und öffnet das Baurecht-Panel; Dateien und die Knöpfe auf dem letzten Lauf stehen dort zugeklappt unter «Für Tests».
  */
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { useViewerStore } from '@/store';
 import { gatherModelStores } from '@/hooks/gatherModelStores';
 import { pruefeImWorker, type KontextDaten } from '@/lib/baurecht-kern/pruefeImWorker';
-import { kontextAusVorlauf, sollFuer, terrainStac, type Variante } from '@/lib/baurecht-kern/kontext';
+import { kontextAusVorlauf, sollFuer, terrainStac, terrainVorwaermen, type Variante } from '@/lib/baurecht-kern/kontext';
 import { ladeOntologie, useOntologie } from '@/lib/rdf/ontologieOnline';
-import { nachbarnAusUmrissen, umgebungHolen, type NachbarAntwort } from '@/lib/baurecht-kern/umgebung';
+import { EBENE_NAME, nachbarnAusUmrissen, umgebungHolen, wfsAbfrage, type NachbarAntwort } from '@/lib/baurecht-kern/umgebung';
 import { netzeAusGeometrie } from '@/lib/baurecht-kern/netze';
 import { alsPruefergebnis, useKernLauf } from '@/lib/baurecht-kern/paket';
-import { umgebungLeeren, umgebungNachladen, zeichneUmgebung, type UmgebungDaten } from '@/lib/baurecht-kern/umgebungAnzeige';
+import { umgebungLaden, umgebungLeeren, umgebungNachladen, zeichneUmgebung, type UmgebungDaten } from '@/lib/baurecht-kern/umgebungAnzeige';
+import { umgebung3dSignal } from '@/lib/baurecht-kern/overlay3d';
 import { vorlauf, NUR_ERSTE_ZONE, type Vorlauf } from '@/lib/baurecht-kern/einKlick';
 import { AtlasIvhbError } from '@/lib/atlas/ivhbApi';
 import { anmeldenImFenster } from '@/lib/atlas/auth';
@@ -32,6 +33,9 @@ import { Scale } from 'lucide-react';
 import { RibbonLargeButton } from './ribbon/BaurechtKnopf';
 import { oeffnePruefergebnis } from './PruefergebnisAnsicht';
 import { baulinienAusWkt } from '@/lib/baurecht-kern/grenzLinien';
+import { ausfallText } from '@pruefung/baurecht';
+import { AusfallBand, dienstFehler } from './AusfallBand';
+import { beobachte, LAUF_LANG_MS, useWarten, warteText } from '@/lib/baurecht-kern/warten';
 
 /** Felder einer Kontext-Datei, die über postMessage gehen (Terrain als Text bleibt draussen, der Rückruf liefert es). */
 function kontextAusDatei(text: string): { kontext: KontextDaten; terrain?: string } {
@@ -60,26 +64,33 @@ function klartext(err: unknown, variante?: Variante): string {
 /** TS.V11: Stand des Ein-Klick-Laufs; die Knöpfe sitzen im Ribbon, das Baurecht-Panel zeigt Stand, Fehler und Ergebnis (UI.1). */
 export const useEinKlick = create<{
   laeuft?: Variante; schritt?: string; fehler?: string;
+  /** API.1 Nachtrag: Beginn des laufenden Laufs (Date.now) und seine Nummer; «Erneut versuchen» bei einem hängenden Lauf erhöht sie,
+   *  dann schreibt der alte Lauf nichts mehr */
+  seit?: number; nr: number;
+  /** API.1 Nachtrag: den laufenden Lauf aufgeben (ohne Ergebnis) */
+  aufgeben: () => void;
   /** ATL.5: der Lauf scheiterte an der Atlas-Anmeldung; der Knopf «Mit Atlas anmelden» wiederholt ihn */
   anmelden?: { wahl: Variante | 'auto'; egrid?: string };
   /** ALT.1: der letzte Vorlauf (Parzelle, Zone, bei B das Soll), für die Knöpfe unter «Für Tests» */
   vorlauf?: Vorlauf;
-  setze: (s: Partial<{ laeuft: Variante; schritt: string; fehler: string; vorlauf: Vorlauf; anmelden: { wahl: Variante | 'auto'; egrid?: string } }>) => void;
+  setze: (s: Partial<{ laeuft: Variante; schritt: string; fehler: string; seit: number; vorlauf: Vorlauf; anmelden: { wahl: Variante | 'auto'; egrid?: string } }>) => void;
   /** TS.V11b: belegt den Lauf in einem Schritt (Prüfen und Setzen ohne Lücke); false, wenn schon einer läuft. */
   belege: (v: Variante) => boolean;
 }>((set, get) => ({
+  nr: 0,
   setze: (s) => set(s),
   belege: (v) => {
     if (get().laeuft) return false;
-    set({ laeuft: v, schritt: 'Modell wird geprüft …', fehler: undefined, anmelden: undefined });
+    set({ laeuft: v, schritt: 'Modell wird geprüft …', fehler: undefined, anmelden: undefined, seit: Date.now(), nr: get().nr + 1 });
     return true;
   },
+  aufgeben: () => set({ laeuft: undefined, schritt: undefined, seit: undefined, nr: get().nr + 1 }),
 }));
 
 interface TestDateien { ausDatei: boolean; messgraph?: { name: string; text: string }; kontextDatei?: { name: string; text: string } }
 
 /** Der Kern auf dem Modell mit dem Vorlauf `v`; `test`: Dateien aus «Für Tests» (Messgraph, Kontext). Legt das Paket in useKernLauf. */
-export async function kernAufLauf(variante: Variante, v: Vorlauf | undefined, t0: number, hinweise: string[], test?: TestDateien): Promise<void> {
+export async function kernAufLauf(variante: Variante, v: Vorlauf | undefined, t0: number, hinweise: string[], test?: TestDateien, gilt: () => boolean = () => true): Promise<void> {
   umgebungLeeren();
   await ladeOntologie();   // HOST.2: Zonendateien aus dem Netz, vor der Wahl des Solls
   const mitDatei = !!test?.ausDatei;
@@ -118,15 +129,21 @@ export async function kernAufLauf(variante: Variante, v: Vorlauf | undefined, t0
     kontext = kontextAusVorlauf(v.kontext, s.text, name, messwerte);
     // Geodienste nur, wenn der Kern misst (sonst gehen sie nicht ins Urteil ein); das Terrain ist ein Rückruf (Netz nur auf Anfrage)
     if (!mitDatei) {
+      // API.1 (GRZ.1): das Terrain schon jetzt holen, parallel zu Umgebung und Rezepten (gemerkt; fällt STAC aus, wartet der Lauf nicht noch einmal)
+      void beobachte('Terrain swissALTI3D', 'data.geo.admin.ch', () => terrainVorwaermen(v.kontext.ring));
       if (v.kontext.ring.length) {
         // wie kontext_py: WFS GIS-ZH um die eigene Liegenschaft ± 60 m. avGebaeude (K1b, wie die CLI): der Kern fragt mit den
         // Umrissen seiner Baukörper (nachbarnAusUmrissen)
         const ring = v.kontext.ring;
-        const g = await umgebungHolen(ring);
+        // API.1 Nachtrag: je Ebene als offene Quelle geführt («warte auf maps.zh.ch (Baulinien) … 12 s»)
+        const g = await umgebungHolen(ring, undefined, (e, k) => beobachte(EBENE_NAME[e], 'maps.zh.ch', () => wfsAbfrage(e, k)));
         kontext.geodienste = g.geodienste;
         if (g.leer) kontext.leer = g.leer;
+        // API.1: Ebenen ohne Antwort (auch nach einer Wiederholung): der Kern meldet sie als Hinweis, der Block oben als gelbes Band
+        const aus = (g.status ?? []).filter((s) => s.status !== 'ok');
+        if (aus.length) kontext.ausfaelle = aus;
         nachbarn = async (u) => {
-          const a = await nachbarnAusUmrissen(u, ring);
+          const a = await beobachte('Nachbargebäude', 'maps.zh.ch', () => nachbarnAusUmrissen(u, ring));
           hinweise.push(...(a.fehler ?? []), `Nachbargebäude: ${a.avGebaeude.length} (aus ${u.length} Umrissen der Baukörper)`);
           return a;
         };
@@ -136,7 +153,7 @@ export async function kernAufLauf(variante: Variante, v: Vorlauf | undefined, t0
       } else hinweise.push('Geodienste: keine Parzelle im Lauf');
     }
     const ringT = v.kontext.ring;
-    terrain = (u) => terrainStac(u, ringT);   // KT.2: Terrain über Parzelle und Baukörper, wie die CLI (KT.1)
+    terrain = (u) => beobachte('Terrain swissALTI3D', 'data.geo.admin.ch', () => terrainStac(u, ringT));   // KT.2: Terrain über Parzelle und Baukörper, wie die CLI (KT.1)
   }
   let netze_ms: number | undefined;
   if (!mitDatei) {
@@ -156,16 +173,19 @@ export async function kernAufLauf(variante: Variante, v: Vorlauf | undefined, t0
     nachbarParzellen: mitDatei || kDatei ? undefined : v?.nachbarParzellen, abstandslinien: kontext.geodienste };
   const terrainMit = terrain && (async (u: string[]) => (umg.tin = await terrain(u)));
   const nachbarnMit = nachbarn && (async (u: string[]) => { const a = await nachbarn(u); umg.gebaeude = a.avGebaeude; umg.ersetzt = a.ersetzt?.map((g) => g.umriss); return a; });
+  // David 17.12.: die Umgebung der Anzeige lädt neben dem Prüfen; mit Dateien (Vergleich, Tests) kein Netz
+  const netz = !mitDatei && !kDatei;
+  const signal = umgebung3dSignal(), laedt = netz ? umgebungLaden(umg) : undefined;
   const e = await pruefeImWorker(bytes, kontext, terrainMit, undefined, nachbarnMit);
   // David 17.12.: der Gewässerraum wird nicht gezeigt (Panel, 3D, Atlas), die Gewässerabstandslinie reicht; der Kern rechnet unverändert
   const ohneRaum = <T,>(l: T[]) => l.filter((x) => (x as { mass?: string }).mass !== 'gewaesserraumUeberschneidung');
   e.paket = { ...e.paket, urteile: ohneRaum(e.paket.urteile), r3: ohneRaum(e.paket.r3), hinweise: ohneRaum(e.paket.hinweise), zustaende: ohneRaum(e.paket.zustaende) };
   const sperr = (art: string) => e.darstellung?.anzeige?.flaechen.filter((f) => f.art === art).flatMap((f) => f.ringe.map((r) => r.map((x): [number, number] => [x[0], x[1]]))) ?? [];
   umg.sperrflaechen = { waldabstandslinien: sperr('wald'), gewaesserabstandslinien: sperr('gewaesser') };
-  const anzeige = await zeichneUmgebung(wahl.modelId, umg);
-  hinweise.push(...anzeige);
+  if (!netz) hinweise.push(...await zeichneUmgebung(wahl.modelId, umg));
   if (e.geo3dSha256) hinweise.push(`geo3d.ttl sha256 ${e.geo3dSha256.slice(0, 16)}`);
   const ergebnis = alsPruefergebnis(e.paket, messwerte, { modell: name, grundlage: variante === 'B' ? 'atlas' : 'zonengraph', quelle, zone: kDatei ? undefined : v?.kontext.zone });
+  if (!gilt()) return;   // API.1 Nachtrag: ein aufgegebener Lauf schreibt kein Ergebnis
   useKernLauf.getState().setze({
     fuer: wahl.store.source,
     paket: e.paket,
@@ -178,12 +198,12 @@ export async function kernAufLauf(variante: Variante, v: Vorlauf | undefined, t0
     ...(v?.kontext.ring.length ? { parzelle: v.kontext.ring as Array<[number, number]> } : {}),
     ...(umg.abstandslinien?.verkehrsbaulinien?.length ? { baulinien: baulinienAusWkt(umg.abstandslinien.verkehrsbaulinien.map((x) => x.wkt)) as Array<Array<[number, number]>> } : {}),
   });
-  // UMG.3: erst nach dem Urteil und ohne darauf zu warten; mit Dateien (Vergleich, Tests) kein Netz. Danach ersetzt ein neuer Lauf mit
-  // demselben `ergebnis` den alten (die Fenster öffnen nur bei einem neuen `ergebnis`); ist inzwischen ein anderer Lauf da, nichts.
-  if (!mitDatei && !kDatei) {
-    void umgebungNachladen(wahl.modelId, umg).then((neu) => {
+  // UMG.3: nach dem Urteil und ohne darauf zu warten gezeichnet. Danach ersetzt ein neuer Lauf mit demselben `ergebnis` den alten (die
+  // Fenster öffnen nur bei einem neuen `ergebnis`); ist inzwischen ein anderer Lauf da, nichts.
+  if (laedt) {
+    void umgebungNachladen(wahl.modelId, umg, undefined, undefined, signal, laedt).then((neu) => {
       const { lauf, setze } = useKernLauf.getState();
-      if (neu && lauf?.ergebnis === ergebnis) setze({ ...lauf, hinweise: [...lauf.hinweise.filter((h) => !anzeige.includes(h)), ...neu] });
+      if (neu && lauf?.ergebnis === ergebnis) setze({ ...lauf, hinweise: [...lauf.hinweise, ...neu] });
     });
   }
 }
@@ -201,29 +221,35 @@ export async function pruefeEinKlick(wahl: Variante | 'auto', o: { egrid?: strin
   const { setze, belege } = useEinKlick.getState();
   let variante: Variante = wahl === 'B' ? 'B' : 'A';
   if (!belege(variante)) return;
+  const nr = useEinKlick.getState().nr;
+  const gilt = () => useEinKlick.getState().nr === nr;   // API.1 Nachtrag: nach «Erneut versuchen» gilt nur der neue Lauf
+  const schritt = (s: string) => { if (gilt()) setze({ laeuft: variante, schritt: s }); };
   const t0 = performance.now();
   oeffnePruefergebnis();
   try {
     umgebungLeeren();
-    let v = await vorlauf(variante, (schritt) => setze({ laeuft: variante, schritt }));
+    let v = await vorlauf(variante, schritt);
     if (wahl === 'auto') {
       await ladeOntologie();
       // UI.1: ohne Zonendatei der Gemeinde die Sollwerte von Atlas (eigener Vorlauf mit den Atlas-Abfragen)
       if (!sollFuer(v.kontext.zone, 'A').text) {
         variante = 'B';
-        v = await vorlauf(variante, (schritt) => setze({ laeuft: variante, schritt }));
+        v = await vorlauf(variante, schritt);
       }
     }
     if (o.egrid && v.egrid !== o.egrid) {
       throw new Error(`Die EGRID aus dem Aufruf (${o.egrid}) ist nicht die Parzelle aus der Georeferenz des Modells (${v.parzelle}). `
         + 'Geprüft wird nur die Parzelle, auf der das Modell steht: Georeferenz im Modell oder EGRID im Aufruf prüfen.');
     }
+    if (!gilt()) return;
     setze({ laeuft: variante, schritt: 'Modell wird geprüft …', vorlauf: v });
-    await kernAufLauf(variante, v, t0, [v.parzelle, ...v.hinweise]);
-    setze({ laeuft: undefined, schritt: undefined });
+    await kernAufLauf(variante, v, t0, [v.parzelle, ...v.hinweise], undefined, gilt);
+    if (!gilt()) return;
+    setze({ laeuft: undefined, schritt: undefined, seit: undefined });
     oeffnePruefergebnis();
   } catch (err) {
-    setze({ laeuft: undefined, schritt: undefined, fehler: klartext(err, variante),
+    if (!gilt()) return;
+    setze({ laeuft: undefined, schritt: undefined, seit: undefined, fehler: klartext(err, variante),
       ...(err instanceof AtlasIvhbError && err.kind === 'unauthorized' ? { anmelden: { wahl, egrid: o.egrid } } : {}) });
     oeffnePruefergebnis();
   }
@@ -310,6 +336,25 @@ export function PruefenKnoepfe() {
   );
 }
 
+/** API.1 Nachtrag: worauf der Lauf wartet, je Sekunde neu; nach LAUF_LANG_MS das gelbe Band mit den offenen Quellen und «Erneut versuchen». */
+export function WarteAnzeige() {
+  const offen = useWarten((s) => s.offen);
+  const seit = useEinKlick((s) => s.seit);
+  const [jetzt, setJetzt] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setJetzt(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const zeilen = warteText(offen, jetzt);
+  const lang = seit !== undefined && jetzt - seit > LAUF_LANG_MS;
+  return (
+    <>
+      {zeilen.map((z) => <p key={z} className="text-muted-foreground" data-testid="kern-warte">warte auf {z}</p>)}
+      {lang && (
+        <AusfallBand testid="kern-lang" erneut={() => { useEinKlick.getState().aufgeben(); void pruefen({ neu: true }); }}
+          text={`Die Prüfung dauert länger als ${LAUF_LANG_MS / 1000} s. ${zeilen.length ? `Noch offen: ${zeilen.join(', ')}.` : 'Keine Quelle mehr offen, der Kern rechnet.'}`} />
+      )}
+    </>
+  );
+}
+
 export function KernPruefungBlock({ fuerTests }: { fuerTests?: ReactNode }) {
   const [messgraph, setMessgraph] = useState<{ name: string; text: string }>();
   const [kontextDatei, setKontextDatei] = useState<{ name: string; text: string }>();
@@ -348,7 +393,15 @@ export function KernPruefungBlock({ fuerTests }: { fuerTests?: ReactNode }) {
     <div className="text-xs" data-testid="kern-pruefung">
       {!lauf && !schritt && !fehler && <p className="text-muted-foreground">Noch keine Prüfung: «Prüfen» klicken.</p>}
       {schritt && <p className="font-medium" data-testid="kern-schritt">{einKlickLaeuft === 'B' ? 'Mit Atlas: ' : ''}{schritt}</p>}
-      {fehler && <p className="text-red-600" data-testid="kern-fehler">{fehler}</p>}
+      {einKlickLaeuft && <WarteAnzeige />}
+      {fehler && !dienstFehler(fehler) && <p className="text-red-600" data-testid="kern-fehler">{fehler}</p>}
+      {/* API.1 (David 17.12.): ein Dienst antwortete nicht (auch nach einer Wiederholung): gelbes Band mit «Erneut versuchen» */}
+      {fehler && dienstFehler(fehler) && !einKlickLaeuft && (
+        <AusfallBand text={fehler} testid="kern-fehler" erneut={() => void pruefen({ neu: true })} />
+      )}
+      {lauf && !schritt && !!lauf.paket.ausfaelle?.length && (
+        <AusfallBand text={ausfallText(lauf.paket.ausfaelle)} testid="kern-ausfall" erneut={() => void pruefen({ neu: true })} />
+      )}
       {anmelden && !einKlickLaeuft && (
         <Button type="button" size="sm" className="mt-1 h-7 px-3 text-xs" onClick={() => void anmeldenUndPruefen()} data-testid="kern-atlas-anmelden">
           Mit Atlas anmelden
