@@ -1,0 +1,606 @@
+{
+ "zweck": "Checkliste der Atlas-Abfrage für neue Zonen: je Punkt Mass oder Vorlage der Ontologie, wo gemessen, Operator, die Frage an Atlas. Die Punkt-IDs sind die Namen, die rd:punkt in den Zonendateien trägt. Daraus erzeugt: die Nachfragen in checkliste-zonen-6.json; die Zonendatei schreibt zoneTtl (src/soll/checkliste.ts).",
+ "typen": {
+  "zahl": "eine Zahl mit Einheit (m, Anteil, m³/m², Zahl)",
+  "menge": "eine Liste von Merkmalen aus der angegebenen Wortliste (ein oder mehrere Wörter, die die BZO nennt)",
+  "wahl": "genau ein Wort aus der angegebenen Wortliste"
+ },
+ "wert_regel": "Gilt für einen Punkt je nach Dachform, Seite oder Gebiet mehr als ein Wert, steht im Feld «wert» der Wert der Regelbauweise der Zone (Grundmass); die anderen Werte nennt der Punkt nicht (sie sind eigene Punkte oder gehören nicht zur Checkliste).",
+ "elemente": [
+  {
+   "id": "grenzabstand_klein",
+   "thema": "grundabstaende",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:grenzAbstand",
+   "vorlage": "ivhb:ZH_KleinerGrundabstand",
+   "operator": "ivhb:Mindestens",
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«kleiner Grundabstand» (Mass Grenzabstand), an Gebäudeseite, ≥"
+  },
+  {
+   "id": "grenzabstand_gross",
+   "thema": "grundabstaende",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:grenzAbstand",
+   "vorlage": "ivhb:ZH_GrosserGrundabstand",
+   "operator": "ivhb:Mindestens",
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«grosser Grundabstand» (Mass Grenzabstand), an Gebäudeseite, ≥"
+  },
+  {
+   "id": "grenzabstand_kleinbaute",
+   "thema": "grundabstaende",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:grenzAbstand",
+   "vorlage": "ivhb:ZH_KleinbautenGrenzabstand",
+   "operator": "ivhb:Mindestens",
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«Grenzabstand für Kleinbauten und Anbauten» (Mass Grenzabstand), an Gebäudeseite, ≥"
+  },
+  {
+   "id": "grundabstand_herabsetzung",
+   "thema": "grundabstaende",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Zuschlag",
+   "mass": "ivhb:grenzAbstand",
+   "feld": "jeEinheit",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«Grenzabstand», je weggelassene Einheit «Vollgeschosszahl»; um wie viel m je weggelassenes Vollgeschoss; Verkleinerung NEGATIV (kleiner um 1 m = -1), Vergrösserung positiv"
+  },
+  {
+   "id": "grundabstand_herabsetzung_grenze",
+   "thema": "grundabstaende",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Zuschlag",
+   "mass": "ivhb:grenzAbstand",
+   "feld": "grenzeNichtUnter",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«Grenzabstand», je weggelassene Einheit «Vollgeschosszahl»; bis zu welchem Grundabstand in m die Herabsetzung (oder Erhöhung) je weggelassenes Vollgeschoss höchstens geht"
+  },
+  {
+   "id": "gebaeudeabstand",
+   "thema": "grundabstaende",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:gebaeudeAbstandGebaeude",
+   "operator": "ivhb:Mindestens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "frage": "«Gebäudeabstand», an Gebäude, ≥; nur wenn die BZO ihn selbst festlegt"
+  },
+  {
+   "id": "mehrlaenge_klein_schwelle",
+   "thema": "mehrlaenge",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Zuschlag",
+   "mass": "ivhb:grenzAbstand",
+   "vorlage": "ivhb:ZH_MehrlaengeKlein",
+   "feld": "schwelle",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«Mehrlängenzuschlag zum kleinen Grundabstand» (Mass Grenzabstand), Schwelle: ab welcher Fassadenlänge in m"
+  },
+  {
+   "id": "mehrlaenge_klein_anteil",
+   "thema": "mehrlaenge",
+   "typ": "zahl",
+   "einheit": "Anteil",
+   "art": "Zuschlag",
+   "mass": "ivhb:grenzAbstand",
+   "vorlage": "ivhb:ZH_MehrlaengeKlein",
+   "feld": "anteil",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«Mehrlängenzuschlag zum kleinen Grundabstand» (Mass Grenzabstand), Anteil: welcher Teil der Mehrlänge"
+  },
+  {
+   "id": "mehrlaenge_klein_hoechst",
+   "thema": "mehrlaenge",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Zuschlag",
+   "mass": "ivhb:grenzAbstand",
+   "vorlage": "ivhb:ZH_MehrlaengeKlein",
+   "feld": "hoechstwert",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«Mehrlängenzuschlag zum kleinen Grundabstand» (Mass Grenzabstand), Höchstwert des Zuschlags in m"
+  },
+  {
+   "id": "grundabstand_klein_hoechst",
+   "thema": "mehrlaenge",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Zuschlag",
+   "mass": "ivhb:grenzAbstand",
+   "vorlage": "ivhb:ZH_MehrlaengeKlein",
+   "feld": "grenzeNichtUeber",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "kurz": "Mehrlängenzuschlag zum kleinen Grundabstand (Grundabstand samt Zuschlag höchstens)",
+   "frage": "«Mehrlängenzuschlag zum kleinen Grundabstand» (Mass Grenzabstand), Obergrenze für Grundabstand samt Zuschlag zusammen in m (z. B. «bis auf maximal 10 m»), nicht der Höchstwert des Zuschlags allein"
+  },
+  {
+   "id": "mehrlaenge_gross_schwelle",
+   "thema": "mehrlaenge",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Zuschlag",
+   "mass": "ivhb:grenzAbstand",
+   "vorlage": "ivhb:ZH_MehrlaengeGross",
+   "feld": "schwelle",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«Mehrlängenzuschlag zum grossen Grundabstand» (Mass Grenzabstand), Schwelle: ab welcher Fassadenlänge in m"
+  },
+  {
+   "id": "mehrlaenge_gross_anteil",
+   "thema": "mehrlaenge",
+   "typ": "zahl",
+   "einheit": "Anteil",
+   "art": "Zuschlag",
+   "mass": "ivhb:grenzAbstand",
+   "vorlage": "ivhb:ZH_MehrlaengeGross",
+   "feld": "anteil",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«Mehrlängenzuschlag zum grossen Grundabstand» (Mass Grenzabstand), Anteil: welcher Teil der Mehrlänge"
+  },
+  {
+   "id": "mehrlaenge_gross_hoechst",
+   "thema": "mehrlaenge",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Zuschlag",
+   "mass": "ivhb:grenzAbstand",
+   "vorlage": "ivhb:ZH_MehrlaengeGross",
+   "feld": "hoechstwert",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«Mehrlängenzuschlag zum grossen Grundabstand» (Mass Grenzabstand), Höchstwert des Zuschlags in m"
+  },
+  {
+   "id": "hws_seite",
+   "thema": "hauptwohnseite",
+   "typ": "menge",
+   "woerter": "hauptwohnseite, besonnte_seite, laengere_seite, sued, west, ost, nord, fenster_hauptwohnraeume, frei_waehlbar, sonstige",
+   "art": "Messparameter",
+   "messweise": "ivhb:ZH_Hauptwohnseite_Messweise",
+   "frage": "Hauptwohnseite: auf welcher Gebäudeseite der grosse Grundabstand gilt (nur Merkmale, die die BZO nennt; «sonstige» nur, wenn kein Wort passt, nie zusätzlich)"
+  },
+  {
+   "id": "hws_zweifel",
+   "thema": "hauptwohnseite",
+   "typ": "wahl",
+   "woerter": "behoerde, keiner",
+   "art": "Messparameter",
+   "messweise": "ivhb:ZH_Hauptwohnseite_Messweise",
+   "frage": "Hauptwohnseite: wer im Zweifel die Seite des grossen Grundabstands bestimmt (behoerde, wenn die BZO die Behörde nennt, sonst keiner)"
+  },
+  {
+   "id": "laenge_max",
+   "thema": "gebaeudelaenge",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:gebaeudeLaenge",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "frage": "«Gebäudelänge», an Gebäude, ≤"
+  },
+  {
+   "id": "breite_max",
+   "thema": "gebaeudelaenge",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:gebaeudeBreite",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "frage": "«Gebäudebreite», an Gebäude, ≤"
+  },
+  {
+   "id": "laenge_kleinbauten",
+   "thema": "gebaeudelaenge",
+   "typ": "wahl",
+   "woerter": "zaehlen_mit, zaehlen_nicht_mit",
+   "art": "Messparameter",
+   "messweise": "ivhb:Gebaeudelaenge_Messweise",
+   "frage": "Gebäudelänge: ob Klein- und Anbauten bei der Gebäudelänge mitzählen, nach der BZO (nicht nach ABV oder PBG)"
+  },
+  {
+   "id": "zusammenrechnen_gebaeudelaenge",
+   "thema": "gebaeudelaenge",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Messparameter",
+   "messweise": "ivhb:Gebaeudelaenge_Messweise",
+   "frage": "Gebäudelänge: unter welchem gegenseitigen Abstand in m Gebäude für die GEBÄUDELÄNGE zusammengerechnet werden (nicht Mehrlänge)"
+  },
+  {
+   "id": "zusammenrechnen_mehrlaenge",
+   "thema": "mehrlaenge",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Messparameter",
+   "messweise": "ivhb:Mehrlaenge_Messweise",
+   "frage": "Fassadenlänge für den Mehrlängenzuschlag: unter welchem gegenseitigen Abstand in m Gebäude oder Fassaden für die MEHRLÄNGE zusammengerechnet werden (nicht Gebäudelänge)"
+  },
+  {
+   "id": "strassenabstand",
+   "thema": "strassenabstand",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:strassenAbstand",
+   "operator": "ivhb:Mindestens",
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "frage": "«Strassenabstand» ohne Baulinie (gegenüber Strassen, Wegen, Plätzen), an Gebäudeseite, ≥; nur aus der BZO"
+  },
+  {
+   "id": "gesamtlaenge",
+   "thema": "gebaeudelaenge",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:gesamtLaenge",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "frage": "«Gesamtlänge» der geschlossenen Überbauung, an Gebäude, ≤; nur aus der BZO"
+  },
+  {
+   "id": "fassadenhoehe",
+   "thema": "hoehen",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:fassadenHoehe",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude",
+    "Gebäudeseite"
+   ],
+   "frage": "«Fassadenhöhe» (auch Traufseitige Fassadenhöhe, Fassadenhöhe traufseitig), an Gebäude/Gebäudeseite, ≤"
+  },
+  {
+   "id": "gesamthoehe",
+   "thema": "hoehen",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:gesamtHoehe",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "frage": "«Gesamthöhe» (auch Gesamthöhe bis First, Gesamthöhe (GH)), an Gebäude, ≤; nicht die von Klein- und Anbauten"
+  },
+  {
+   "id": "giebel_zuschlag",
+   "thema": "hoehen",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Zuschlag",
+   "mass": "ivhb:fassadenHoehe",
+   "vorlage": "ivhb:ZH_GiebelZuschlag",
+   "feld": "hoechstwert",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäude",
+    "Gebäudeseite"
+   ],
+   "frage": "«Giebelzuschlag zur Fassadenhöhe» (Mass Fassadenhöhe), Höchstwert des Zuschlags in m; nach der BZO (nicht nach PBG § 280)"
+  },
+  {
+   "id": "attika_zuschlag",
+   "thema": "hoehen",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Zuschlag",
+   "mass": "ivhb:fassadenHoehe",
+   "vorlage": "ivhb:ZH_AttikaZuschlag",
+   "feld": "wert",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäude",
+    "Gebäudeseite"
+   ],
+   "frage": "«Attikazuschlag zur Fassadenhöhe» (Mass Fassadenhöhe), Betrag des Zuschlags in m"
+  },
+  {
+   "id": "bruestung_zuschlag",
+   "thema": "hoehen",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Zuschlag",
+   "mass": "ivhb:fassadenHoehe",
+   "vorlage": "ivhb:ZH_BruestungZuschlag",
+   "feld": "wert",
+   "operator": null,
+   "gemessenAn": [
+    "Gebäude",
+    "Gebäudeseite"
+   ],
+   "frage": "«Brüstungszuschlag zur Fassadenhöhe» (Mass Fassadenhöhe), Betrag des Zuschlags in m; Flachdach mit Attika, Brüstung oder Geländer in der Fassadenflucht"
+  },
+  {
+   "id": "vollgeschosse",
+   "thema": "geschosse",
+   "typ": "zahl",
+   "einheit": "Zahl",
+   "art": "Grenzwert",
+   "mass": "ivhb:vollgeschossZahl",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "frage": "«Vollgeschosszahl» (auch Geschosszahl, Vollgeschosse max.), an Gebäude, ≤"
+  },
+  {
+   "id": "dach_attika_geschosse",
+   "thema": "geschosse",
+   "typ": "zahl",
+   "einheit": "Zahl",
+   "art": "Grenzwert",
+   "mass": "ivhb:dachUndAttikageschossZahl",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "frage": "«Zahl der Dach- und Attikageschosse», an Gebäude, ≤; auch wenn die BZO sie zusammen zählt"
+  },
+  {
+   "id": "dachgeschosse",
+   "thema": "geschosse",
+   "typ": "zahl",
+   "einheit": "Zahl",
+   "art": "Grenzwert",
+   "mass": "ivhb:dachgeschossZahl",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "frage": "«Zahl der Dachgeschosse», an Gebäude, ≤; allein; zählt die BZO Dach- und Attikageschosse nur zusammen, hier nicht_geregelt"
+  },
+  {
+   "id": "attikageschosse",
+   "thema": "geschosse",
+   "typ": "zahl",
+   "einheit": "Zahl",
+   "art": "Grenzwert",
+   "mass": "ivhb:attikageschossZahl",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "frage": "«Zahl der Attikageschosse», an Gebäude, ≤; allein; zählt die BZO Dach- und Attikageschosse nur zusammen, hier nicht_geregelt"
+  },
+  {
+   "id": "dachaufbauten_anteil",
+   "thema": "geschosse",
+   "typ": "zahl",
+   "einheit": "Anteil",
+   "art": "Grenzwert",
+   "mass": "ivhb:dachaufbautenAnteil",
+   "vorlage": "ivhb:ZH_Dachaufbauten_Anteil",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäudeseite"
+   ],
+   "kurz": "Dachaufbauten höchstens (Anteil der Fassadenlänge)",
+   "frage": "«Dachaufbauten höchstens (Anteil der Fassadenlänge)» (Mass Anteil der Dachaufbauten an der Fassadenlänge), an Gebäudeseite, ≤; als Anteil (1/3 = 0.33334); nur wenn die BZO ihn selbst festlegt",
+   "bedingung_aus": {
+    "punkt": "dachaufbauten_nur_attika",
+    "wenn": "ja",
+    "art": "ivhb:MassUeberSchwelle",
+    "mass": "ivhb:attikageschossZahl",
+    "schwelle": 0,
+    "setze": {
+     "vorlage": "ivhb:ZH_FlachdachAufbauten_Anteil"
+    }
+   }
+  },
+  {
+   "id": "dachaufbauten_nur_attika",
+   "thema": "geschosse",
+   "typ": "wahl",
+   "woerter": "ja, nein",
+   "nurBedingung": true,
+   "frage": "Dachaufbauten: gilt der Anteil der Dachaufbauten laut BZO nur bei Attikageschossen («Bei Attikageschossen …»)? ja oder nein; nein auch, wenn er für Schrägdächer, Dachgeschosse oder ohne Einschränkung gilt; ohne Anteil der Dachaufbauten nicht_geregelt"
+  },
+  {
+   "id": "raumhoehe",
+   "thema": "geschosse",
+   "typ": "zahl",
+   "einheit": "m",
+   "art": "Grenzwert",
+   "mass": "ivhb:lichteHoehe",
+   "operator": "ivhb:Mindestens",
+   "gemessenAn": [
+    "Raum"
+   ],
+   "frage": "«Lichte Höhe», an Raum, ≥; nur wenn die BZO sie selbst festlegt"
+  },
+  {
+   "id": "untergeschosse",
+   "thema": "geschosse",
+   "typ": "zahl",
+   "einheit": "Zahl",
+   "art": "Grenzwert",
+   "mass": "ivhb:untergeschossZahl",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "frage": "«Zahl der anrechenbaren Untergeschosse», an Gebäude, ≤"
+  },
+  {
+   "id": "ausnuetzung",
+   "thema": "ziffern",
+   "typ": "zahl",
+   "einheit": "Anteil",
+   "art": "Grenzwert",
+   "mass": "ivhb:ausnuetzungsziffer",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Grundstück"
+   ],
+   "frage": "«Ausnützungsziffer» (auch AZ), an Grundstück, ≤"
+  },
+  {
+   "id": "baumasse",
+   "thema": "ziffern",
+   "typ": "zahl",
+   "einheit": "m³/m²",
+   "art": "Grenzwert",
+   "mass": "ivhb:baumassenziffer",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Grundstück"
+   ],
+   "frage": "«Baumassenziffer» (auch BMZ), an Grundstück, ≤"
+  },
+  {
+   "id": "ausnuetzung_mindest",
+   "thema": "ziffern",
+   "typ": "zahl",
+   "einheit": "Zahl",
+   "art": "Grenzwert",
+   "mass": "ivhb:ausnuetzungsziffer",
+   "vorlage": "ivhb:ZH_Mindestausnuetzung",
+   "operator": "ivhb:Mindestens",
+   "gemessenAn": [
+    "Grundstück"
+   ],
+   "kurz": "Mindestausnützung (Ausnützungsziffer)",
+   "frage": "«Mindestausnützung (Ausnützungsziffer)» (Mass Ausnützungsziffer), an Grundstück, ≥; nur wenn die BZO eine Mindestausnützung festlegt; als Ziffer (nennt die BZO einen Anteil der zulässigen Ausnützung, umrechnen)"
+  },
+  {
+   "id": "baumasse_mindest",
+   "thema": "ziffern",
+   "typ": "zahl",
+   "einheit": "Zahl",
+   "art": "Grenzwert",
+   "mass": "ivhb:baumassenziffer",
+   "vorlage": "ivhb:ZH_Mindestbaumasse",
+   "operator": "ivhb:Mindestens",
+   "gemessenAn": [
+    "Grundstück"
+   ],
+   "kurz": "Mindestausnützung (Baumassenziffer, Mindestdichte)",
+   "frage": "«Mindestausnützung (Baumassenziffer, Mindestdichte)» (Mass Baumassenziffer), an Grundstück, ≥; nur wenn die BZO eine Mindestdichte festlegt; als Ziffer (nennt die BZO einen Anteil der zulässigen Baumasse, umrechnen, z. B. 80 % von 1.5 = 1.2)"
+  },
+  {
+   "id": "ueberbauung",
+   "thema": "ziffern",
+   "typ": "zahl",
+   "einheit": "Anteil",
+   "art": "Grenzwert",
+   "mass": "ivhb:ueberbauungsziffer",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Grundstück"
+   ],
+   "frage": "«Überbauungsziffer» (auch ÜZ), an Grundstück, ≤"
+  },
+  {
+   "id": "gruenflaeche",
+   "thema": "ziffern",
+   "typ": "zahl",
+   "einheit": "Anteil",
+   "art": "Grenzwert",
+   "mass": "ivhb:gruenflaechenziffer",
+   "operator": "ivhb:Mindestens",
+   "gemessenAn": [
+    "Grundstück"
+   ],
+   "frage": "«Grünflächenziffer» (auch GZ), an Grundstück, ≥"
+  },
+  {
+   "id": "gewerbeanteil",
+   "thema": "nutzung",
+   "typ": "zahl",
+   "einheit": "Anteil",
+   "art": "Grenzwert",
+   "mass": "ivhb:gewerbeanteilGeschossflaeche",
+   "operator": "ivhb:Hoechstens",
+   "gemessenAn": [
+    "Gebäude"
+   ],
+   "kurz": "Gewerbeanteil höchstens",
+   "frage": "«Gewerbeanteil» (Anteil für Gewerbe, Büros oder Dienstleistungen in einer Wohnzone), ≤; als Anteil der Geschossfläche (1/3 = 0.33334, 2/3 = 0.66667); nur wenn die BZO ihn selbst festlegt",
+   "bedingung_aus": {
+    "punkt": "gewerbeanteil_bezug",
+    "wenn": "zulaessig",
+    "setze": {
+     "mass": "ivhb:gewerbeanteilZulaessig"
+    }
+   }
+  },
+  {
+   "id": "gewerbeanteil_bezug",
+   "thema": "nutzung",
+   "typ": "wahl",
+   "woerter": "realisiert, zulaessig",
+   "nurBedingung": true,
+   "frage": "Gewerbeanteil: bezieht sich der Anteil auf die realisierte (gebaute) Geschossfläche des Gebäudes (realisiert) oder auf die zonengemäss zulässige Geschossfläche (zulaessig)? ohne Gewerbeanteil nicht_geregelt"
+  }
+ ],
+ "themen": {
+  "grundabstaende": "Grundabstände",
+  "mehrlaenge": "Mehrlängenzuschlag",
+  "hauptwohnseite": "Seite des grossen Grundabstands",
+  "gebaeudelaenge": "Gebäudelänge",
+  "hoehen": "Höhen und Zuschläge",
+  "geschosse": "Geschosszahlen",
+  "ziffern": "Nutzungsziffern",
+  "strassenabstand": "Strassenabstand",
+  "nutzung": "Nutzungsanteile"
+ },
+ "version": "v14 (AP.2, 08.12.2026): v13 mit ausnuetzung_mindest, strassenabstand, gesamtlaenge, gewerbeanteil, gewerbeanteil_bezug, Dachaufbauten bei Attika als Flachdach-Aufbauten, Rundung der Drittel, gebaeudeabstand als gebaeudeAbstandGebaeude (§ 271 PBG), ohne kniestock (Wert kantonal, § 275 Abs. 2 PBG)"
+}

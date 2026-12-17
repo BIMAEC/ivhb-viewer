@@ -1,0 +1,162 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * Main application component.
+ *
+ * Routing is intentionally lo-fi (no router lib): we read window.location.pathname
+ * at boot, react to popstate, and switch by prefix. The handful of routes:
+ *
+ *   /                  → main WebGL viewer (default)
+ *   /mcp[/...]         → @ifc-lite/mcp marketing surface
+ */
+
+import { ViewerRoot } from './components/viewer/ViewerRoot';
+import type { FileSourceProviderFactory } from './services/sources/source-host';
+import { Toaster } from './components/ui/toast';
+import { ChunkErrorBoundary } from './components/ChunkErrorBoundary';
+import { StaleDeploymentNotice } from './components/StaleDeploymentNotice';
+import { Suspense, useEffect, useState } from 'react';
+import { lazyChunk } from '@/lib/lazy-chunk';
+import { HostingAnalytics } from './components/HostingAnalytics';
+import { usePrivacyDisclosure } from './hooks/usePrivacyDisclosure';
+import { HANDOFF_CALLBACK, HANDOFF_PATH, normalizeRoutePath } from './route-path';
+
+// The /mcp marketing surface pulls in three.js (HeroScene / PlaygroundViewer)
+// and its own component tree — none of which the main `/` viewer route needs.
+// Statically importing McpLanding/McpPlayground dragged all of it into the
+// entry's static import graph, so `/` preloaded three.js (~140 KB br) and the
+// marketing chunks on every first paint. Loading these two roots lazily moves
+// three.js + the marketing code into their own async chunks, off the `/`
+// critical path. ViewerLayout stays static — it IS the `/` route, so keeping it
+// eager avoids an extra round-trip for the overwhelmingly common case.
+// Baurecht fork (David 12.12.2026): /mcp shows our page (BaurechtMcpSeite), not the ifc-lite landing page.
+const McpLanding = lazyChunk(() =>
+  import('./components/mcp/BaurechtMcpSeite').then((m) => ({ default: m.BaurechtMcpSeite })),
+);
+const McpPlayground = lazyChunk(() =>
+  import('./components/mcp/McpPlayground').then((m) => ({ default: m.McpPlayground })),
+);
+const RteGpuWitness = lazyChunk(() =>
+  import('./e2e/RteGpuWitness').then((m) => ({ default: m.RteGpuWitness })),
+);
+
+// Baurecht fork (UI.3, David 15.12.2026): /zone = «Neue Zone erkunden» als eigene Seite, ohne Modell
+const ZoneSeite = lazyChunk(() => import('./components/viewer/ZoneSeite').then((m) => ({ default: m.ZoneSeite })));
+
+const AtlasCallback = lazyChunk(() => import('./lib/atlas/AtlasCallback'));
+const RegistryLaunchRoute = lazyChunk(() => import('./components/sources/RegistryLaunchRoute'));
+
+// Neutral full-viewport placeholder while a lazy MCP route chunk loads. Both
+// /mcp routes render on a near-black stage (McpLanding's `NIGHT` = #0a0a0c), so
+// matching it here means the async chunk resolves with no color flash.
+function RouteFallback() {
+  return <div style={{ minHeight: '100vh', background: '#0a0a0c' }} />;
+}
+
+export interface AppProps {
+  /** Host-supplied file-source providers; see `ViewerBootstrapOptions` in `bootstrap.tsx`. */
+  sourceProviders?: readonly FileSourceProviderFactory[];
+}
+
+/** The first-visit notice on the pages outside the viewer; analytics there start after it. */
+function StandalonePrivacyNotice() {
+  usePrivacyDisclosure({ standalone: true });
+  return null;
+}
+
+export function App({ sourceProviders }: AppProps = {}) {
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+
+  useEffect(() => {
+    const onRouteChange = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onRouteChange);
+    return () => window.removeEventListener('popstate', onRouteChange);
+  }, []);
+
+  // /mcp lives outside BimProvider — it’s a pure marketing surface that
+  // doesn’t need the WASM viewer context. Skips a chunky dependency boot
+  // so cold-loading the landing page is cheap. /mcp/playground does parse
+  // IFCs in-browser, but uses its own minimal pipeline (parser → headless
+  // backend → BimContext) rather than the full viewer stack.
+  //
+  // Normalise the trailing slash before matching so `/mcp/playground/`
+  // (e.g. shared from a browser address bar that auto-appends `/`) hits
+  // the playground branch instead of falling through to the landing.
+  const normalizedPath = normalizeRoutePath(pathname);
+  if (normalizedPath === HANDOFF_PATH || normalizedPath === HANDOFF_CALLBACK) {
+    return (
+      <ChunkErrorBoundary key="open-artifact" label="Registry model">
+        <Suspense fallback={<RouteFallback />}>
+          <RegistryLaunchRoute renderViewer={loader => <ViewerRoot sourceProviders={sourceProviders}>{loader}</ViewerRoot>} />
+        </Suspense>
+      </ChunkErrorBoundary>
+    );
+  }
+  if (normalizedPath === '/callback') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <AtlasCallback />
+      </Suspense>
+    );
+  }
+  if (normalizedPath === '/zone') {
+    return (
+      <>
+        <Suspense fallback={<div style={{ minHeight: '100vh' }} />}>
+          <ZoneSeite />
+        </Suspense>
+        <Toaster />
+      </>
+    );
+  }
+  if (normalizedPath === '/rte-gpu-witness') {
+    return (
+      <ChunkErrorBoundary key={normalizedPath} label="RTE GPU witness">
+        <Suspense fallback={<RouteFallback />}>
+          <RteGpuWitness />
+        </Suspense>
+      </ChunkErrorBoundary>
+    );
+  }
+  // The two MCP branches below return the same fragment shape, so React
+  // reconciles their ChunkErrorBoundary as ONE instance by type + position and
+  // carries `state.error` across a route change: a failed playground chunk would
+  // leave the fallback up on /mcp, whose chunk is a different file that may well
+  // load. Keying by route makes each one its own instance.
+  if (normalizedPath === '/mcp/playground') {
+    return (
+      <>
+        <ChunkErrorBoundary key={normalizedPath} label="MCP playground" tone="night">
+          <Suspense fallback={<RouteFallback />}>
+            <McpPlayground />
+          </Suspense>
+        </ChunkErrorBoundary>
+        <Toaster />
+        <StaleDeploymentNotice />
+        <StandalonePrivacyNotice />
+        <HostingAnalytics />
+      </>
+    );
+  }
+  if (normalizedPath === '/mcp' || normalizedPath.startsWith('/mcp/')) {
+    return (
+      <>
+        <ChunkErrorBoundary key={normalizedPath} label="MCP page" tone="night">
+          <Suspense fallback={<RouteFallback />}>
+            <McpLanding />
+          </Suspense>
+        </ChunkErrorBoundary>
+        <Toaster />
+        <StaleDeploymentNotice />
+        <StandalonePrivacyNotice />
+        <HostingAnalytics />
+      </>
+    );
+  }
+
+  return <ViewerRoot sourceProviders={sourceProviders} />;
+}
+
+export default App;

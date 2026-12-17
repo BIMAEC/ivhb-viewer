@@ -1,0 +1,756 @@
+{
+ "quelle": "IFCtoLBD (Java, D-016), C:/dev/werkzeuge/out/el5324.lbd.ttl, Modell EFH_EL5324_Grenzabstand_IFC4x3_ohne_Gelaende.ifc",
+ "sha256Turtle": "3c9645619ce2a1c998e83a28f8eb51436e1889ad2d251ec9e136e07558321500",
+ "sha256Modell": "7009e88d54cf27d8bd3051e9647e1f6d803848be73032782d8a8849bad0e07d8",
+ "tripel": 8587,
+ "klassen": {
+  "0$1QM4chlYqIib3_wuGsNr": [
+   "bot:Element"
+  ],
+  "06SzKWSjAba07mTXjr7lCC": [
+   "bot:Element"
+  ],
+  "0FnbHa5gk7amvGOySpAG5q": [
+   "bot:Element"
+  ],
+  "0GlGcXReaqMBceaYaTLeY6": [
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6W": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6X": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6Y": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6Z": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6b": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6g": [
+   "beo:Slab",
+   "beo:Slab-FLOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6k": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6l": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6q": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6r": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHD6t": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDO$": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDO0": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDO1": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDO2": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDO3": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDO8": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOA": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOB": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOC": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOD": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOE": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOF": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOP": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOW": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOX": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOY": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOZ": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDO_": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOa": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOb": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOc": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOd": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOi": [
+   "beo:Slab",
+   "beo:Slab-FLOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOm": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOn": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOo": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOp": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOr": [
+   "beo:Door",
+   "beo:Door-DOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOw": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOx": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOy": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDOz": [
+   "beo:Window",
+   "beo:Window-WINDOW",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDP_": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDPm": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDPn": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDPo": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDPp": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDPq": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDPr": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDPt": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDPz": [
+   "beo:Slab",
+   "beo:Slab-FLOOR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDQ8": [
+   "beo:Roof",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDQ_": [
+   "beo:Railing",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDQg": [
+   "beo:Stair",
+   "beo:Stair-STRAIGHT_RUN_STAIR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDQh": [
+   "beo:StairFlight",
+   "beo:StairFlight-STRAIGHT",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDQo": [
+   "beo:Railing",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDRD": [
+   "beo:Slab",
+   "beo:Slab-BASESLAB",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDRK": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDRM": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDRN": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDRf": [
+   "beo:Wall",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDS5": [
+   "beo:Railing",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDT4": [
+   "beo:StairFlight",
+   "beo:StairFlight-STRAIGHT",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDT7": [
+   "beo:Stair",
+   "beo:Stair-STRAIGHT_RUN_STAIR",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTB": [
+   "beo:Railing",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTF": [
+   "beo:Railing",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTH": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTJ": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTO": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTP": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTQ": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTR": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTS": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTU": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTV": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTW": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTY": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTZ": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTa": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTb": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTc": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTi": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTj": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTk": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTl": [
+   "bot:Space"
+  ],
+  "0Ux0KKrN13Tx1PZyMmHDTm": [
+   "beo:Railing",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyQmHDQ8": [
+   "beo:Slab",
+   "beo:Slab-ROOF",
+   "bot:Element"
+  ],
+  "0Ux0KKrN13Tx1PZyUmHDQ8": [
+   "beo:Slab",
+   "beo:Slab-ROOF",
+   "bot:Element"
+  ],
+  "0cq27WBo4sKyiFidBsZ_GY": [
+   "bot:Element"
+  ],
+  "13LV5dTeP3CAox54x56C1Z": [
+   "bot:Storey"
+  ],
+  "1DbZP9ZGkNMe8mOTokLyoO": [
+   "bot:Element"
+  ],
+  "1Js$qJGX97SQgSo52du$nv": [
+   "bot:Building"
+  ],
+  "1Js$qJGX97SQgSo52du$nw": [
+   "bot:Site"
+  ],
+  "1TK70oUT2924h8PopFJEtJ": [
+   "bot:Element"
+  ],
+  "1XfKHZl$gtYcXdeAL1Qgcs": [
+   "bot:Element"
+  ],
+  "1d5F2CkmUiBtQV$8sz0dzh": [
+   "bot:Element"
+  ],
+  "1jPCssxb5C1RSM_YHIx$$2": [
+   "bot:Storey"
+  ],
+  "1jPCssxb5C1RSM_YHIx$zl": [
+   "bot:Storey"
+  ],
+  "1oiwQfbKt5Q$TKdq06tdtD": [
+   "bot:Element"
+  ],
+  "1owBOg$5v0GwDBa7HPOsiG": [
+   "bot:Storey"
+  ],
+  "1pk7$UZAI6AdvPZ4_qZoI7": [
+   "bot:Element"
+  ],
+  "256qHybAEsNb_zp23nvqON": [
+   "bot:Element"
+  ],
+  "26alfFOLgvT1ld$b3$hCaR": [
+   "bot:Element"
+  ],
+  "27ULXtvHYhCcRE5uFw04nA": [
+   "bot:Element"
+  ],
+  "2GGIGt2VETBCnpEDnz0YPy": [
+   "bot:Element"
+  ],
+  "2MK$HiWDJHvHvnteJxn4iA": [
+   "bot:Element"
+  ],
+  "2WVZ_eHHhBZLAZ48lcYlAs": [
+   "bot:Element"
+  ],
+  "2csbrm3bD7GsOX0XzEI1UJ": [
+   "bot:Element"
+  ],
+  "2pynHtDnSiS7E1q7umU5Qv": [
+   "bot:Element"
+  ],
+  "3DN9jEbi3PsP3DbrDQOxFU": [
+   "bot:Element"
+  ],
+  "3KiRVm0l2MCkQ0mZAoYfLl": [
+   "bot:Element"
+  ],
+  "3O7Grs457LDYXb84mP6vYK": [
+   "bot:Element"
+  ],
+  "3nwlYMBn0xe2tUtY7P7AMl": [
+   "bot:Element"
+  ]
+ },
+ "beziehungen": {
+  "hasBuilding": [
+   "1Js$qJGX97SQgSo52du$nw 1Js$qJGX97SQgSo52du$nv"
+  ],
+  "hasStorey": [
+   "1Js$qJGX97SQgSo52du$nv 13LV5dTeP3CAox54x56C1Z",
+   "1Js$qJGX97SQgSo52du$nv 1jPCssxb5C1RSM_YHIx$$2",
+   "1Js$qJGX97SQgSo52du$nv 1jPCssxb5C1RSM_YHIx$zl",
+   "1Js$qJGX97SQgSo52du$nv 1owBOg$5v0GwDBa7HPOsiG"
+  ],
+  "hasSpace": [
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDTO",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDTP",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDTQ",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDTR",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDTS",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDTl",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHDTH",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHDTJ",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHDTU",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHDTV",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHDTk",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDTY",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDTZ",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDTa",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDTb",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDTc",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDTi",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDTW",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDTj"
+  ],
+  "containsElement": [
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDO0",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDO1",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDO2",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDO3",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDO8",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDOA",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDOB",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDOC",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDOD",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDOE",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDOF",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDOi",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDP_",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPm",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPn",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPo",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPp",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPq",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPr",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPt",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPz",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDT7",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDTm",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6W",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6X",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6Y",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6Z",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6b",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6g",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6k",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6l",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6q",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6r",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6t",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHDPz",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHDQg",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDO$",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOP",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOW",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOX",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOY",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOZ",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDO_",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOa",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOb",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOc",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOd",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOi",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOm",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOn",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOo",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOp",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOr",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOw",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOx",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOy",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOz",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDS5",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDQ8",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDRD",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDRK",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDRM",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDRN",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDRf"
+  ],
+  "hasSubElement": [
+   "0Ux0KKrN13Tx1PZyMmHDOP 0Ux0KKrN13Tx1PZyMmHDO_",
+   "0Ux0KKrN13Tx1PZyMmHDOP 0Ux0KKrN13Tx1PZyMmHDOx",
+   "0Ux0KKrN13Tx1PZyMmHDOW 0Ux0KKrN13Tx1PZyMmHDOm",
+   "0Ux0KKrN13Tx1PZyMmHDOa 0Ux0KKrN13Tx1PZyMmHDO$",
+   "0Ux0KKrN13Tx1PZyMmHDOa 0Ux0KKrN13Tx1PZyMmHDOn",
+   "0Ux0KKrN13Tx1PZyMmHDOa 0Ux0KKrN13Tx1PZyMmHDOy",
+   "0Ux0KKrN13Tx1PZyMmHDOb 0Ux0KKrN13Tx1PZyMmHDOo",
+   "0Ux0KKrN13Tx1PZyMmHDOb 0Ux0KKrN13Tx1PZyMmHDOp",
+   "0Ux0KKrN13Tx1PZyMmHDOb 0Ux0KKrN13Tx1PZyMmHDOr",
+   "0Ux0KKrN13Tx1PZyMmHDOd 0Ux0KKrN13Tx1PZyMmHDOw",
+   "0Ux0KKrN13Tx1PZyMmHDOd 0Ux0KKrN13Tx1PZyMmHDOz",
+   "0Ux0KKrN13Tx1PZyMmHDPn 0Ux0KKrN13Tx1PZyMmHDOE",
+   "0Ux0KKrN13Tx1PZyMmHDPo 0Ux0KKrN13Tx1PZyMmHDOA",
+   "0Ux0KKrN13Tx1PZyMmHDPo 0Ux0KKrN13Tx1PZyMmHDOD",
+   "0Ux0KKrN13Tx1PZyMmHDPo 0Ux0KKrN13Tx1PZyMmHDOF",
+   "0Ux0KKrN13Tx1PZyMmHDPp 0Ux0KKrN13Tx1PZyMmHDO0",
+   "0Ux0KKrN13Tx1PZyMmHDPp 0Ux0KKrN13Tx1PZyMmHDO1",
+   "0Ux0KKrN13Tx1PZyMmHDPp 0Ux0KKrN13Tx1PZyMmHDO3",
+   "0Ux0KKrN13Tx1PZyMmHDPr 0Ux0KKrN13Tx1PZyMmHDO8",
+   "0Ux0KKrN13Tx1PZyMmHDPr 0Ux0KKrN13Tx1PZyMmHDOB",
+   "0Ux0KKrN13Tx1PZyMmHDPt 0Ux0KKrN13Tx1PZyMmHDOC"
+  ],
+  "adjacentElement": [
+   "0Ux0KKrN13Tx1PZyMmHDTH 0Ux0KKrN13Tx1PZyMmHD6W",
+   "0Ux0KKrN13Tx1PZyMmHDTH 0Ux0KKrN13Tx1PZyMmHD6X",
+   "0Ux0KKrN13Tx1PZyMmHDTH 0Ux0KKrN13Tx1PZyMmHD6g",
+   "0Ux0KKrN13Tx1PZyMmHDTH 0Ux0KKrN13Tx1PZyMmHD6k",
+   "0Ux0KKrN13Tx1PZyMmHDTH 0Ux0KKrN13Tx1PZyMmHD6l",
+   "0Ux0KKrN13Tx1PZyMmHDTH 0Ux0KKrN13Tx1PZyMmHDPz",
+   "0Ux0KKrN13Tx1PZyMmHDTJ 0Ux0KKrN13Tx1PZyMmHD6W",
+   "0Ux0KKrN13Tx1PZyMmHDTJ 0Ux0KKrN13Tx1PZyMmHD6X",
+   "0Ux0KKrN13Tx1PZyMmHDTJ 0Ux0KKrN13Tx1PZyMmHD6b",
+   "0Ux0KKrN13Tx1PZyMmHDTJ 0Ux0KKrN13Tx1PZyMmHD6g",
+   "0Ux0KKrN13Tx1PZyMmHDTJ 0Ux0KKrN13Tx1PZyMmHD6k",
+   "0Ux0KKrN13Tx1PZyMmHDTJ 0Ux0KKrN13Tx1PZyMmHDPz",
+   "0Ux0KKrN13Tx1PZyMmHDTO 0Ux0KKrN13Tx1PZyMmHDO1",
+   "0Ux0KKrN13Tx1PZyMmHDTO 0Ux0KKrN13Tx1PZyMmHDOB",
+   "0Ux0KKrN13Tx1PZyMmHDTO 0Ux0KKrN13Tx1PZyMmHDOi",
+   "0Ux0KKrN13Tx1PZyMmHDTO 0Ux0KKrN13Tx1PZyMmHDP_",
+   "0Ux0KKrN13Tx1PZyMmHDTO 0Ux0KKrN13Tx1PZyMmHDPn",
+   "0Ux0KKrN13Tx1PZyMmHDTO 0Ux0KKrN13Tx1PZyMmHDPp",
+   "0Ux0KKrN13Tx1PZyMmHDTO 0Ux0KKrN13Tx1PZyMmHDPr",
+   "0Ux0KKrN13Tx1PZyMmHDTO 0Ux0KKrN13Tx1PZyMmHDPz",
+   "0Ux0KKrN13Tx1PZyMmHDTP 0Ux0KKrN13Tx1PZyMmHDO0",
+   "0Ux0KKrN13Tx1PZyMmHDTP 0Ux0KKrN13Tx1PZyMmHDO1",
+   "0Ux0KKrN13Tx1PZyMmHDTP 0Ux0KKrN13Tx1PZyMmHDO3",
+   "0Ux0KKrN13Tx1PZyMmHDTP 0Ux0KKrN13Tx1PZyMmHDO8",
+   "0Ux0KKrN13Tx1PZyMmHDTP 0Ux0KKrN13Tx1PZyMmHDOi",
+   "0Ux0KKrN13Tx1PZyMmHDTP 0Ux0KKrN13Tx1PZyMmHDPp",
+   "0Ux0KKrN13Tx1PZyMmHDTP 0Ux0KKrN13Tx1PZyMmHDPq",
+   "0Ux0KKrN13Tx1PZyMmHDTP 0Ux0KKrN13Tx1PZyMmHDPr",
+   "0Ux0KKrN13Tx1PZyMmHDTP 0Ux0KKrN13Tx1PZyMmHDPt",
+   "0Ux0KKrN13Tx1PZyMmHDTP 0Ux0KKrN13Tx1PZyMmHDPz",
+   "0Ux0KKrN13Tx1PZyMmHDTQ 0Ux0KKrN13Tx1PZyMmHDO0",
+   "0Ux0KKrN13Tx1PZyMmHDTQ 0Ux0KKrN13Tx1PZyMmHDOD",
+   "0Ux0KKrN13Tx1PZyMmHDTQ 0Ux0KKrN13Tx1PZyMmHDOE",
+   "0Ux0KKrN13Tx1PZyMmHDTQ 0Ux0KKrN13Tx1PZyMmHDOF",
+   "0Ux0KKrN13Tx1PZyMmHDTQ 0Ux0KKrN13Tx1PZyMmHDOi",
+   "0Ux0KKrN13Tx1PZyMmHDTQ 0Ux0KKrN13Tx1PZyMmHDPm",
+   "0Ux0KKrN13Tx1PZyMmHDTQ 0Ux0KKrN13Tx1PZyMmHDPn",
+   "0Ux0KKrN13Tx1PZyMmHDTQ 0Ux0KKrN13Tx1PZyMmHDPo",
+   "0Ux0KKrN13Tx1PZyMmHDTQ 0Ux0KKrN13Tx1PZyMmHDPp",
+   "0Ux0KKrN13Tx1PZyMmHDTQ 0Ux0KKrN13Tx1PZyMmHDPz",
+   "0Ux0KKrN13Tx1PZyMmHDTR 0Ux0KKrN13Tx1PZyMmHDOA",
+   "0Ux0KKrN13Tx1PZyMmHDTR 0Ux0KKrN13Tx1PZyMmHDOE",
+   "0Ux0KKrN13Tx1PZyMmHDTR 0Ux0KKrN13Tx1PZyMmHDOi",
+   "0Ux0KKrN13Tx1PZyMmHDTR 0Ux0KKrN13Tx1PZyMmHDP_",
+   "0Ux0KKrN13Tx1PZyMmHDTR 0Ux0KKrN13Tx1PZyMmHDPn",
+   "0Ux0KKrN13Tx1PZyMmHDTR 0Ux0KKrN13Tx1PZyMmHDPo",
+   "0Ux0KKrN13Tx1PZyMmHDTR 0Ux0KKrN13Tx1PZyMmHDPr",
+   "0Ux0KKrN13Tx1PZyMmHDTR 0Ux0KKrN13Tx1PZyMmHDPz",
+   "0Ux0KKrN13Tx1PZyMmHDTS 0Ux0KKrN13Tx1PZyMmHDO3",
+   "0Ux0KKrN13Tx1PZyMmHDTS 0Ux0KKrN13Tx1PZyMmHDOC",
+   "0Ux0KKrN13Tx1PZyMmHDTS 0Ux0KKrN13Tx1PZyMmHDOF",
+   "0Ux0KKrN13Tx1PZyMmHDTS 0Ux0KKrN13Tx1PZyMmHDOi",
+   "0Ux0KKrN13Tx1PZyMmHDTS 0Ux0KKrN13Tx1PZyMmHDPm",
+   "0Ux0KKrN13Tx1PZyMmHDTS 0Ux0KKrN13Tx1PZyMmHDPo",
+   "0Ux0KKrN13Tx1PZyMmHDTS 0Ux0KKrN13Tx1PZyMmHDPp",
+   "0Ux0KKrN13Tx1PZyMmHDTS 0Ux0KKrN13Tx1PZyMmHDPt",
+   "0Ux0KKrN13Tx1PZyMmHDTS 0Ux0KKrN13Tx1PZyMmHDPz",
+   "0Ux0KKrN13Tx1PZyMmHDTU 0Ux0KKrN13Tx1PZyMmHD6W",
+   "0Ux0KKrN13Tx1PZyMmHDTU 0Ux0KKrN13Tx1PZyMmHD6X",
+   "0Ux0KKrN13Tx1PZyMmHDTU 0Ux0KKrN13Tx1PZyMmHD6Z",
+   "0Ux0KKrN13Tx1PZyMmHDTU 0Ux0KKrN13Tx1PZyMmHD6g",
+   "0Ux0KKrN13Tx1PZyMmHDTU 0Ux0KKrN13Tx1PZyMmHD6l",
+   "0Ux0KKrN13Tx1PZyMmHDTU 0Ux0KKrN13Tx1PZyMmHDPz",
+   "0Ux0KKrN13Tx1PZyMmHDTV 0Ux0KKrN13Tx1PZyMmHD6X",
+   "0Ux0KKrN13Tx1PZyMmHDTV 0Ux0KKrN13Tx1PZyMmHD6Y",
+   "0Ux0KKrN13Tx1PZyMmHDTV 0Ux0KKrN13Tx1PZyMmHD6Z",
+   "0Ux0KKrN13Tx1PZyMmHDTV 0Ux0KKrN13Tx1PZyMmHD6b",
+   "0Ux0KKrN13Tx1PZyMmHDTV 0Ux0KKrN13Tx1PZyMmHD6g",
+   "0Ux0KKrN13Tx1PZyMmHDTV 0Ux0KKrN13Tx1PZyMmHDPz",
+   "0Ux0KKrN13Tx1PZyMmHDTW 0Ux0KKrN13Tx1PZyMmHDQ8",
+   "0Ux0KKrN13Tx1PZyMmHDTW 0Ux0KKrN13Tx1PZyMmHDRK",
+   "0Ux0KKrN13Tx1PZyMmHDTW 0Ux0KKrN13Tx1PZyMmHDRM",
+   "0Ux0KKrN13Tx1PZyMmHDTW 0Ux0KKrN13Tx1PZyMmHDRN",
+   "0Ux0KKrN13Tx1PZyMmHDTW 0Ux0KKrN13Tx1PZyMmHDRf",
+   "0Ux0KKrN13Tx1PZyMmHDTY 0Ux0KKrN13Tx1PZyMmHDOW",
+   "0Ux0KKrN13Tx1PZyMmHDTY 0Ux0KKrN13Tx1PZyMmHDOX",
+   "0Ux0KKrN13Tx1PZyMmHDTY 0Ux0KKrN13Tx1PZyMmHDOc",
+   "0Ux0KKrN13Tx1PZyMmHDTY 0Ux0KKrN13Tx1PZyMmHDOd",
+   "0Ux0KKrN13Tx1PZyMmHDTY 0Ux0KKrN13Tx1PZyMmHDOi",
+   "0Ux0KKrN13Tx1PZyMmHDTY 0Ux0KKrN13Tx1PZyMmHDOm",
+   "0Ux0KKrN13Tx1PZyMmHDTY 0Ux0KKrN13Tx1PZyMmHDOw",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOP",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOW",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOX",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOb",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOc",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOd",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOi",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOm",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOo",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOp",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOr",
+   "0Ux0KKrN13Tx1PZyMmHDTZ 0Ux0KKrN13Tx1PZyMmHDOx",
+   "0Ux0KKrN13Tx1PZyMmHDTa 0Ux0KKrN13Tx1PZyMmHDO$",
+   "0Ux0KKrN13Tx1PZyMmHDTa 0Ux0KKrN13Tx1PZyMmHDOY",
+   "0Ux0KKrN13Tx1PZyMmHDTa 0Ux0KKrN13Tx1PZyMmHDOZ",
+   "0Ux0KKrN13Tx1PZyMmHDTa 0Ux0KKrN13Tx1PZyMmHDOa",
+   "0Ux0KKrN13Tx1PZyMmHDTa 0Ux0KKrN13Tx1PZyMmHDOb",
+   "0Ux0KKrN13Tx1PZyMmHDTa 0Ux0KKrN13Tx1PZyMmHDOi",
+   "0Ux0KKrN13Tx1PZyMmHDTa 0Ux0KKrN13Tx1PZyMmHDOn",
+   "0Ux0KKrN13Tx1PZyMmHDTa 0Ux0KKrN13Tx1PZyMmHDOo",
+   "0Ux0KKrN13Tx1PZyMmHDTb 0Ux0KKrN13Tx1PZyMmHDO$",
+   "0Ux0KKrN13Tx1PZyMmHDTb 0Ux0KKrN13Tx1PZyMmHDOZ",
+   "0Ux0KKrN13Tx1PZyMmHDTb 0Ux0KKrN13Tx1PZyMmHDOa",
+   "0Ux0KKrN13Tx1PZyMmHDTb 0Ux0KKrN13Tx1PZyMmHDOb",
+   "0Ux0KKrN13Tx1PZyMmHDTb 0Ux0KKrN13Tx1PZyMmHDOd",
+   "0Ux0KKrN13Tx1PZyMmHDTb 0Ux0KKrN13Tx1PZyMmHDOi",
+   "0Ux0KKrN13Tx1PZyMmHDTb 0Ux0KKrN13Tx1PZyMmHDOp",
+   "0Ux0KKrN13Tx1PZyMmHDTb 0Ux0KKrN13Tx1PZyMmHDOy",
+   "0Ux0KKrN13Tx1PZyMmHDTb 0Ux0KKrN13Tx1PZyMmHDOz",
+   "0Ux0KKrN13Tx1PZyMmHDTc 0Ux0KKrN13Tx1PZyMmHDOP",
+   "0Ux0KKrN13Tx1PZyMmHDTc 0Ux0KKrN13Tx1PZyMmHDOY",
+   "0Ux0KKrN13Tx1PZyMmHDTc 0Ux0KKrN13Tx1PZyMmHDO_",
+   "0Ux0KKrN13Tx1PZyMmHDTc 0Ux0KKrN13Tx1PZyMmHDOa",
+   "0Ux0KKrN13Tx1PZyMmHDTc 0Ux0KKrN13Tx1PZyMmHDOb",
+   "0Ux0KKrN13Tx1PZyMmHDTc 0Ux0KKrN13Tx1PZyMmHDOi",
+   "0Ux0KKrN13Tx1PZyMmHDTc 0Ux0KKrN13Tx1PZyMmHDOn",
+   "0Ux0KKrN13Tx1PZyMmHDTc 0Ux0KKrN13Tx1PZyMmHDOr",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDOD",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDOF",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPo",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPq",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPr",
+   "13LV5dTeP3CAox54x56C1Z 0Ux0KKrN13Tx1PZyMmHDPt",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6W",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6Y",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6Z",
+   "1jPCssxb5C1RSM_YHIx$$2 0Ux0KKrN13Tx1PZyMmHD6b",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOP",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOa",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOc",
+   "1jPCssxb5C1RSM_YHIx$zl 0Ux0KKrN13Tx1PZyMmHDOd",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDQ8",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDRK",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDRM",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDRN",
+   "1owBOg$5v0GwDBa7HPOsiG 0Ux0KKrN13Tx1PZyMmHDRf"
+  ]
+ },
+ "bekannteUnterschiede": {
+  "oeffnungen": [
+   "0$1QM4chlYqIib3_wuGsNr",
+   "06SzKWSjAba07mTXjr7lCC",
+   "0FnbHa5gk7amvGOySpAG5q",
+   "0GlGcXReaqMBceaYaTLeY6",
+   "0cq27WBo4sKyiFidBsZ_GY",
+   "1DbZP9ZGkNMe8mOTokLyoO",
+   "1TK70oUT2924h8PopFJEtJ",
+   "1XfKHZl$gtYcXdeAL1Qgcs",
+   "1d5F2CkmUiBtQV$8sz0dzh",
+   "1oiwQfbKt5Q$TKdq06tdtD",
+   "1pk7$UZAI6AdvPZ4_qZoI7",
+   "256qHybAEsNb_zp23nvqON",
+   "26alfFOLgvT1ld$b3$hCaR",
+   "27ULXtvHYhCcRE5uFw04nA",
+   "2GGIGt2VETBCnpEDnz0YPy",
+   "2MK$HiWDJHvHvnteJxn4iA",
+   "2WVZ_eHHhBZLAZ48lcYlAs",
+   "2csbrm3bD7GsOX0XzEI1UJ",
+   "2pynHtDnSiS7E1q7umU5Qv",
+   "3DN9jEbi3PsP3DbrDQOxFU",
+   "3KiRVm0l2MCkQ0mZAoYfLl",
+   "3O7Grs457LDYXb84mP6vYK",
+   "3nwlYMBn0xe2tUtY7P7AMl"
+  ],
+  "interfaces": 126,
+  "propsPraedikate": 332
+ }
+}

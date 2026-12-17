@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Modellierung in Revit · Baurechtsprüfung</title>
+<!-- Druckvorlage für ../Modellierung_in_Revit_Baugesetz.pdf, gleicher Inhalt wie früher das Fenster «Modellierung in Revit» (data.js, revit).
+     PDF neu erzeugen: msedge --headless --print-to-pdf=<Ziel> --no-pdf-header-footer <URL dieser Seite> -->
+<link rel="stylesheet" href="vendor/ifclite-brand/fonts.css">
+<link rel="stylesheet" href="vendor/ifclite-brand/tokens.css">
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body { font: 10.5pt/1.45 var(--ifl-sans); color: var(--ifl-ink); margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; letter-spacing: -0.01em; }
+  .sub { font: 600 8pt/1.3 var(--ifl-mono); letter-spacing: var(--ifl-tracking); text-transform: uppercase; color: var(--ifl-ink-3); margin-bottom: 6mm; }
+  h2 { font-size: 13pt; margin: 7mm 0 2mm; break-after: avoid; }
+  ul { margin: 1mm 0; padding-left: 5mm; }
+  li { margin: 1mm 0; }
+  p.note { color: var(--ifl-ink-2); margin: 3mm 0 1mm; }
+  table { border-collapse: collapse; width: 100%; font-size: 9pt; margin: 2mm 0 3mm; break-inside: auto; }
+  th, td { text-align: left; vertical-align: top; padding: 1.5mm 2mm; border-bottom: 1px solid var(--ifl-line); }
+  th { font: 600 7.5pt/1.3 var(--ifl-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--ifl-ink-3); border-bottom-color: var(--ifl-line-strong); }
+  tr { break-inside: avoid; }
+  .dateien li { font-family: var(--ifl-mono); font-size: 9pt; }
+  .dateien span { font-family: var(--ifl-sans); color: var(--ifl-ink-3); }
+</style>
+</head>
+<body>
+<h1>Modellierung in Revit</h1>
+<div class="sub" id="sub">Baurechtsprüfung · Modellierungsrichtlinie IFC</div>
+<main id="inhalt"></main>
+<script src="data.js"></script>
+<script>
+(function () {
+  'use strict';
+  var R = window.RICHTLINIE.revit, main = document.getElementById('inhalt');
+  function h(tag, text) { var e = document.createElement(tag); if (text != null) e.textContent = text; return e; }
+  function table(head, rows) {
+    var t = h('table'), tr = h('tr');
+    head.forEach(function (c) { tr.appendChild(h('th', c)); });
+    t.appendChild(h('thead')).appendChild(tr);
+    var tb = t.appendChild(h('tbody'));
+    rows.forEach(function (r) { var row = tb.appendChild(h('tr')); r.forEach(function (c) { row.appendChild(h('td', c)); }); });
+    return t;
+  }
+  var TAB = {
+    parameter: function () { return table(['Parameter', 'Kategorie', 'Art', 'Werte'], R.parameter); },
+    eingebaut: function () { return table(['Revit', 'Wird im IFC zu'], R.eingebaut); },
+    export: function () { return table(['Einstellung', 'Wert'], R.export); }
+  };
+  main.appendChild(h('p', R.intro));
+  R.schritte.forEach(function (s) {
+    main.appendChild(h('h2', s.titel));
+    var ul = main.appendChild(h('ul'));
+    s.punkte.forEach(function (t) { ul.appendChild(h('li', t)); });
+    (s.tabellen || []).forEach(function (t) {
+      if (t.text) main.appendChild(h('p', t.text)).className = 'note';
+      main.appendChild(TAB[t.key]());
+    });
+  });
+  main.appendChild(h('h2', 'Ohne Plug-in (von Hand)'));
+  main.appendChild(h('p', R.ohnePlugin));
+  main.appendChild(h('h2', 'Dateien'));
+  var ul = main.appendChild(h('ul'));
+  ul.className = 'dateien';
+  R.dateien.forEach(function (f) { var li = ul.appendChild(h('li', f.name + ' ')); li.appendChild(h('span', '– ' + f.beschreibung)); });
+  main.appendChild(h('p', 'Die Dateien und das IDS stehen in der 3D-Richtlinie im Viewer zum Herunterladen bereit.')).className = 'note';
+})();
+</script>
+</body>
+</html>

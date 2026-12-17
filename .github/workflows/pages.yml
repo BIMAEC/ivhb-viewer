@@ -1,0 +1,51 @@
+# Baut den Viewer statisch und veröffentlicht ihn auf GitHub Pages. Nur von Hand (Actions → pages → Run workflow).
+name: pages
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Liefert den Basispfad: leer bei eigener Domain, sonst /<repo>
+      - id: seite
+        uses: actions/configure-pages@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.8.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:wasm:fetch
+      - run: pnpm turbo build --filter='@ifc-lite/viewer^...'
+      # Das WASM-Modul für semantische Regeln ist nicht veröffentlicht und wird hier nicht gebraucht
+      - run: node tools/pages/semantik-platzhalter.mjs
+      - name: Viewer bauen
+        working-directory: apps/viewer
+        env:
+          PRUEF_BAURECHT_SRC: ${{ github.workspace }}/pakete/baurecht/src
+        run: npx vite build --base "${{ steps.seite.outputs.base_path }}/" --outDir "${{ github.workspace }}/_site"
+      - run: |
+          cp _site/index.html _site/404.html
+          cp LICENSE _site/LICENSE-MPL-2.0.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  veroeffentlichen:
+    needs: bauen
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

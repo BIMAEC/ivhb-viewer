@@ -1,0 +1,66 @@
+{
+  "name": "@ifc-lite/pointcloud",
+  "version": "0.16.0",
+  "description": "Point cloud decoders and types for IFC-Lite",
+  "type": "module",
+  "sideEffects": [
+    "./src/streaming/decode-worker.ts",
+    "./dist/streaming/decode-worker.js"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./ifcx": {
+      "types": "./dist/ifcx.d.ts",
+      "import": "./dist/ifcx.js",
+      "default": "./dist/ifcx.js"
+    }
+  },
+  "scripts": {
+    "build": "pnpm exec tsc && node ../../scripts/rewrite-worker-urls.mjs dist && node ../../scripts/verify-dist-worker-urls.mjs dist --scripts-only && node scripts/build-worker-bundle.mjs",
+    "typecheck": "node ../../scripts/typecheck-tests.mjs",
+    "dev": "pnpm exec tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ifc-lite/geo": "workspace:^",
+    "@ifc-lite/wasm-lifecycle": "workspace:^",
+    "laz-perf": "^0.0.7"
+  },
+  "devDependencies": {
+    "@mergifyio/vitest": "^2026.11.8",
+    "esbuild": "^0.28.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.0"
+  },
+  "license": "MPL-2.0",
+  "author": "Louis True",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LTplus-AG/ifc-lite.git",
+    "directory": "packages/pointcloud"
+  },
+  "homepage": "https://ifclite.dev/docs/",
+  "bugs": "https://github.com/LTplus-AG/ifc-lite/issues",
+  "keywords": [
+    "ifc",
+    "ifc5",
+    "ifcx",
+    "pointcloud",
+    "pcd",
+    "bim",
+    "aec"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ]
+}

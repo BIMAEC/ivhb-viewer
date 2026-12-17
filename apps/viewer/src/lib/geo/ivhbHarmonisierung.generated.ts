@@ -1,0 +1,78 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// GENERATED from atlas-test-100/zonen-harmonisierte-gemeinden/Gemeinden.csv (Stand Oktober 2026).
+// Source: GIS-ZH, Geodienst «Stand Umsetzung Harmonisierung der Baubegriffe in den Gemeinden (IVHB)»
+// (WMS AreIVHBZH), via zonen-harmonisierte-gemeinden. Municipalities whose harmonised BZO is IN KRAFT,
+// with the date it took effect. The list changes as municipalities harmonise: regenerate it from the
+// current Gemeinden.csv (harmonisierung-zonen.mjs) and keep the Stand below.
+
+export const IVHB_HARMONISIERUNG_STAND = '2026-10';
+
+/** Municipalities of the canton of Zürich with a harmonised BZO in force: BFS number, name, date of Inkraftsetzung. */
+export const IVHB_IN_KRAFT: ReadonlyArray<{ bfs: number; gemeinde: string; inkraft: string }> = [
+  { bfs: 1, gemeinde: "Aeugst am Albis", inkraft: "2026-02-14" },
+  { bfs: 2, gemeinde: "Affoltern am Albis", inkraft: "2025-03-01" },
+  { bfs: 5, gemeinde: "Hedingen", inkraft: "2024-07-06" },
+  { bfs: 6, gemeinde: "Kappel am Albis", inkraft: "2019-04-27" },
+  { bfs: 8, gemeinde: "Maschwanden", inkraft: "2023-09-13" },
+  { bfs: 10, gemeinde: "Obfelden", inkraft: "2025-01-01" },
+  { bfs: 24, gemeinde: "Buch am Irchel", inkraft: "2025-03-01" },
+  { bfs: 26, gemeinde: "Dorf", inkraft: "2024-11-30" },
+  { bfs: 33, gemeinde: "Kleinandelfingen", inkraft: "2019-07-01" },
+  { bfs: 34, gemeinde: "Laufen-Uhwiesen", inkraft: "2025-05-20" },
+  { bfs: 38, gemeinde: "Rheinau", inkraft: "2026-01-08" },
+  { bfs: 52, gemeinde: "Bassersdorf", inkraft: "2023-12-21" },
+  { bfs: 56, gemeinde: "Embrach", inkraft: "2022-10-14" },
+  { bfs: 59, gemeinde: "Hochfelden", inkraft: "2021-11-01" },
+  { bfs: 63, gemeinde: "Lufingen", inkraft: "2025-01-11" },
+  { bfs: 64, gemeinde: "Nürensdorf", inkraft: "2023-09-23" },
+  { bfs: 65, gemeinde: "Oberembrach", inkraft: "2024-10-12" },
+  { bfs: 66, gemeinde: "Opfikon", inkraft: "2024-12-10" },
+  { bfs: 67, gemeinde: "Rafz", inkraft: "2023-09-23" },
+  { bfs: 83, gemeinde: "Buchs (ZH)", inkraft: "2021-11-01" },
+  { bfs: 84, gemeinde: "Dällikon", inkraft: "2025-05-23" },
+  { bfs: 85, gemeinde: "Dänikon", inkraft: "2023-02-10" },
+  { bfs: 87, gemeinde: "Hüttikon", inkraft: "2023-08-26" },
+  { bfs: 88, gemeinde: "Neerach", inkraft: "2025-07-11" },
+  { bfs: 89, gemeinde: "Niederglatt", inkraft: "2025-01-01" },
+  { bfs: 90, gemeinde: "Niederhasli", inkraft: "2025-08-08" },
+  { bfs: 92, gemeinde: "Oberglatt", inkraft: "2025-01-17" },
+  { bfs: 93, gemeinde: "Oberweningen", inkraft: "2025-01-01" },
+  { bfs: 94, gemeinde: "Otelfingen", inkraft: "2024-12-01" },
+  { bfs: 111, gemeinde: "Bäretswil", inkraft: "2022-07-08" },
+  { bfs: 113, gemeinde: "Dürnten", inkraft: "2022-03-18" },
+  { bfs: 116, gemeinde: "Grüningen", inkraft: "2023-02-01" },
+  { bfs: 117, gemeinde: "Hinwil", inkraft: "2024-02-01" },
+  { bfs: 137, gemeinde: "Oberrieden", inkraft: "2026-01-26" },
+  { bfs: 138, gemeinde: "Richterswil", inkraft: "2023-08-19" },
+  { bfs: 152, gemeinde: "Herrliberg", inkraft: "2021-06-18" },
+  { bfs: 156, gemeinde: "Meilen", inkraft: "2021-10-01" },
+  { bfs: 157, gemeinde: "Oetwil am See", inkraft: "2023-04-24" },
+  { bfs: 172, gemeinde: "Fehraltorf", inkraft: "2023-04-06" },
+  { bfs: 176, gemeinde: "Lindau", inkraft: "2024-02-26" },
+  { bfs: 177, gemeinde: "Pfäffikon", inkraft: "2025-08-15" },
+  { bfs: 178, gemeinde: "Russikon", inkraft: "2019-05-25" },
+  { bfs: 180, gemeinde: "Weisslingen", inkraft: "2019-04-01" },
+  { bfs: 192, gemeinde: "Egg", inkraft: "2025-10-01" },
+  { bfs: 193, gemeinde: "Fällanden", inkraft: "2024-06-01" },
+  { bfs: 195, gemeinde: "Maur", inkraft: "2025-01-11" },
+  { bfs: 199, gemeinde: "Volketswil", inkraft: "2024-05-25" },
+  { bfs: 213, gemeinde: "Brütten", inkraft: "2022-02-05" },
+  { bfs: 218, gemeinde: "Ellikon an der Thur", inkraft: "2025-01-10" },
+  { bfs: 219, gemeinde: "Elsau", inkraft: "2025-11-29" },
+  { bfs: 223, gemeinde: "Neftenbach", inkraft: "2021-10-08" },
+  { bfs: 226, gemeinde: "Schlatt (ZH)", inkraft: "2023-06-17" },
+  { bfs: 231, gemeinde: "Zell (ZH)", inkraft: "2025-10-11" },
+  { bfs: 241, gemeinde: "Aesch (ZH)", inkraft: "2023-04-01" },
+  { bfs: 244, gemeinde: "Geroldswil", inkraft: "2025-11-01" },
+  { bfs: 245, gemeinde: "Oberengstringen", inkraft: "2022-11-12" },
+  { bfs: 246, gemeinde: "Oetwil an der Limmat", inkraft: "2021-08-16" },
+  { bfs: 248, gemeinde: "Uitikon", inkraft: "2022-04-28" },
+  { bfs: 251, gemeinde: "Weiningen (ZH)", inkraft: "2023-10-21" },
+  { bfs: 292, gemeinde: "Stammheim", inkraft: "2024-03-09" },
+  { bfs: 294, gemeinde: "Elgg", inkraft: "2023-06-24" },
+  { bfs: 296, gemeinde: "Illnau-Effretikon", inkraft: "2023-10-20" },
+  { bfs: 298, gemeinde: "Wiesendangen", inkraft: "2025-05-24" },
+];

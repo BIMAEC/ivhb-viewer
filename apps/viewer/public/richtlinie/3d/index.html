@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modellierungsrichtlinie IFC · Baugesetz</title>
+<link rel="stylesheet" href="vendor/ifclite-brand/fonts.css">
+<link rel="stylesheet" href="vendor/ifclite-brand/tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Modellierungsrichtlinie IFC</h1>
+    <span class="sub" id="idsInfo">Baugesetz · Entwurf</span>
+  </div>
+  <nav class="quick" aria-label="Schnellzugriffe">
+    <button type="button" id="hinweiseZeigen" title="Die Hinweise zum Gebrauch nochmals zeigen">Hinweise</button>
+    <button data-modal="checkliste">Checkliste</button>
+    <button data-modal="export">Export-Einstellungen</button>
+    <button data-modal="sia">SIA 416</button>
+    <!-- dieselbe IDS wie im Viewer: aus der Ontologie erzeugt (pruefung docs/ids/erzeugt), bereitgestellt von vite-plugins/baurecht.ts -->
+    <a class="btn" id="dlIds" href="../ivhb-pruefung-erzeugt.ids" download="ivhb-pruefung-erzeugt.ids" title="IDS aus der Ontologie, dieselbe Datei wie im Viewer">IDS laden</a>
+    <a class="btn" href="../Modellierungsrichtlinie_IFC_Baugesetz.pdf" download="Modellierungsrichtlinie_IFC_Baugesetz.pdf">Richtlinie (PDF)</a>
+    <details class="menu" id="revitMenu">
+      <summary class="btn primary">Modellierung in Revit <span aria-hidden="true">▾</span></summary>
+      <div class="menu-liste" id="revitListe"></div>
+    </details>
+  </nav>
+</header>
+
+<main class="layout">
+  <aside class="nav" aria-label="Prüfpunkte">
+    <h2>Prüfpunkte</h2>
+    <ul id="navList"></ul>
+    <button id="focusOff" class="ghost" hidden>Fokus aufheben</button>
+    <div class="dachwahl">
+      <h2>Dachart</h2>
+      <div class="group" role="group" aria-label="Dachart">
+        <button data-dach="balken" aria-pressed="true" class="on" title="Dach aus Sparren und Pfetten (IfcBeam)">Balken</button>
+        <button data-dach="flaeche" aria-pressed="false" title="Dach als tragende Dachplatte (IfcSlab)">Dachfläche</button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div id="view" aria-label="3D-Modell des Beispielhauses"></div>
+    <div id="tip" class="tip" hidden></div>
+    <div class="toolbar">
+      <div class="group" role="group" aria-label="Ansicht">
+        <button data-cam="persp" class="on">Perspektive</button>
+        <button data-cam="sued">Süd</button>
+        <button data-cam="ost">Ost</button>
+        <button data-cam="oben">Grundriss</button>
+      </div>
+      <div class="group" role="group" aria-label="Darstellung">
+        <button id="tglExplode" aria-pressed="false">Explosion</button>
+        <button id="tglSection" aria-pressed="false">Schnitt</button>
+        <button id="tglGlass" aria-pressed="false">Wände transparent</button>
+      </div>
+      <label class="slider" id="sectionWrap" hidden>Schnitthöhe
+        <input type="range" id="sectionPos" min="-3" max="11" step="0.1" value="1.2">
+      </label>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <header><h2 id="modalTitle"></h2><button id="modalClose" aria-label="Schliessen">×</button></header>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="data.js"></script>
+<script src="haus.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

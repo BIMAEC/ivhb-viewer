@@ -1,0 +1,25 @@
+{
+  "_zweck": "Einzige Ladeliste der Ontologie (EA.2). Pfade relativ zu ontologie/. Kern, CLI, Tests, Generatoren und Viewer lesen nur hieraus (pakete/baurecht/src/dateien.ts). Ein anderer Kanton ersetzt zuerich und gemeinden.",
+  "dateien": {
+    "ivhb": "ivhb.ttl",
+    "zuerich": "zuerich.ttl",
+    "gemeinden": "gemeinden/gemeinden.ttl",
+    "regelkern": "werkzeug/regelkern.ttl",
+    "geo3d": "werkzeug/geo3d.ttl",
+    "geo3dFunktionen": "werkzeug/geo3d-funktionen.ttl",
+    "erkennung": "werkzeug/erkennung.ttl",
+    "merkmale": "werkzeug/merkmale.ttl",
+    "kontext": "werkzeug/kontext.ttl",
+    "erlasseKontrolle": "werkzeug/erlasse-kontrolle.ttl"
+  },
+  "zonen": "gemeinden/zonen",
+  "zwecke": {
+    "pruefung": ["ivhb", "regelkern", "zuerich", "gemeinden", "kontext"],
+    "messen": ["ivhb", "regelkern", "zuerich"],
+    "erlasse": ["ivhb", "zuerich", "gemeinden"],
+    "kontext": ["kontext", "zuerich"],
+    "ids": ["erkennung", "merkmale", "zuerich"],
+    "atlas": ["ivhb", "zuerich"],
+    "viewerEinbettung": ["ivhb", "regelkern", "zuerich", "gemeinden"]
+  }
+}

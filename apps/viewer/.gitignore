@@ -1,0 +1,5 @@
+.env.local
+
+# Written at runtime by the Archicad direct link and the Revit add-in (IFC export for the viewer); not source.
+public/archicad/
+public/revit/

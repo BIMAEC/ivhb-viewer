@@ -1,0 +1,31 @@
+{
+  "name": "@pruefung/baurecht",
+  "version": "0.0.1",
+  "private": true,
+  "license": "MPL-2.0",
+  "type": "module",
+  "description": "Baurechtsprüfung als reine Funktion (BT.1 Gerüst): IFC + Kontext -> Prüfpaket; geo3d-Funktionen in TypeScript",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typen": "tsc -p tsconfig.json",
+    "test": "node --test \"test/**/*.test.*\""
+  },
+  "dependencies": {
+    "@comunica/actor-expression-evaluator-factory-default": "5.4.0",
+    "@comunica/actor-optimize-query-operation-filter-pushdown": "5.4.0",
+    "@comunica/actor-query-operation-group": "5.4.0",
+    "@comunica/query-sparql-rdfjs-lite": "5.4.1",
+    "@comunica/utils-algebra": "5.4.0",
+    "@comunica/utils-bindings-factory": "5.4.0",
+    "@comunica/utils-expression-evaluator": "5.4.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@rdfjs/parser-n3": "2.2.0",
+    "@traqula/algebra-transformations-1-1": "1.4.0",
+    "n3": "2.13.12",
+    "oxigraph": "0.5.13",
+    "rdf-ext": "2.6.0",
+    "shacl-engine": "1.1.3"
+  }
+}

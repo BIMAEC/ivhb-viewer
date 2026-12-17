@@ -1,0 +1,175 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * Baurecht fork (David 12.12.2026): the page /mcp of the viewer in our version. Style of the ifc-lite page (dark stage, numbered sections,
+ * cards, code blocks with a copy button), reduced to what the Baurechtsprüfung needs and with our example Modell_A.ifc. Facts only from
+ * packages/mcp/README.md, packages/cli/README.md, README.md and the heads of cli/pruefe.mjs, cli/ids.mjs and cli/mcp.mjs. No fonts from outside:
+ * system fonts. Also shown in a panel (iframe) of the viewer: «CLI / MCP», «Mit KI-Assistent abfragen».
+ */
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowLeft, Check, Copy } from 'lucide-react';
+import { useCopyToClipboard, useDocumentMeta } from './use-mcp-page';
+
+// UI.3 (David 15.12.): weiss wie die übrigen Fenster (die Namen stammen noch von der dunklen Fassung)
+const NIGHT = '#ffffff', NIGHT_2 = '#f6f6f6', PAPER = '#171717', PAPER_DIM = '#525252', ACCENT = '#1d4ed8', RULE = 'rgba(0, 0, 0, 0.12)';
+const stage: CSSProperties = { background: NIGHT, color: PAPER, fontFamily: 'system-ui, "Segoe UI", sans-serif', minHeight: '100vh' };
+const display: CSSProperties = { fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 400 };
+const mono: CSSProperties = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' };
+
+function Code({ id, children }: { id: string; children: string }): ReactNode {
+  const { copy, copiedKey } = useCopyToClipboard();
+  return (
+    <div className="relative my-3 rounded-md border" style={{ background: NIGHT_2, borderColor: RULE }}>
+      <pre className="overflow-x-auto p-4 pr-12 text-[13px] leading-relaxed" style={{ ...mono, color: PAPER }}><code>{children}</code></pre>
+      <button type="button" aria-label="Kopieren" title="Kopieren" onClick={() => void copy(children, id)}
+        className="absolute right-2 top-2 rounded p-1.5 hover:bg-white/10" style={{ color: copiedKey === id ? ACCENT : PAPER_DIM }}>
+        {copiedKey === id ? <Check size={14} /> : <Copy size={14} />}
+      </button>
+    </div>
+  );
+}
+
+function Section({ nr, eyebrow, title, children }: { nr: string; eyebrow: string; title: string; children: ReactNode }): ReactNode {
+  return (
+    <section className="border-t py-14" style={{ borderColor: RULE }}>
+      <div className="mb-3 flex items-baseline gap-3">
+        <span style={{ ...mono, color: ACCENT }} className="text-xs uppercase tracking-[0.22em]">§{nr}</span>
+        <span style={{ ...mono, color: PAPER_DIM }} className="text-xs uppercase tracking-[0.2em]">{eyebrow}</span>
+      </div>
+      <h2 style={display} className="mb-6 text-4xl leading-tight tracking-tight">{title}</h2>
+      <div className="space-y-3 text-[15px] leading-relaxed" style={{ color: PAPER }}>{children}</div>
+    </section>
+  );
+}
+
+const Card = ({ title, children }: { title: string; children: ReactNode }): ReactNode => (
+  <div className="rounded-md border p-5" style={{ borderColor: RULE, background: NIGHT_2 }}>
+    <div className="mb-2 text-base font-medium">{title}</div>
+    <div className="text-sm leading-relaxed" style={{ color: PAPER_DIM }}>{children}</div>
+  </div>
+);
+
+const Ext = ({ href, children }: { href: string; children: ReactNode }): ReactNode => (
+  <a href={href} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: ACCENT }}>{children}</a>
+);
+
+// MCP.1 (David 15.12.): das Prüfwerkzeug pakete/baurecht/cli/mcp.mjs (urteilt, Kontext live) und daneben ifc-lite-MCP (liest nur)
+const PRUEF_DESKTOP = `{
+  "mcpServers": {
+    "baurecht": {
+      "command": "node",
+      "args": ["/pfad/zum/repo/pakete/baurecht/cli/mcp.mjs"],
+      "env": {
+        "IFCLITE_DIR": "/pfad/zum/repo/core/ifc-lite",
+        "PRUEF_WERKZEUGE": "/pfad/zu/werkzeuge"
+      }
+    }
+  }
+}`;
+const PRUEF_CODE = 'claude mcp add baurecht -e IFCLITE_DIR=/pfad/zum/repo/core/ifc-lite -e PRUEF_WERKZEUGE=/pfad/zu/werkzeuge -- node /pfad/zum/repo/pakete/baurecht/cli/mcp.mjs';
+
+const LITE_DESKTOP = `{
+  "mcpServers": {
+    "ifc-lite": {
+      "command": "npx",
+      "args": ["-y", "@ifc-lite/mcp", "/pfad/zu/Modell_A.ifc", "--read-only"]
+    }
+  }
+}`;
+const LITE_CODE = 'claude mcp add ifc-lite -- npx -y @ifc-lite/mcp /pfad/zu/Modell_A.ifc --read-only';
+
+export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebettet?: boolean } = {}): ReactNode {
+  useDocumentMeta('Baurechtsprüfung: CLI und MCP', NIGHT);
+  const [tab, setTab] = useState<'desktop' | 'code'>('desktop');
+  const eingebettet = imFenster || (typeof window !== 'undefined' && window.self !== window.top);
+  const reiter = (
+    <div className="mt-4 flex gap-2" role="tablist">
+      {([['desktop', 'Claude Desktop'], ['code', 'Claude Code']] as const).map(([k, name]) => (
+        <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+          className="rounded border px-3 py-1.5 text-sm" style={{ borderColor: tab === k ? ACCENT : RULE, color: tab === k ? ACCENT : PAPER }}>{name}</button>
+      ))}
+    </div>
+  );
+  return (
+    <div style={{ ...stage, ...(eingebettet ? { minHeight: 0 } : {}) }}>
+      <div className="mx-auto max-w-[860px] px-6 pb-20 pt-8">
+        {!eingebettet && <a href="/" className="inline-flex items-center gap-2 text-sm hover:underline" style={{ color: PAPER_DIM }}><ArrowLeft size={14} />Zurück zum Viewer</a>}
+        <header className="pb-12 pt-10">
+          <div style={{ ...mono, color: ACCENT }} className="mb-3 text-xs uppercase tracking-[0.22em]">CLI und MCP</div>
+          <h1 style={display} className="text-5xl leading-[1.05] tracking-tight">Baurechtsprüfung auf der Kommandozeile und mit einem KI-Assistenten</h1>
+          <p className="mt-5 max-w-[40rem] text-base leading-relaxed" style={{ color: PAPER_DIM }}>
+            Dieselbe Prüfung wie im Viewer läuft auch ohne ihn: auf der Kommandozeile (CLI) und als MCP-Prüfwerkzeug, das ein KI-Assistent selbst aufruft.
+          </p>
+          <p className="mt-3 max-w-[40rem] text-sm font-medium">Das Prüfwerkzeug urteilt mit derselben Prüfung wie CLI und Viewer. Der MCP-Server von ifc-lite liest nur im Modell und hilft beim Nachschauen.</p>
+        </header>
+
+        <Section nr="01" eyebrow="Voraussetzungen und Installation" title="Einrichten">
+          <p>Node.js 24, git und pnpm 10. Das Repo mit dem Viewer als Submodul klonen, den Viewer bauen und im Prüfpaket die Bibliotheken installieren:</p>
+          <Code id="inst">{'git clone --recurse-submodules https://github.com/BIMAEC/IVHB-IFC-Checker\ncd IVHB-IFC-Checker/core/ifc-lite\npnpm install\npnpm build\ncd ../../pakete/baurecht\nnpm ci'}</Code>
+          <p>CLI und Prüfwerkzeug lesen zwei Ordner aus der Umgebung: <code style={mono}>IFCLITE_DIR</code>, der gebaute Viewer (<code style={mono}>core/ifc-lite</code>), und <code style={mono}>PRUEF_WERKZEUGE</code>, ein Ordner mit <code style={mono}>shacl-npm</code> und <code style={mono}>oxigraph-npm</code> (n3, Comunica, shacl-engine, oxigraph in den Versionen aus <code style={mono}>package.json</code>). Beide gehen auch als Option (<code style={mono}>--ifclite</code>, <code style={mono}>--werkzeuge</code>).</p>
+        </Section>
+
+        <Section nr="02" eyebrow="Kommandozeile" title="Modell_A.ifc mit der CLI prüfen">
+          <div className="grid grid-cols-1 gap-4">
+            <Card title="1. IDS-Prüfung">
+              Die IDS-Datei mit den Angaben, die das Modell enthalten muss, wird aus der Ontologie geschrieben; danach prüft die CLI von ifc-lite das Modell dagegen. Im Viewer: Register «Baurechtsprüfung», «IDS-Validierung».
+              <Code id="ids">{'node cli/ids.mjs --aus baurecht.ids\nnpx -y @ifc-lite/cli ids Modell_A.ifc baurecht.ids'}</Code>
+            </Card>
+            <Card title="2. Baurechtsprüfung">
+              Im Ordner <code style={mono}>pakete/baurecht</code>. Ohne <code style={mono}>--kontext</code> holt sie den Kontext live aus den Geodiensten (Parzelle, Zone, Nachbargebäude, Terrain) und schreibt ihn neben das Prüfpaket. Das Prüfpaket enthält Urteile, Zustände, Hinweise und Zeiten.
+              <Code id="pruefe">{'node cli/pruefe.mjs Modell_A.ifc --aus pruefpaket.json'}</Code>
+              Denselben Lauf ohne Netz wiederholen, mit dem gespeicherten Kontext:
+              <Code id="pruefe-kontext">{'node cli/pruefe.mjs Modell_A.ifc --kontext pruefpaket.kontext.json --aus pruefpaket2.json'}</Code>
+              Weitere Optionen: <code style={mono}>--zonen-ordner &lt;ordner&gt;</code>, <code style={mono}>--ontologie &lt;ordner&gt;</code>.
+            </Card>
+          </div>
+        </Section>
+
+        <Section nr="03" eyebrow="MCP" title="Prüfwerkzeug für den KI-Assistenten">
+          <p>Ein lokaler MCP-Server über stdio. Er startet dieselbe CLI und gibt dem Assistenten das Ergebnis; das Prüfpaket liegt danach als Datei neben dem Modell. Er läuft nur auf dem eigenen Rechner, nicht im Netz.</p>
+          {reiter}
+          {tab === 'desktop' ? (
+            <><p>In die Konfigurationsdatei von Claude Desktop (<code style={mono}>claude_desktop_config.json</code>):</p><Code id="pruef-desktop">{PRUEF_DESKTOP}</Code></>
+          ) : (
+            <><p>Für Claude Code:</p><Code id="pruef-code">{PRUEF_CODE}</Code></>
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Card title="pruefe">Prüft eine IFC-Datei (Pfad); Kontext live oder aus einer Kontextdatei. Gibt Ort, verletzte Urteile, R3-Gründe und Hinweise zurück. Rund 20 bis 40 Sekunden.</Card>
+            <Card title="pruefpaket_lesen">Liest aus dem Prüfpaket Urteile, R3-Gründe, Hinweise oder Zustände, gefiltert nach Mass, Fokus und verletzt.</Card>
+          </div>
+        </Section>
+
+        <Section nr="04" eyebrow="MCP" title="ifc-lite zum Nachschauen im Modell">
+          <p>Der MCP-Server von ifc-lite liest das Modell; mit <code style={mono}>--read-only</code> kann der Assistent es nicht ändern. Er urteilt nicht.</p>
+          {reiter}
+          {tab === 'desktop' ? (
+            <><p>In <code style={mono}>claude_desktop_config.json</code>, neben <code style={mono}>baurecht</code>:</p><Code id="lite-desktop">{LITE_DESKTOP}</Code></>
+          ) : (
+            <><p>Für Claude Code. Der erste Start lädt das Modell und dauert bis zu einer halben Minute; bei «Failed to connect» <code style={mono}>MCP_TIMEOUT=60000</code> setzen.</p><Code id="lite-code">{LITE_CODE}</Code></>
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Card title="model_info">Modell und Schema.</Card>
+            <Card title="query_entities">Bauteile abfragen, mit Filtern.</Card>
+            <Card title="spatial_hierarchy">Projekt, Gelände, Gebäude, Geschosse.</Card>
+            <Card title="georeferencing">Georeferenzierung des Modells.</Card>
+          </div>
+        </Section>
+
+        <Section nr="05" eyebrow="Beispiel-Fragen" title="Fragen an Modell_A.ifc">
+          <ul className="list-disc space-y-2 pl-5">
+            <li>«Prüfe Modell_A.ifc und nenne die verletzten Urteile mit Fundstelle.»</li>
+            <li>«Welche Hinweise gibt das Prüfpaket zu Seite 3?»</li>
+            <li>«Zeige die Wände von Seite 3 in Modell_A.ifc mit ihren Eigenschaften.»</li>
+            <li>«Welche Räume in Modell_A.ifc haben keine Nutzungsangabe?»</li>
+          </ul>
+        </Section>
+
+        <footer className="border-t pt-8 text-sm" style={{ borderColor: RULE, color: PAPER_DIM }}>
+          Prüfpaket und CLI: <Ext href="https://github.com/BIMAEC/IVHB-IFC-Checker">github.com/BIMAEC/IVHB-IFC-Checker</Ext> · Viewer: <Ext href="https://github.com/BIMAEC/IFC-LITE-IVHB-Pr-fer">github.com/BIMAEC/IFC-LITE-IVHB-Pr-fer</Ext> · Ontologie: <Ext href="https://w3id.org/ivhb">w3id.org/ivhb</Ext> · MCP-Server: <Ext href="https://github.com/LTplus-AG/ifc-lite">ifc-lite</Ext>
+        </footer>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,1137 @@
+{
+ "kopf": {
+  "paket": "@pruefung/baurecht",
+  "stand": "TS.I",
+  "messweg": "ts",
+  "messgraph": "ts",
+  "messeingang": "v2",
+  "modell": "EFH_M4",
+  "regelmotor": "oxigraph"
+ },
+ "urteile": [
+  {
+   "mass": "ausnuetzungsziffer",
+   "fokus": "urn:za:EFH_M4:parzelle",
+   "ist": "0.212230873633830987",
+   "grenze": "0.3",
+   "verletzt": false
+  },
+  {
+   "mass": "baulinienUeberschreitung",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "ist": "0",
+   "grenze": "0",
+   "verletzt": false
+  },
+  {
+   "mass": "baulinienUeberschreitung",
+   "fokus": "1lLPVb2d12hg4P5VdmPn8X",
+   "ist": "0",
+   "grenze": "0",
+   "verletzt": false
+  },
+  {
+   "mass": "baulinienUeberschreitung",
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "ist": "0",
+   "grenze": "0",
+   "verletzt": false
+  },
+  {
+   "mass": "dachaufbautenAnteil",
+   "fokus": "1:seite:2",
+   "ist": "0",
+   "grenze": "0.5",
+   "verletzt": false
+  },
+  {
+   "mass": "dachaufbautenAnteil",
+   "fokus": "1:seite:4",
+   "ist": "0",
+   "grenze": "0.5",
+   "verletzt": false
+  },
+  {
+   "mass": "dachUndAttikageschossZahl",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "ist": "1",
+   "grenze": "1",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "1:seite:1",
+   "ist": "11.108",
+   "grenze": "12.6",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "1:seite:2",
+   "ist": "8.044",
+   "grenze": "8.1",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "1:seite:3",
+   "ist": "10.32",
+   "grenze": "12.6",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "1:seite:4",
+   "ist": "7.942",
+   "grenze": "8.1",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "2:seite:1",
+   "ist": "3.946",
+   "grenze": "8.1",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "2:seite:2",
+   "ist": "3.946",
+   "grenze": "8.1",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "2:seite:4",
+   "ist": "3.889",
+   "grenze": "8.1",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "3:seite:1",
+   "ist": "4.174",
+   "grenze": "8.1",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "3:seite:2",
+   "ist": "3.98",
+   "grenze": "8.1",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "3:seite:3",
+   "ist": "3.872",
+   "grenze": "8.1",
+   "verletzt": false
+  },
+  {
+   "mass": "fassadenHoehe",
+   "fokus": "3:seite:4",
+   "ist": "4.174",
+   "grenze": "8.1",
+   "verletzt": false
+  },
+  {
+   "mass": "gebaeudeAbstandGebaeude",
+   "fokus": "1:seite:1",
+   "ist": "15.708",
+   "grenze": "7.5",
+   "verletzt": false
+  },
+  {
+   "mass": "gebaeudeAbstandGebaeude",
+   "fokus": "1:seite:2",
+   "ist": "12.057",
+   "grenze": "7.5",
+   "verletzt": false
+  },
+  {
+   "mass": "gebaeudeAbstandGebaeude",
+   "fokus": "1:seite:3",
+   "ist": "4",
+   "grenze": "11.5",
+   "verletzt": true
+  },
+  {
+   "mass": "gebaeudeAbstandGebaeude",
+   "fokus": "2:seite:1",
+   "ist": "12.709",
+   "grenze": "3.5",
+   "verletzt": false
+  },
+  {
+   "mass": "gebaeudeAbstandGebaeude",
+   "fokus": "2:seite:2",
+   "ist": "12.709",
+   "grenze": "3.5",
+   "verletzt": false
+  },
+  {
+   "mass": "gebaeudeAbstandGebaeude",
+   "fokus": "3:seite:1",
+   "ist": "4",
+   "grenze": "7.5",
+   "verletzt": true
+  },
+  {
+   "mass": "gebaeudeAbstandKleinbaute",
+   "fokus": "3:seite:1",
+   "ist": "14",
+   "grenze": "3.5",
+   "verletzt": false
+  },
+  {
+   "mass": "gebaeudeLaenge",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "ist": "10",
+   "grenze": "30",
+   "verletzt": false
+  },
+  {
+   "mass": "gebaeudeLaenge",
+   "fokus": "1lLPVb2d12hg4P5VdmPn8X",
+   "ist": "6",
+   "grenze": "30",
+   "verletzt": false
+  },
+  {
+   "mass": "gebaeudeLaenge",
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "ist": "6",
+   "grenze": "30",
+   "verletzt": false
+  },
+  {
+   "mass": "grenzAbstand",
+   "fokus": "1:seite:1",
+   "ist": "4.091",
+   "grenze": "4",
+   "verletzt": false
+  },
+  {
+   "mass": "grenzAbstand",
+   "fokus": "1:seite:2",
+   "ist": "4.21",
+   "grenze": "4",
+   "verletzt": false
+  },
+  {
+   "mass": "grenzAbstand",
+   "fokus": "1:seite:3",
+   "ist": "5.131",
+   "grenze": "8",
+   "verletzt": true
+  },
+  {
+   "mass": "grenzAbstand",
+   "fokus": "2:seite:1",
+   "ist": "2.438",
+   "grenze": "3.5",
+   "verletzt": true
+  },
+  {
+   "mass": "grenzAbstand",
+   "fokus": "2:seite:2",
+   "ist": "6.97",
+   "grenze": "3.5",
+   "verletzt": false
+  },
+  {
+   "mass": "grenzAbstand",
+   "fokus": "3:seite:1",
+   "ist": "3.124",
+   "grenze": "4",
+   "verletzt": true
+  },
+  {
+   "mass": "lichteHoehe",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTa",
+   "ist": "2.65",
+   "grenze": "2.4",
+   "verletzt": false
+  },
+  {
+   "mass": "lichteHoehe",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTb",
+   "ist": "2.65",
+   "grenze": "2.4",
+   "verletzt": false
+  },
+  {
+   "mass": "lichteHoehe",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTc",
+   "ist": "2.65",
+   "grenze": "2.4",
+   "verletzt": false
+  },
+  {
+   "mass": "lichteHoehe",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTO",
+   "ist": "2.7",
+   "grenze": "2.4",
+   "verletzt": false
+  },
+  {
+   "mass": "lichteHoehe",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTQ",
+   "ist": "2.7",
+   "grenze": "2.4",
+   "verletzt": false
+  },
+  {
+   "mass": "lichteHoehe",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTS",
+   "ist": "2.7",
+   "grenze": "2.4",
+   "verletzt": false
+  },
+  {
+   "mass": "lichteHoehe",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTY",
+   "ist": "2.65",
+   "grenze": "2.4",
+   "verletzt": false
+  },
+  {
+   "mass": "untergeschossZahl",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "ist": "0",
+   "grenze": "1",
+   "verletzt": false
+  },
+  {
+   "mass": "vollgeschossZahl",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "ist": "2",
+   "grenze": "2",
+   "verletzt": false
+  }
+ ],
+ "r3": [
+  {
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "grund": "Gewerbeanteil an der anrechenbaren Geschossfläche: Nutzung je Raum fehlt an 7 HNF-Räumen: Bad, Küche, Toilette, … (Pset_SpaceOccupancyRequirements.OccupancyType)"
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn8X",
+   "grund": "Hauptwohnseite: aus dem Modell nicht bestimmbar (Merkmal der BZO), grosser Grundabstand nicht prüfbar, geprüft wird der kleine"
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn8X",
+   "grund": "Kleinbaute: Nutzung nicht prüfbar (keine Räume mit Angabe), «nur Nebennutzflächen» nicht geprüft (§ 2a ABV)"
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "grund": "Gewerbeanteil an der anrechenbaren Geschossfläche: Nutzung je Raum fehlt (keine Räume mit Angabe; Pset_SpaceOccupancyRequirements.OccupancyType)"
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "grund": "Hauptwohnseite: aus dem Modell nicht bestimmbar (Merkmal der BZO), grosser Grundabstand nicht prüfbar, geprüft wird der kleine"
+  }
+ ],
+ "hinweise": [
+  {
+   "fokus": "1:seite:3",
+   "text": "Grenzabstand unterschritten (5.131 m statt 8 m): zulässig nur mit Näherbaurecht durch nachbarliche Vereinbarung (§ 270 Abs. 3 PBG), Zustimmung des Nachbarn nötig; nicht im Modell"
+  },
+  {
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "text": "Abstand von 5 m zu offenen und eingedolten öffentlichen Oberflächengewässern (früher § 21 Abs. 1 WWG, aufgehoben): nur Hinweis, nicht geprüft. Er gilt auch neben einer Gewässerabstandslinie (§ 67 PBG). Das Wassergesetz (WsG, LS 724.1, in Kraft seit 01.06.2026) kennt keine feste 5-m-Regel; der Gewässerraum (GSchV) ist nicht modelliert. Bitte am Plan prüfen."
+  },
+  {
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "text": "Bauten, Anlagen und Umschwung sind so zu gestalten, dass mit der baulichen und landschaftlichen Umgebung eine befriedigende Gesamtwirkung erreicht wird, auch bei Materialien und Farben (§ 238 Abs. 1 PBG). Nicht messbar, nicht geprüft; bitte am Plan prüfen."
+  },
+  {
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "text": "Dachaufbauten (ohne Kamine, Solaranlagen und kleinere technisch bedingte Aufbauten) dürfen insgesamt höchstens halb so breit sein wie die betreffende Fassade, wo kein anderes Mass bestimmt ist (§ 292 PBG). Das wird nicht geprüft."
+  },
+  {
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "text": "Die BZO beschränkt die zulässigen Nutzungen dieser Zone. Geprüft wird nur der Anteil Wohnen und Gewerbe, wo die Zone einen Grenzwert hat und die Räume eine Nutzungsangabe tragen; andere Nutzungen werden nicht geprüft. (BZO Elgg Art. 48 «Nutzweise, Wohnzonen W1, W2A, W2B»)"
+  },
+  {
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "text": "Die BZO schreibt einen Wohnanteil oder Grenzen für Büro- und Verkaufsflächen vor. Geprüft wird der Anteil Wohnen und Gewerbe, wo die Zone einen Grenzwert hat und die Räume eine Nutzungsangabe tragen; Büro- und Verkaufsflächen nicht. (BZO Elgg Art. 48)"
+  },
+  {
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "text": "Für den Lärmschutz gilt Bundesrecht (Lärmschutz-Verordnung). Die Empfindlichkeitsstufe der Zone liegt nicht vor. Der Lärmschutznachweis ist nicht Teil der Prüfung; bitte separat nachweisen."
+  },
+  {
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "text": "Gewerbeanteil an der anrechenbaren Geschossfläche: Nutzungsangabe oder Zugang fehlt an 7 Räumen: Bad (HNF, keine Nutzungsangabe), Küche (HNF, keine Nutzungsangabe), Toilette (HNF, keine Nutzungsangabe), Wohnzimmer (HNF, keine Nutzungsangabe), Zimmer 1 (HNF, keine Nutzungsangabe), Zimmer 2 (HNF, keine Nutzungsangabe), Zimmer 3 (HNF, keine Nutzungsangabe)"
+  },
+  {
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "text": "Wohn- und Schlafräume brauchen Fenster; die Fensterfläche muss wenigstens einen Zehntel der Bodenfläche betragen (§ 302 Abs. 2 PBG). Das wird nicht geprüft."
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "text": "Abstand von 5 m zu offenen und eingedolten öffentlichen Oberflächengewässern (früher § 21 Abs. 1 WWG, aufgehoben): nur Hinweis, nicht geprüft. Er gilt auch neben einer Gewässerabstandslinie (§ 67 PBG). Das Wassergesetz (WsG, LS 724.1, in Kraft seit 01.06.2026) kennt keine feste 5-m-Regel; der Gewässerraum (GSchV) ist nicht modelliert. Bitte am Plan prüfen."
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "text": "Bauten, Anlagen und Umschwung sind so zu gestalten, dass mit der baulichen und landschaftlichen Umgebung eine befriedigende Gesamtwirkung erreicht wird, auch bei Materialien und Farben (§ 238 Abs. 1 PBG). Nicht messbar, nicht geprüft; bitte am Plan prüfen."
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "text": "Dachaufbauten (ohne Kamine, Solaranlagen und kleinere technisch bedingte Aufbauten) dürfen insgesamt höchstens halb so breit sein wie die betreffende Fassade, wo kein anderes Mass bestimmt ist (§ 292 PBG). Das wird nicht geprüft."
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "text": "Die BZO beschränkt die zulässigen Nutzungen dieser Zone. Geprüft wird nur der Anteil Wohnen und Gewerbe, wo die Zone einen Grenzwert hat und die Räume eine Nutzungsangabe tragen; andere Nutzungen werden nicht geprüft. (BZO Elgg Art. 48 «Nutzweise, Wohnzonen W1, W2A, W2B»)"
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "text": "Die BZO schreibt einen Wohnanteil oder Grenzen für Büro- und Verkaufsflächen vor. Geprüft wird der Anteil Wohnen und Gewerbe, wo die Zone einen Grenzwert hat und die Räume eine Nutzungsangabe tragen; Büro- und Verkaufsflächen nicht. (BZO Elgg Art. 48)"
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "text": "Für den Lärmschutz gilt Bundesrecht (Lärmschutz-Verordnung). Die Empfindlichkeitsstufe der Zone liegt nicht vor. Der Lärmschutznachweis ist nicht Teil der Prüfung; bitte separat nachweisen."
+  },
+  {
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "text": "Zu hoch für eine Kleinbaute: Gesamthöhe 4.174 m über 4 m (§ 2a ABV); nicht als Hauptgebäude geprüft (keine Geschosszahlen)"
+  },
+  {
+   "fokus": "2:seite:1",
+   "text": "Grenzabstand unterschritten (2.438 m statt 3.5 m): zulässig nur mit Näherbaurecht durch nachbarliche Vereinbarung (§ 270 Abs. 3 PBG), Zustimmung des Nachbarn nötig; nicht im Modell"
+  },
+  {
+   "fokus": "3:seite:1",
+   "text": "Grenzabstand unterschritten (3.124 m statt 4 m): zulässig nur mit Näherbaurecht durch nachbarliche Vereinbarung (§ 270 Abs. 3 PBG), Zustimmung des Nachbarn nötig; nicht im Modell"
+  },
+  {
+   "fokus": "3:seite:2",
+   "text": "Geschlossene Überbauung: Seite an der Grenze oder an einem Gebäude (Abstand 0 m), keine Grenz- und Gebäudeabstände geprüft (§ 286 Abs. 2 PBG); Bautiefe, Gesamtlänge und Zustimmung des Nachbarn (§ 287 PBG) nicht am Modell prüfbar"
+  },
+  {
+   "fokus": "3:seite:3",
+   "text": "Geschlossene Überbauung: Seite an der Grenze oder an einem Gebäude (Abstand 0 m), keine Grenz- und Gebäudeabstände geprüft (§ 286 Abs. 2 PBG); Bautiefe, Gesamtlänge und Zustimmung des Nachbarn (§ 287 PBG) nicht am Modell prüfbar"
+  },
+  {
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "text": "Höhenbezug angenommen LN02 (IFC nennt keinen)"
+  }
+ ],
+ "zustaende": [
+  {
+   "zustand": "keineLinie",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "mass": "gewaesserabstandslinienUeberschreitung"
+  },
+  {
+   "zustand": "keineLinie",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "mass": "waldabstandslinienUeberschreitung"
+  },
+  {
+   "zustand": "keineLinie",
+   "fokus": "1lLPVb2d12hg4P5VdmPn8X",
+   "mass": "gewaesserabstandslinienUeberschreitung"
+  },
+  {
+   "zustand": "keineLinie",
+   "fokus": "1lLPVb2d12hg4P5VdmPn8X",
+   "mass": "waldabstandslinienUeberschreitung"
+  },
+  {
+   "zustand": "keineLinie",
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "mass": "gewaesserabstandslinienUeberschreitung"
+  },
+  {
+   "zustand": "keineLinie",
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "mass": "waldabstandslinienUeberschreitung"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTa",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "ersetzt durch «Lichte Höhe», das hier geprüft wird"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTb",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "ersetzt durch «Lichte Höhe», das hier geprüft wird"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTc",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "ersetzt durch «Lichte Höhe», das hier geprüft wird"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTH",
+   "mass": "lichteHoehe",
+   "grund": "gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTH",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "gilt nur in «Dachgeschoss»; der Fokus liegt nicht darin; gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTJ",
+   "mass": "lichteHoehe",
+   "grund": "gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTJ",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "gilt nur in «Dachgeschoss»; der Fokus liegt nicht darin; gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTO",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "ersetzt durch «Lichte Höhe», das hier geprüft wird"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTP",
+   "mass": "lichteHoehe",
+   "grund": "gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTP",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "gilt nur in «Dachgeschoss»; der Fokus liegt nicht darin; gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTQ",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "ersetzt durch «Lichte Höhe», das hier geprüft wird"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTR",
+   "mass": "lichteHoehe",
+   "grund": "gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTR",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "gilt nur in «Dachgeschoss»; der Fokus liegt nicht darin; gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTS",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "ersetzt durch «Lichte Höhe», das hier geprüft wird"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTU",
+   "mass": "lichteHoehe",
+   "grund": "gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTU",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "gilt nur in «Dachgeschoss»; der Fokus liegt nicht darin; gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTV",
+   "mass": "lichteHoehe",
+   "grund": "gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTV",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "gilt nur in «Dachgeschoss»; der Fokus liegt nicht darin; gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTW",
+   "mass": "lichteHoehe",
+   "grund": "gilt nicht in «Dachgeschoss»; der Fokus liegt darin; gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTW",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTY",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "ersetzt durch «Lichte Höhe», das hier geprüft wird"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTZ",
+   "mass": "lichteHoehe",
+   "grund": "gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "0Ux0KKrN13Tx1PZyMmHDTZ",
+   "mass": "lichteHoeheHalbeFlaeche",
+   "grund": "gilt nur in «Dachgeschoss»; der Fokus liegt nicht darin; gilt nur in «Hauptnutzfläche»; der Fokus liegt nicht darin"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "1:seite:4",
+   "mass": "gebaeudeAbstandGebaeude",
+   "grund": "gilt nicht, wo «Verkehrsbaulinie vor der Seite» zutrifft; hier trifft es zu"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "1:seite:4",
+   "mass": "grenzAbstand",
+   "grund": "gilt nicht, wo «Verkehrsbaulinie vor der Seite» zutrifft; hier trifft es zu"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "mass": "attikageschossZahl",
+   "grund": "ersetzt durch «Zahl der Dach- und Attikageschosse», das hier geprüft wird"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "mass": "dachgeschossZahl",
+   "grund": "ersetzt durch «Zahl der Dach- und Attikageschosse», das hier geprüft wird"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "2:seite:4",
+   "mass": "gebaeudeAbstandGebaeude",
+   "grund": "gilt nicht, wo «Verkehrsbaulinie vor der Seite» zutrifft; hier trifft es zu"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "2:seite:4",
+   "mass": "grenzAbstand",
+   "grund": "gilt nicht, wo «Verkehrsbaulinie vor der Seite» zutrifft; hier trifft es zu"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "3:seite:2",
+   "mass": "gebaeudeAbstandGebaeude",
+   "grund": "gilt nicht, wo «Seite geschlossen überbaut (auf die Grenze gestellt oder zusammengebaut)» zutrifft; hier trifft es zu"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "3:seite:2",
+   "mass": "grenzAbstand",
+   "grund": "gilt nicht, wo «Seite geschlossen überbaut (auf die Grenze gestellt oder zusammengebaut)» zutrifft; hier trifft es zu"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "3:seite:3",
+   "mass": "gebaeudeAbstandGebaeude",
+   "grund": "gilt nicht, wo «Seite geschlossen überbaut (auf die Grenze gestellt oder zusammengebaut)» zutrifft; hier trifft es zu"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "3:seite:3",
+   "mass": "grenzAbstand",
+   "grund": "gilt nicht, wo «Seite geschlossen überbaut (auf die Grenze gestellt oder zusammengebaut)» zutrifft; hier trifft es zu"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "3:seite:4",
+   "mass": "gebaeudeAbstandGebaeude",
+   "grund": "gilt nicht, wo «Verkehrsbaulinie vor der Seite» zutrifft; hier trifft es zu"
+  },
+  {
+   "zustand": "nichtAnwendbar",
+   "fokus": "3:seite:4",
+   "mass": "grenzAbstand",
+   "grund": "gilt nicht, wo «Verkehrsbaulinie vor der Seite» zutrifft; hier trifft es zu"
+  },
+  {
+   "zustand": "nichtGeregelt",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "mass": "dachNeigung",
+   "grund": "weder die BZO (Zone W2A) noch der Kanton nennen einen Wert"
+  },
+  {
+   "zustand": "nichtGeregelt",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "mass": "gebaeudeBreite",
+   "grund": "weder die BZO (Zone W2A) noch der Kanton nennen einen Wert"
+  },
+  {
+   "zustand": "nichtGeregelt",
+   "fokus": "1Js$qJGX97SQgSo52du$nv",
+   "mass": "gesamtHoehe",
+   "grund": "weder die BZO (Zone W2A) noch der Kanton nennen einen Wert"
+  },
+  {
+   "zustand": "nichtGeregelt",
+   "fokus": "1lLPVb2d12hg4P5VdmPn8X",
+   "mass": "gebaeudeBreite",
+   "grund": "weder die BZO (Zone W2A) noch der Kanton nennen einen Wert"
+  },
+  {
+   "zustand": "nichtGeregelt",
+   "fokus": "1lLPVb2d12hg4P5VdmPn8X",
+   "mass": "gesamtHoehe",
+   "grund": "weder die BZO (Zone W2A) noch der Kanton nennen einen Wert"
+  },
+  {
+   "zustand": "nichtGeregelt",
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "mass": "gebaeudeBreite",
+   "grund": "weder die BZO (Zone W2A) noch der Kanton nennen einen Wert"
+  },
+  {
+   "zustand": "nichtGeregelt",
+   "fokus": "1lLPVb2d12hg4P5VdmPn9V",
+   "mass": "gesamtHoehe",
+   "grund": "weder die BZO (Zone W2A) noch der Kanton nennen einen Wert"
+  },
+  {
+   "zustand": "nichtGeregelt",
+   "fokus": "1owBOg$5v0GwDBa7HPOsiG",
+   "mass": "kniestockHoehe",
+   "grund": "weder die BZO noch der Kanton nennen einen Wert"
+  },
+  {
+   "zustand": "nichtGeregelt",
+   "fokus": "urn:za:EFH_M4:parzelle",
+   "mass": "baumassenziffer",
+   "grund": "weder die BZO (Zone W2A) noch der Kanton nennen einen Wert"
+  },
+  {
+   "zustand": "nichtGeregelt",
+   "fokus": "urn:za:EFH_M4:parzelle",
+   "mass": "ueberbauungsziffer",
+   "grund": "weder die BZO (Zone W2A) noch der Kanton nennen einen Wert"
+  }
+ ],
+ "schritte": {
+  "parsen": {
+   "ms": 124.08050000000003
+  },
+  "fakten": {
+   "ms": 55.34429999999884,
+   "tripel": 2074
+  },
+  "messen_ontologie_rezepte": {
+   "ms": 62.506499999999505
+  },
+  "messen_auswahl": {
+   "ms": 83.4341000000004
+  },
+  "messen_netze": {
+   "ms": 0.07760000000052969
+  },
+  "messen_materialisiere": {
+   "ms": 54.831099999999424
+  },
+  "messen_kontext_ontologie": {
+   "ms": 14.182300000000396
+  },
+  "messen_messeingang": {
+   "ms": 41.29819999999927
+  },
+  "messen_messe": {
+   "ms": 9462.314600000002
+  },
+  "messen_regeln": {
+   "ms": 7588.235599999998
+  },
+  "messen_abfragen": {
+   "ms": 1831.4973000000027
+  },
+  "messen_schreiben": {
+   "ms": 39.62279999999737
+  },
+  "messen": {
+   "ms": 9718.644400000001,
+   "tripel": 2635
+  },
+  "ontologie": {
+   "ms": 183.92199999999866
+  },
+  "pruefeingang": {
+   "ms": 16.487600000000384,
+   "tripel": 1195
+  },
+  "regeln_shacl": {
+   "ms": 724.9966999999997,
+   "tripel": 8591
+  },
+  "paket_lesen": {
+   "ms": 9.314700000002631
+  }
+ },
+ "offen": [],
+ "shacl": {
+  "conforms": false,
+  "meldungen": 8
+ },
+ "eingabe": {
+  "ifc": "EFH_M4.ifc",
+  "ifcBytes": 2015664,
+  "kontext": "live",
+  "ontologie": "lokal",
+  "messwerte": null,
+  "eingang": null,
+  "ifclite": "lokal",
+  "quellen": {
+   "live": true,
+   "anker": {
+    "e": 2708103.550949419,
+    "n": 1260580.101642035
+   },
+   "egrid": "CH827786708210",
+   "parzelle": "ZH EL5324",
+   "zone": [
+    {
+     "gemeinde": "Elgg",
+     "code": "W2A",
+     "anteil": 1
+    }
+   ],
+   "zonendatei": {
+    "gemeinde": "Elgg",
+    "code": "W2A"
+   },
+   "nachbarn": 8,
+   "baukoerper": 3,
+   "fehler": [],
+   "abrufe": [
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/geoadmin-cadastralwebmap",
+     "url": "https://api3.geo.admin.ch/rest/services/ech/MapServer/identify?geometryType=esriGeometryPoint&geometry=2708103.550949419%2C1260580.101642035&tolerance=0&layers=all%3Ach.kantone.cadastralwebmap-farbe&geometryFormat=geojson&sr=2056",
+     "zeit": "2026-12-03T12:11:13.347Z",
+     "status": 200,
+     "bytes": 614,
+     "sha256": "d9cc260c581bcb27d98ccf5b5d0f17cc49f3bd8fe4966686837adf87d4675c39"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/geoadmin-cadastralwebmap",
+     "url": "https://api3.geo.admin.ch/rest/services/ech/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=2708073.550949419%2C1260550.101642035%2C2708133.550949419%2C1260610.101642035&tolerance=0&layers=all%3Ach.kantone.cadastralwebmap-farbe&geometryFormat=geojson&sr=2056",
+     "zeit": "2026-12-03T12:11:13.427Z",
+     "status": 200,
+     "bytes": 30937,
+     "sha256": "151f5b0d19c684baafaee8b3b686eebf6c10d1e1d4d696d3158de7363355bcac"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0156",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ms%3Aogd-0156_arv_basis_np_gn_zonenflaeche_f&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&BBOX=2708096.5%2C1260564%2C2708120.2%2C1260610.6%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:13.450Z",
+     "status": 200,
+     "bytes": 11945,
+     "sha256": "44b36fa893a5bb3da960ee9e1c02e6f9ec252c798ab08d16a39bf61ed627ce39"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0404",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0404_arv_basis_avzh_liegenschaften_f&BBOX=2708096.5%2C1260564%2C2708120.2%2C1260610.6%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:13.666Z",
+     "status": 200,
+     "bytes": 22257,
+     "sha256": "da1256dd1e7e21abbc0f2590574ba31c1a12b3a7134d7209aa3f3aa141a5febc"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0404",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0404_arv_basis_avzh_liegenschaften_f&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:13.816Z",
+     "status": 200,
+     "bytes": 205127,
+     "sha256": "dbf93d94a82c71ba814b8fc5db5a5a8debd2f95b088bc3bdcda70467771f3322"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0401",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0401_arv_basis_avzh_bodenbedeckung_f&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.009Z",
+     "status": 200,
+     "bytes": 483115,
+     "sha256": "25bfe27b3e579b3caba536e783268138d9c9425e3cfb2d112eb33a27fe3e7546"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0476",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0476_arv_basis_avzh_strassenachsen_l&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.223Z",
+     "status": 200,
+     "bytes": 38045,
+     "sha256": "d8ad52b32cf2983ea82bddfc55e27cbc09d2e83e176b0ac210e52c229097242e"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0158",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0158_arv_basis_abstandslinie_baulinie_l&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.371Z",
+     "status": 200,
+     "bytes": 49335,
+     "sha256": "b91a2008e0eeb076951dba812ace61007a9ee1a057d99d05a41b535237127768"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0152",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0152_arv_basis_abstandslinie_wald_l&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.544Z",
+     "status": 200,
+     "bytes": 204,
+     "sha256": "987cbaebcedd146573be106ad0b22f2e3e402473417cd9a2b6005815b3a96784"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0153",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0153_arv_basis_abstandslinie_gewaesser_l&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.698Z",
+     "status": 200,
+     "bytes": 209,
+     "sha256": "ad80754b48a6b2d80f6a3bf5b8d4105d569a8a37fd21a261224edfaffd624f31"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0150",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0150_arv_basis_abstandslinie_waldgrenze_l&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.856Z",
+     "status": 200,
+     "bytes": 210,
+     "sha256": "96709fe86211553bec9fb4503dd0eafd7d5ef2e0846e6e0628f79d590d7e996f"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/geoadmin-strassenverzeichnis",
+     "url": "https://api3.geo.admin.ch/rest/services/ech/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=2708036.5%2C1260504.0%2C2708180.2%2C1260670.6&tolerance=0&layers=all%3Ach.swisstopo.amtliches-strassenverzeichnis&sr=2056&returnGeometry=false&limit=200",
+     "zeit": "2026-12-03T12:11:20.206Z",
+     "status": 200,
+     "bytes": 2735,
+     "sha256": "5caaf468aeba2f8421fd5f65242500f4903b11971224d8224f8572ccb8dcf7a3"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0401",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ms%3Aogd-0401_arv_basis_avzh_bodenbedeckung_f&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&BBOX=2708066.5%2C1260534%2C2708150.2%2C1260640.6%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:26.843Z",
+     "status": 200,
+     "bytes": 280143,
+     "sha256": "b0b928ff2157b6ce6bdec3e25ffcdd2ca47bfd09a3eb3097c3da9e50f9e2bbe4"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/geoadmin-gebaeudeadressen",
+     "url": "https://api3.geo.admin.ch/rest/services/ech/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=2708061.9%2C1260538.5%2C2708146.1%2C1260634.8&tolerance=0&layers=all%3Ach.swisstopo.amtliches-gebaeudeadressverzeichnis&sr=2056&returnGeometry=false&limit=200",
+     "zeit": "2026-12-03T12:11:27.076Z",
+     "status": 200,
+     "bytes": 5545,
+     "sha256": "3e55a1e58923285945098388c7c28f6b8b06a301291cc9c660c6e3221eb80e68"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/swissalti3d",
+     "url": "https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d/items?bbox=8.872956993168327,47.48701756180252,8.873376392869876,47.48727857746977&limit=100",
+     "zeit": "2026-12-03T12:11:27.122Z",
+     "status": 200,
+     "bytes": 6273,
+     "sha256": "d9c7143cff5bdde20eaf1c340e1156438c1beabfb95f05b8d12e361d7e12ad5f"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/swissalti3d",
+     "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2026_2708-1260/swissalti3d_2026_2708-1260_0.5_2056_5728.tif",
+     "zeit": "2026-12-03T12:11:27.689Z"
+    }
+   ]
+  },
+  "terrainAufrufe": 1,
+  "live": {
+   "live": true,
+   "anker": {
+    "e": 2708103.550949419,
+    "n": 1260580.101642035
+   },
+   "egrid": "CH827786708210",
+   "parzelle": "ZH EL5324",
+   "zone": [
+    {
+     "gemeinde": "Elgg",
+     "code": "W2A",
+     "anteil": 1
+    }
+   ],
+   "zonendatei": {
+    "gemeinde": "Elgg",
+    "code": "W2A"
+   },
+   "nachbarn": 8,
+   "baukoerper": 3,
+   "fehler": [],
+   "abrufe": [
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/geoadmin-cadastralwebmap",
+     "url": "https://api3.geo.admin.ch/rest/services/ech/MapServer/identify?geometryType=esriGeometryPoint&geometry=2708103.550949419%2C1260580.101642035&tolerance=0&layers=all%3Ach.kantone.cadastralwebmap-farbe&geometryFormat=geojson&sr=2056",
+     "zeit": "2026-12-03T12:11:13.347Z",
+     "status": 200,
+     "bytes": 614,
+     "sha256": "d9cc260c581bcb27d98ccf5b5d0f17cc49f3bd8fe4966686837adf87d4675c39"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/geoadmin-cadastralwebmap",
+     "url": "https://api3.geo.admin.ch/rest/services/ech/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=2708073.550949419%2C1260550.101642035%2C2708133.550949419%2C1260610.101642035&tolerance=0&layers=all%3Ach.kantone.cadastralwebmap-farbe&geometryFormat=geojson&sr=2056",
+     "zeit": "2026-12-03T12:11:13.427Z",
+     "status": 200,
+     "bytes": 30937,
+     "sha256": "151f5b0d19c684baafaee8b3b686eebf6c10d1e1d4d696d3158de7363355bcac"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0156",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ms%3Aogd-0156_arv_basis_np_gn_zonenflaeche_f&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&BBOX=2708096.5%2C1260564%2C2708120.2%2C1260610.6%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:13.450Z",
+     "status": 200,
+     "bytes": 11945,
+     "sha256": "44b36fa893a5bb3da960ee9e1c02e6f9ec252c798ab08d16a39bf61ed627ce39"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0404",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0404_arv_basis_avzh_liegenschaften_f&BBOX=2708096.5%2C1260564%2C2708120.2%2C1260610.6%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:13.666Z",
+     "status": 200,
+     "bytes": 22257,
+     "sha256": "da1256dd1e7e21abbc0f2590574ba31c1a12b3a7134d7209aa3f3aa141a5febc"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0404",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0404_arv_basis_avzh_liegenschaften_f&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:13.816Z",
+     "status": 200,
+     "bytes": 205127,
+     "sha256": "dbf93d94a82c71ba814b8fc5db5a5a8debd2f95b088bc3bdcda70467771f3322"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0401",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0401_arv_basis_avzh_bodenbedeckung_f&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.009Z",
+     "status": 200,
+     "bytes": 483115,
+     "sha256": "25bfe27b3e579b3caba536e783268138d9c9425e3cfb2d112eb33a27fe3e7546"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0476",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0476_arv_basis_avzh_strassenachsen_l&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.223Z",
+     "status": 200,
+     "bytes": 38045,
+     "sha256": "d8ad52b32cf2983ea82bddfc55e27cbc09d2e83e176b0ac210e52c229097242e"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0158",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0158_arv_basis_abstandslinie_baulinie_l&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.371Z",
+     "status": 200,
+     "bytes": 49335,
+     "sha256": "b91a2008e0eeb076951dba812ace61007a9ee1a057d99d05a41b535237127768"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0152",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0152_arv_basis_abstandslinie_wald_l&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.544Z",
+     "status": 200,
+     "bytes": 204,
+     "sha256": "987cbaebcedd146573be106ad0b22f2e3e402473417cd9a2b6005815b3a96784"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0153",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0153_arv_basis_abstandslinie_gewaesser_l&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.698Z",
+     "status": 200,
+     "bytes": 209,
+     "sha256": "ad80754b48a6b2d80f6a3bf5b8d4105d569a8a37fd21a261224edfaffd624f31"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0150",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&TYPENAMES=ms%3Aogd-0150_arv_basis_abstandslinie_waldgrenze_l&BBOX=2708036.4809999987%2C1260503.995000001%2C2708180.1860000007%2C1260670.614%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:14.856Z",
+     "status": 200,
+     "bytes": 210,
+     "sha256": "96709fe86211553bec9fb4503dd0eafd7d5ef2e0846e6e0628f79d590d7e996f"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/geoadmin-strassenverzeichnis",
+     "url": "https://api3.geo.admin.ch/rest/services/ech/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=2708036.5%2C1260504.0%2C2708180.2%2C1260670.6&tolerance=0&layers=all%3Ach.swisstopo.amtliches-strassenverzeichnis&sr=2056&returnGeometry=false&limit=200",
+     "zeit": "2026-12-03T12:11:20.206Z",
+     "status": 200,
+     "bytes": 2735,
+     "sha256": "5caaf468aeba2f8421fd5f65242500f4903b11971224d8224f8572ccb8dcf7a3"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/giszh-ogd-0401",
+     "url": "https://maps.zh.ch/wfs/OGDZHWFS?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=ms%3Aogd-0401_arv_basis_avzh_bodenbedeckung_f&OUTPUTFORMAT=application%2Fjson&SRSNAME=urn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056&BBOX=2708066.5%2C1260534%2C2708150.2%2C1260640.6%2Curn%3Aogc%3Adef%3Acrs%3AEPSG%3A%3A2056",
+     "zeit": "2026-12-03T12:11:26.843Z",
+     "status": 200,
+     "bytes": 280143,
+     "sha256": "b0b928ff2157b6ce6bdec3e25ffcdd2ca47bfd09a3eb3097c3da9e50f9e2bbe4"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/geoadmin-gebaeudeadressen",
+     "url": "https://api3.geo.admin.ch/rest/services/ech/MapServer/identify?geometryType=esriGeometryEnvelope&geometry=2708061.9%2C1260538.5%2C2708146.1%2C1260634.8&tolerance=0&layers=all%3Ach.swisstopo.amtliches-gebaeudeadressverzeichnis&sr=2056&returnGeometry=false&limit=200",
+     "zeit": "2026-12-03T12:11:27.076Z",
+     "status": 200,
+     "bytes": 5545,
+     "sha256": "3e55a1e58923285945098388c7c28f6b8b06a301291cc9c660c6e3221eb80e68"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/swissalti3d",
+     "url": "https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d/items?bbox=8.872956993168327,47.48701756180252,8.873376392869876,47.48727857746977&limit=100",
+     "zeit": "2026-12-03T12:11:27.122Z",
+     "status": 200,
+     "bytes": 6273,
+     "sha256": "d9c7143cff5bdde20eaf1c340e1156438c1beabfb95f05b8d12e361d7e12ad5f"
+    },
+    {
+     "quelle": "https://w3id.org/ivhb/quelle/swissalti3d",
+     "url": "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/swissalti3d_2026_2708-1260/swissalti3d_2026_2708-1260_0.5_2056_5728.tif",
+     "zeit": "2026-12-03T12:11:27.689Z"
+    }
+   ],
+   "sha256": "cf8abe9f09201b41c373d59895d7c1bc046818837e19c4d77042c0190fc057cb"
+  },
+  "kennungen": {
+   "parzelle": {
+    "kennung": 1,
+    "hash": 0,
+    "indexDoppelt": 0,
+    "indexOhne": 0
+   },
+   "avGebaeude": {
+    "kennung": 8,
+    "hash": 0,
+    "indexDoppelt": 0,
+    "indexOhne": 0
+   },
+   "verkehrsbaulinien": {
+    "kennung": 7,
+    "hash": 0,
+    "indexDoppelt": 0,
+    "indexOhne": 0
+   },
+   "strassengebiet": {
+    "kennung": 8,
+    "hash": 0,
+    "indexDoppelt": 0,
+    "indexOhne": 0
+   }
+  }
+ },
+ "zeiten": {
+  "start_prozess": 27.8,
+  "laden_ifclite": 1138.2,
+  "laden_werkzeuge": 3843.7,
+  "laden_wasm": 18.4,
+  "laden_messen": 1920,
+  "lesen_ifc": 3,
+  "live_netze": 531.4,
+  "live_kontext": 6885.6,
+  "lesen_kontext": 6.4,
+  "pruefe": 10868.9,
+  "schreiben": 11.5,
+  "gesamt": 25256
+ }
+}

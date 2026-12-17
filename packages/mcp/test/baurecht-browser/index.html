@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- pruefung TS.V8: pruefe_baurecht und pruefpaket_lesen aus dem Browser-Einstieg von @ifc-lite/mcp, alles im Browser.
+     Der Nutzer wählt die IFC und die Kontext-JSON von seiner Platte; der Kontext geht als gewählte Datei (kontext_pfad = ihr Name)
+     oder als Objekt (kontext) an das Werkzeug. Während der Prüfung zählt die Seite jede Anfrage (Resource Timing, fetch, XHR,
+     WebSocket, sendBeacon). Ergebnis in window.ergebnis und im <pre>. -->
+<html lang="de">
+<head><meta charset="utf-8"><title>MCP Baurecht im Browser</title>
+<style>body{font:14px system-ui;margin:16px;max-width:900px}label{display:block;margin:6px 0}pre{white-space:pre-wrap;font-size:12px}</style></head>
+<body>
+<h1>Baurechtsprüfung im Browser (MCP-Werkzeuge)</h1>
+<label>IFC-Modell: <input type="file" id="ifc" accept=".ifc"></label>
+<label>Kontext (JSON): <input type="file" id="kontext" accept=".json"></label>
+<label><input type="checkbox" id="alsObjekt"> Kontext als Objekt statt als gewählte Datei</label>
+<label>Durchläufe: <input type="number" id="n" value="2" min="1" max="5"></label>
+<button id="pruefen" disabled>Prüfen</button>
+<pre id="aus">lädt …</pre>
+<script type="module">
+const aus = document.getElementById('aus');
+const text = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); });
+
+// Netz-Mitschnitt: jede Anfrage der Seite mit Zeit und Adresse
+const netz = [];
+const merke = (art, url) => netz.push({ art, url: String(url), t: performance.now() });
+new PerformanceObserver((l) => { for (const e of l.getEntries()) netz.push({ art: 'resource:' + e.initiatorType, url: e.name, t: e.startTime }); })
+  .observe({ type: 'resource', buffered: true });
+const F = window.fetch; window.fetch = (u, o) => { merke('fetch', u?.url ?? u); return F(u, o); };
+const XO = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u, ...r) { merke('xhr', u); return XO.call(this, m, u, ...r); };
+const WS = window.WebSocket; window.WebSocket = class extends WS { constructor(u, p) { merke('websocket', u); super(u, p); } };
+const SB = navigator.sendBeacon?.bind(navigator); if (SB) navigator.sendBeacon = (u, d) => { merke('beacon', u); return SB(u, d); };
+
+const dateien = new Map();   // vom Nutzer gewählte Dateien: Name -> Text (für kontext_pfad)
+let tools, mod;
+try {
+  const t0 = performance.now();
+  mod = await import('./mcp-baurecht.js');
+  const ONTO = JSON.parse(await text('onto/dateien.json'));   // wie cli/umgebung.mjs ONTO_DATEIEN (seite.mjs)
+  const [ontologie, geo3d] = await Promise.all([Promise.all(ONTO.map(async (name) => ({ name, turtle: await text(`onto/${name}`) }))), text('onto/geo3d.ttl')]);
+  tools = await mod.baueWerkzeuge(ontologie, geo3d, (name) => dateien.get(name));
+  window.laden_ms = Math.round(performance.now() - t0);
+  aus.textContent = `bereit (${window.laden_ms} ms): ${tools.map((t) => t.name).join(', ')}`;
+  document.getElementById('pruefen').disabled = false;
+} catch (e) { aus.textContent = 'Fehler beim Laden: ' + (e?.stack ?? e); }
+
+document.getElementById('pruefen').onclick = async () => {
+  const ergebnis = { laden_ms: window.laden_ms, durchlaeufe: [] };
+  try {
+    const fIfc = document.getElementById('ifc').files[0], fK = document.getElementById('kontext').files[0];
+    if (!fIfc || !fK) throw new Error('IFC und Kontext wählen');
+    const alsObjekt = document.getElementById('alsObjekt').checked, n = Number(document.getElementById('n').value);
+    const vorher = netz.length, tStart = performance.now();
+    const ctx = mod.browserKontext();
+    const tL = performance.now();
+    const m = await mod.modellAusBytes(new Uint8Array(await fIfc.arrayBuffer()), fIfc.name);
+    ctx.registry.add(m);
+    ergebnis.modell = { id: m.id, entities: m.store.entityCount, laden_ms: Math.round(performance.now() - tL) };
+    const kText = await fK.text();
+    dateien.set(fK.name, kText);
+    const args = alsObjekt ? { model_id: m.id, kontext: JSON.parse(kText) } : { model_id: m.id, kontext_pfad: fK.name };
+    ergebnis.kontext_als = alsObjekt ? 'objekt' : 'datei';
+    for (let i = 0; i < n; i++) {
+      const t = performance.now();
+      const r = await mod.rufeWerkzeug(tools, 'pruefe_baurecht', args, ctx);
+      const s = r.structuredContent ?? {};
+      ergebnis.durchlaeufe.push({ art: i ? 'warm' : 'kalt', ms: Math.round(performance.now() - t), fehler: r.isError ? s : undefined,
+        urteile: s.urteile, verletzt: s.verletzt, hinweise: s.hinweise, zustaende: s.zustaende, r3: s.r3, offen: s.offen,
+        kern_ms: s.kopf?.ms, messen: s.kontext?.messen, geo3dSha256: s.kopf?.geo3dSha256, text: r.content?.[0]?.text });
+    }
+    const l = await mod.rufeWerkzeug(tools, 'pruefpaket_lesen', { model_id: m.id, limit: 500 }, ctx);
+    ergebnis.urteile = l.structuredContent?.eintraege;
+    const h = await mod.rufeWerkzeug(tools, 'pruefpaket_lesen', { model_id: m.id, art: 'hinweise', limit: 500 }, ctx);
+    ergebnis.hinweise = h.structuredContent?.eintraege;
+    ergebnis.verletzt_gelesen = (await mod.rufeWerkzeug(tools, 'pruefpaket_lesen', { model_id: m.id, nur_verletzt: true }, ctx)).structuredContent?.total;
+    const tEnde = performance.now();
+    const waehrend = netz.slice(vorher).concat(netz.slice(0, vorher).filter((x) => x.t >= tStart && x.t <= tEnde));
+    ergebnis.netz = { waehrend_pruefung: waehrend.length, nach_aussen: waehrend.filter((x) => !x.url.startsWith(location.origin) && !x.url.startsWith('blob:') && !x.url.startsWith('data:')).length,
+      eintraege: waehrend.map((x) => `${x.art} ${x.url}`), seit_laden_gesamt: netz.length,
+      fremd_seit_laden: [...new Set(netz.filter((x) => /^(https?|wss?):/.test(x.url) && !x.url.startsWith(location.origin)).map((x) => x.url))] };
+    ergebnis.pruefung_ms = Math.round(tEnde - tStart);
+  } catch (e) { ergebnis.fehler = String(e?.stack ?? e); }
+  window.ergebnis = ergebnis;
+  const kurz = { ...ergebnis, urteile: ergebnis.urteile?.length, hinweise: ergebnis.hinweise?.length };
+  aus.textContent = JSON.stringify(kurz, null, 1);
+};
+</script>
+</body>
+</html>
