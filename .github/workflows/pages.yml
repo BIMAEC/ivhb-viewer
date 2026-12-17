@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       # Liefert den Basispfad: leer bei eigener Domain, sonst /<repo>
       - id: seite
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - uses: pnpm/action-setup@v4
         with:
           version: 10.8.1
