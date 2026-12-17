@@ -4,6 +4,7 @@
 
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { FOKUS, verlinke, type FokusZiel } from '@/lib/pruefergebnis/atlasLinks';
 
 /**
  * An Atlas answer as formatted text: headings, paragraphs, lists, bold, tables (border, header row, scrolls sideways).
@@ -34,11 +35,21 @@ const KOMPONENTEN: Components = {
   td: (p) => <td className="border-b border-r px-2 py-1 align-top last:border-r-0" {...p} />,
 };
 
-export function AtlasMarkdown({ text }: { text: string }) {
+/** ATL.7: with `ziele`, the names of the model in the text are links that mark them in 3D. */
+export function AtlasMarkdown({ text, ziele, zeige }: { text: string; ziele?: ReadonlyMap<string, FokusZiel>; zeige?: (ziel: FokusZiel) => void }) {
+  const komponenten: Components = !ziele?.size || !zeige ? KOMPONENTEN : {
+    ...KOMPONENTEN,
+    a: ({ href, children, node, ...p }) => {
+      const ziel = href?.startsWith(FOKUS) ? ziele.get(decodeURIComponent(href.slice(FOKUS.length))) : undefined;
+      return ziel
+        ? <button type="button" className="cursor-pointer text-primary underline underline-offset-2" title="Im 3D zeigen (nochmals klicken: aufheben)" onClick={() => zeige(ziel)}>{children}</button>
+        : <a className="underline underline-offset-2" target="_blank" rel="noreferrer" href={href} {...p}>{children}</a>;
+    },
+  };
   return (
     <div className="break-words">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={KOMPONENTEN}>
-        {text}
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={komponenten}>
+        {ziele && zeige ? verlinke(text, ziele) : text}
       </ReactMarkdown>
     </div>
   );

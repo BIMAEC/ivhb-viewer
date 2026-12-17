@@ -54,6 +54,13 @@ const aus = (x: Geom): string => {
 const MERK_EINTRAEGE = 4096, MERK_ZEICHEN = 2e8;
 
 /** Höhe der Ebene von Dreieck t an (e, n), wenn (e, n) im Grundriss höchstens tol m vom Dreieck entfernt liegt, sonst NaN (D7). */
+/** DK.2: Höhe der Ebene des Dreiecks t bei (e, n), wenn das Dreieck im Grundriss höchstens tol daneben liegt (mit der Dachneigung
+ *  fortgesetzt), höchstens bis zu seiner höchsten Ecke; sonst NaN. Senkrechte Dreiecke: NaN. */
+function naechsteHoehe(T: Float64Array, t: number, e: number, n: number, tol: number): number {
+  const o = t * 9, z = ebeneNah(T, t, e, n, tol);
+  return z === z ? Math.min(z, Math.max(T[o + 2], T[o + 5], T[o + 8])) : NaN;
+}
+
 function ebeneNah(T: Float64Array, t: number, e: number, n: number, tol: number): number {
   const o = t * 9, ax = T[o], ay = T[o + 1];
   const v0x = T[o + 3] - ax, v0y = T[o + 4] - ay, v1x = T[o + 6] - ax, v1y = T[o + 7] - ay, v2x = e - ax, v2y = n - ay;
@@ -241,7 +248,49 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
     },
     differenz: (a: string, b: string) => aus(alsGeom(E.differenz(zwei(g(a)), zwei(g(b))))),
     // ANB.1: die Teile von a ohne b als Sammlung von Polygonen, nur Teile ab der Mindestfläche (Rechenreste an gemeinsamen Wänden fallen weg)
-    restTeile: (a: string, b: string, mf: number) => aus({ t: 'GeometryCollection', g: E.differenz(zwei(g(a)), zwei(g(b))).filter((p) => flaeche([p]) >= mf).map((r) => ({ t: 'Polygon', r }) as Geom) } as Geom),
+    // SCH.2: Fugen schliessen und vereinfachen wie beim Umriss (flucht), erst dann die Mindestfläche; sonst fällt eine bündige Wand
+    //   als eigenes kleines Stück weg (Kleinbaute Modell E Dürnten)
+    restTeile: (a: string, b: string, mf: number, s: number, v: number, bt: number) => {
+      const roh = E.differenz(zwei(g(a)), zwei(g(b)));
+      const zu = bt > 0 && roh.length > 1 ? E.gehrung(E.vereinige(roh.flatMap((p) => E.gehrung([p], bt))), -bt) : roh;
+      const teile = zu.flatMap((p) => {
+        const q = E.gehrung(E.gehrung([[p[0]]], s), -s);
+        if (q.length !== 1) return [];
+        const r = vereinfacheRing(ringAbFestemPunkt(imUhrzeiger(q[0][0])), v);
+        return Math.abs(ringFlaeche(r)) >= mf ? [{ t: 'Polygon', r: [r] } as Geom] : [];
+      });
+      return aus({ t: 'GeometryCollection', g: teile } as Geom);
+    },
+    /** FIX1/F1: der Teil einer Absturzsicherung, der der Seite am nächsten liegt. Die Kanten ihrer Dreiecke (ohne TIN: ihre Ecken) werden
+     *  alle `schritt` m abgetastet; ein Punkt gehört zur Seite, wenn keine andere Seite des Umrisses näher liegt (gleich weit: zu beiden).
+     *  Leer, wenn die Punkte der Seite nicht mindestens zwei Schritte entlang der Seite reichen (nur eine Ecke). MULTIPOINT Z. */
+    teilZurSeite: (teil: string, seite: string, umriss: string, schritt: number) => {
+      const u = g(umriss);
+      if (u.t !== 'Polygon' || !u.r.length) return mpWkt([]);
+      const k = u.r[0], S: number[][][] = [];
+      for (let i = 0; i + 1 < k.length; i++) if (Math.hypot(k[i + 1][0] - k[i][0], k[i + 1][1] - k[i][1]) > 1e-6) S.push([k[i], k[i + 1]]);
+      const [[x0, y0], [x1, y1]] = linieEnden(g(seite));
+      const dSeg = (p: number[], a: number[], b: number[]) => {
+        const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+        return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+      };
+      const T = tins(g(teil)), roh: number[][] = [];
+      if (!T.length) roh.push(...punkte(g(teil)).map((p) => [p[0], p[1], p[2] ?? 0]));
+      for (const { T: t } of T) for (let i = 0; i + 8 < t.length; i += 9) {
+        const E3 = [[t[i], t[i + 1], t[i + 2]], [t[i + 3], t[i + 4], t[i + 5]], [t[i + 6], t[i + 7], t[i + 8]]];
+        for (let j = 0; j < 3; j++) {
+          const a = E3[j], b = E3[(j + 1) % 3], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / schritt));
+          for (let m = 0; m <= n; m++) roh.push([a[0] + (b[0] - a[0]) * m / n, a[1] + (b[1] - a[1]) * m / n, a[2] + (b[2] - a[2]) * m / n]);
+        }
+      }
+      const P = roh.filter((p) => { const d = dSeg(p, [x0, y0], [x1, y1]); return S.every((s) => d <= dSeg(p, s[0], s[1]) + 1e-6); });
+      const L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L;
+      let lo = Infinity, hi = -Infinity;
+      for (const p of P) { const s = (p[0] - x0) * ux + (p[1] - y0) * uy; if (s < lo) lo = s; if (s > hi) hi = s; }
+      if (!P.length || hi - lo < 2 * schritt) return mpWkt([]);
+      return mpWkt(P);
+    },
     schnitt: (a: string, b: string) => {
       const A = g(a), B = g(b), fa = zwei(A), fb = zwei(B);
       const la = fa.length ? [] : linienVon(A), lb = fb.length ? [] : linienVon(B);
@@ -278,6 +327,129 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
       if (Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - abstand(A, B)) > 1e-6) throw new Error('geo3d:kuerzesteLinie: eine Geometrie liegt in der anderen');
       return CRS + `LINESTRING (${r(p[0])} ${r(p[1])}, ${r(q[0])} ${r(q[1])})`;
     },
+    // Je Grenze die kürzeste Linie von der Fassadenflucht. Ein Teilstück der Parzellengrenze gehört zur Flucht, die unter allen des
+    //   Baukörpers am nächsten liegt (gleich nah: die näher an der Mitte des Teilstücks, dann die erste in `alle`, «|»-getrennt).
+    //   KRZ.2: aufeinanderfolgende Teilstücke derselben Flucht sind eine Grenze (ein Bogen aus kurzen Kanten: eine Linie).
+    //   art 0: Linien bis zur Grenze; art 1: Linien, die eine Baulinie davor kappt.
+    //   ECK.1, TF.1: mit vorne (Parzellenrand im Streifen lotrecht vor der Seite, wie ivhba:grenzAbstandRezept) gehört jedes Teilstück
+    //   mit Rand im Streifen zur Seite, die Linie geht lotrecht bis zu diesem Rand, ohne Baulinie; die kürzeste ist die des Urteils
+    //   ivhb:grenzAbstand der Seite. Eine Grenze ohne Rand im Streifen (nur über die Ecke) bekommt keine Linie; art 1 dann keine.
+    grenzLinien: (flucht: string, alle: string, parzelle: string, baulinien: string, art: number, vorne?: string) => {
+      const fl = String(alle).split('|').filter((x) => x.trim()), ich = fl.indexOf(String(flucht));
+      if (ich < 0) throw new Error('geo3d:grenzLinien: Flucht nicht in alle');
+      const G = fl.map((x) => g(x)), BL = String(baulinien).trim() ? linienVon(g(baulinien)) : [], aus: string[] = [];
+      const VS: number[][][] = [];
+      if (vorne !== undefined) { const V = g(vorne); if (!istLeer(V)) for (const l of linienVon(V)) for (let i = 0; i + 1 < l.length; i++) VS.push([l[i], l[i + 1]]); }
+      for (const poly of flaechenVon(g(parzelle))) {
+        // je Teilstück: gehört es zu dieser Flucht, und ihre Linie (null: gehört nicht, oder Linie der anderen Art)
+        const TS = grenzTeilstuecke(poly[0]);
+        // TF.1: jedes Stück des Rands im Streifen zum nächsten Teilstück (Mitte, höchstens 0,5 m: Teilstücke fassen fast gerade Kanten
+        //   zusammen und lassen kurze weg, die Stücke liegen auf den Kanten)
+        const VZ = VS.map(([a, b]) => { const M: Geom = { t: 'Point', c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] } as Geom;
+          const ds = TS.map(([p0, p1]) => abstand(M, { t: 'LineString', c: [p0, p1] } as Geom)), dm = Math.min(...ds);
+          return dm <= 0.5 ? ds.indexOf(dm) : -1; });
+        const je = TS.map(([p0, p1], ti) => {
+          const T: Geom = { t: 'LineString', c: [p0, p1] } as Geom;
+          if (vorne !== undefined) {
+            const st = VS.filter(([a, b], vi) => VZ[vi] === ti && Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-9);
+            if (!st.length || art === 1) return { meins: st.length > 0, l: null };
+            const [p, q] = naechstePunkte(G[ich], { t: 'MultiLineString', g: st } as Geom);
+            return { meins: true, l: { p, ende: q, d: Math.hypot(q[0] - p[0], q[1] - p[1]) } };
+          }
+          const ds = G.map((x) => (istLeer(x) ? Infinity : abstand(x, T))), dmin = Math.min(...ds);
+          if (!Number.isFinite(dmin)) return { meins: false, l: null };
+          const M: Geom = { t: 'Point', c: [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2] } as Geom;
+          const gleich = ds.map((d, i) => (d <= dmin + 1e-6 ? abstand(G[i], M) : Infinity)), mmin = Math.min(...gleich);
+          if (gleich.findIndex((m) => m <= mmin + 1e-6) !== ich) return { meins: false, l: null };
+          const [p, q] = naechstePunkte(G[ich], T);
+          let ende = q, dk = Infinity;
+          for (const z of BL) for (let i = 0; i + 1 < z.length; i++) {
+            const x = streckenSchnitt(p, q, z[i], z[i + 1]);
+            const e = x ? Math.hypot(x[0] - p[0], x[1] - p[1]) : Infinity;
+            if (e > 0.01 && e < dk) { dk = e; ende = x!; }
+          }
+          return { meins: true, l: (art === 1) !== Number.isFinite(dk) ? null : { p, ende, d: Math.hypot(ende[0] - p[0], ende[1] - p[1]) } };
+        });
+        // Grenzen: Folgen aufeinanderfolgender eigener Teilstücke (ringförmig)
+        const n = je.length, start = je.findIndex((x, i) => x.meins && !je[(i - 1 + n) % n].meins);
+        const folgen: (typeof je)[] = [];
+        if (start < 0) { if (je.some((x) => x.meins)) folgen.push(je); }
+        else for (let k = 0; k < n; k++) {
+          const i = (start + k) % n;
+          if (!je[i].meins) continue;
+          if (!je[(i - 1 + n) % n].meins || !folgen.length) folgen.push([]);
+          folgen[folgen.length - 1].push(je[i]);
+        }
+        for (const f of folgen) {
+          const best = f.reduce<{ p: number[]; ende: number[]; d: number } | null>((a, x) => (x.l && (!a || x.l.d < a.d - 1e-9) ? x.l : a), null);
+          if (best) aus.push(`(${r(best.p[0])} ${r(best.p[1])}, ${r(best.ende[0])} ${r(best.ende[1])})`);
+        }
+      }
+      if (!aus.length) throw new Error('geo3d:grenzLinien: keine Linie');
+      return CRS + 'MULTILINESTRING (' + aus.join(', ') + ')';
+    },
+    // STR.1 (David 16.12.2026): Abschnitt i (ab 0) der Parzellengrenze an der Strasse: Kanten des äusseren Rings, die höchstens ang vom
+    //   Strassengebiet liegen (2 der Punkte bei 1/4, 1/2, 3/4; eine Kante, die nur mit der Ecke anstösst, nicht), aufeinanderfolgend zusammengefasst; geteilt nur an einem Knick: wo die Sehnen über laenge davor und danach um
+    //   mehr als knick (Grad) abweichen, am stärksten Punkt, und (TF.2) wo die Strassenparzelle wechselt. Eine Kurve aus kurzen Kanten bleibt ein Abschnitt. Ohne Abschnitt i: Fehler
+    strassenAbschnitt: (parzelle: string, strassen: string, ang: number, laenge: number, knick: number, i: number) => {
+      const S = g(strassen), ring = flaechenVon(g(parzelle))[0]?.[0] ?? [];
+      const d = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const pts = ring.length > 1 && d(ring[0], ring[ring.length - 1]) < 1e-9 ? ring.slice(0, -1) : ring, m = pts.length;
+      if (m < 3 || istLeer(S)) throw new Error('geo3d:strassenAbschnitt: keine Grenze oder keine Strasse');
+      const nah = (x: number, y: number) => abstand(S, { t: 'Point', c: [x, y] } as Geom) <= ang;   // Kante liegt an: 2 von 3 Punkten (1/4, 1/2, 3/4)
+      const an = pts.map((p, k) => { const q = pts[(k + 1) % m]; return [0.25, 0.5, 0.75].filter((u) => nah(p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1]))).length >= 2; });
+      const zuege: number[][][] = [];
+      if (an.every(Boolean)) {   // ganz an Strassen: Ring ab der stärksten Ecke
+        const dreh = pts.map((p, k) => { const a = pts[(k - 1 + m) % m], b = pts[(k + 1) % m]; const x = Math.abs(Math.atan2(p[1] - a[1], p[0] - a[0]) - Math.atan2(b[1] - p[1], b[0] - p[0])) * 180 / Math.PI % 360; return x > 180 ? 360 - x : x; });
+        const k0 = dreh.indexOf(Math.max(...dreh));
+        zuege.push([...pts.slice(k0), ...pts.slice(0, k0), pts[k0]]);
+      }
+      else {
+        const start = an.findIndex((x, k) => !x && an[(k + 1) % m]);
+        let z: number[][] | null = null;
+        for (let s = 1; s <= m; s++) {
+          const k = (start + s) % m;
+          if (an[k]) { if (!z) { z = [pts[k]]; zuege.push(z); } z.push(pts[(k + 1) % m]); } else z = null;
+        }
+      }
+      const abschnitte: number[][][] = [];
+      for (const z of zuege) {
+        const s: number[] = [0];
+        for (let k = 1; k < z.length; k++) s.push(s[k - 1] + d(z[k - 1], z[k]));
+        const bei = (x: number) => {   // Punkt auf dem Zug bei Bogenlänge x (geklemmt)
+          const y = Math.max(0, Math.min(s[s.length - 1], x));
+          let k = 1; while (k < s.length - 1 && s[k] < y) k++;
+          const u = s[k] > s[k - 1] ? (y - s[k - 1]) / (s[k] - s[k - 1]) : 0;
+          return [z[k - 1][0] + u * (z[k][0] - z[k - 1][0]), z[k - 1][1] + u * (z[k][1] - z[k - 1][1])];
+        };
+        const w = (p: number[], q: number[]) => Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI;
+        const ab = z.map((p, k) => {
+          if (k === 0 || k === z.length - 1) return 0;
+          const v = bei(s[k] - laenge), h = bei(s[k] + laenge);
+          if (d(v, p) < 1e-9 || d(p, h) < 1e-9) return 0;
+          const x = Math.abs(w(v, p) - w(p, h)) % 360; return x > 180 ? 360 - x : x;
+        });
+        const teil: number[] = [];   // Teilungspunkte: je zusammenhängende Strecke über knick der stärkste
+        for (let k = 1; k < z.length - 1; k++) if (ab[k] > knick) {
+          let j = k; while (j + 1 < z.length - 1 && ab[j + 1] > knick && s[j + 1] - s[j] <= laenge) j++;   // derselbe Knick: nah beieinander
+          let best = k; for (let q = k; q <= j; q++) if (ab[q] > ab[best]) best = q;
+          teil.push(best); k = j;
+        }
+        // TF.2: auch dort, wo die Strassenparzelle wechselt (die nächste der Sammlung zur Kantenmitte)
+        const glieder = S.t === 'GeometryCollection' ? S.g : [S];
+        if (glieder.length > 1) {
+          const zu = z.slice(0, -1).map((p, k) => { const q = z[k + 1], mp = { t: 'Point', c: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] } as Geom;
+            let best = 0, bd = Infinity; glieder.forEach((x, j) => { const e = abstand(x, mp); if (e < bd - 1e-9) { bd = e; best = j; } }); return best; });
+          for (let k = 1; k < z.length - 1; k++) if (zu[k] !== zu[k - 1] && !teil.includes(k)) teil.push(k);
+          teil.sort((x, y) => x - y);
+        }
+        let von = 0;
+        for (const q of [...teil, z.length - 1]) { abschnitte.push(z.slice(von, q + 1)); von = q; }
+      }
+      const x = abschnitte[i];
+      if (!x || x.length < 2) throw new Error('geo3d:strassenAbschnitt: kein Abschnitt ' + i);
+      return CRS + 'LINESTRING (' + x.map((p) => `${r(p[0])} ${r(p[1])}`).join(', ') + ')';
+    },
     abstand2D: (a: string, b: string) => {
       const P = punkte(g(a));
       if (!P.length) throw new Error('geo3d:abstand2D: keine Punkte');
@@ -298,6 +470,28 @@ export function geo3d(wasm: Wasm2D): Record<string, Funktion> {
         return lb.some((l) => l.some((q, i) => lageVieler(p2(q), A) === 1 || (i + 1 < l.length && lageVieler([(q[0] + l[i + 1][0]) / 2, (q[1] + l[i + 1][1]) / 2], A) === 1)));
       }
       return pb.some((q) => lageVieler(q, A) === 1);
+    },
+    /** TF.3: die Teile der Fläche links der gerichteten Linie: die Fläche an der Linie geteilt (Puffer 1 mm), je Teil die Seite am Eckpunkt,
+     *  der der Linie am nächsten liegt, gegen die nächste Strecke. Bei den Abstandslinien liegt die wirksame Seite (Wald, Gewässer) links. */
+    linksTeile: (fl: string, linie: string) => {
+      const L = linienVon(g(linie)).map((l) => l.map(p2));
+      const naechste = (q: number[]) => {
+        let d = Infinity, sg = 0;
+        for (const l of L) for (let i = 0; i + 1 < l.length; i++) {
+          const [a, b] = [l[i], l[i + 1]], vx = b[0] - a[0], vy = b[1] - a[1], ll = vx * vx + vy * vy;
+          const t = ll > 0 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * vx + (q[1] - a[1]) * vy) / ll)) : 0;
+          const di = Math.hypot(q[0] - a[0] - t * vx, q[1] - a[1] - t * vy);
+          if (di < d) { d = di; sg = Math.sign(vx * (q[1] - a[1]) - vy * (q[0] - a[0])); }
+        }
+        return [d, sg];
+      };
+      const teile = E.differenz(zwei(g(fl)), E.puffer(g(linie), 0.001));
+      const links = teile.filter((p) => {
+        let best = Infinity, sg = 0;
+        for (const q of p[0]) { const [d, s0] = naechste(q); if (d > 1e-4 && d < best) { best = d; sg = s0; } }
+        return sg > 0;
+      });
+      return links.length ? aus(alsGeom(links)) : CRS + 'POLYGON EMPTY';
     },
     puffer: (s: string, d: number) => {
       const x = g(s);
@@ -558,6 +752,13 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       for (const [a, b] of st.sort((u, v) => u[0] - v[0] || u[1] - v[1])) if (b > ende) { summe += b - Math.max(a, ende); ende = b; }
       return summe;
     },
+    /** TF.3: grösster Abstand der Punkte von a, die ausserhalb der Fläche b liegen, zu b; 0, wenn keiner ausserhalb liegt. */
+    maxAussen: (a: string, b: string) => {
+      const B = g(b), F = flaechenVon(B);
+      let m = 0;
+      for (const p of punkte(g(a))) { const q = p2(p); if (!enthaeltPunkt(F, q)) m = Math.max(m, abstandPunkt(B, q)); }
+      return m;
+    },
     maxAbstand: (a: string, b: string) => {
       const A = g(a), B = g(b), P = punkte(A);
       if (istLeer(A) || !P.length) throw new Error('geo3d:maxAbstand: a leer');
@@ -606,6 +807,33 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       let best = -Infinity;
       for (const n of achsen) { const m = [-n[0], -n[1]]; best = Math.max(best, Math.min(reich(pu, n) - reich(po, n), reich(pu, m) - reich(po, m))); }
       return Math.max(0, best);
+    },
+    // Messlinie zu traufRuecksprung: dieselbe Wahl (Achse mit dem grössten, Seite mit dem kleineren Rücksprung); von der Mitte der
+    // Fassade oben (Punkte bis 1 cm hinter der äussersten) lotrecht bis zur Flucht unten, auf der Höhe z. Ohne Rücksprung: leer.
+    traufRuecksprungLinie: (oben: string, unten: string, eindeutig: number, z: number) => {
+      const o = g(oben), u = g(unten);
+      if (istLeer(o) || istLeer(u)) throw new Error('geo3d:traufRuecksprungLinie: leere Geometrie');
+      const R = minRechteck(punkte(o).map(p2));
+      if (!R) throw new Error('traufRuecksprungLinie: entartet (TS.M)');
+      const d = [Math.hypot(R[1][0] - R[0][0], R[1][1] - R[0][1]), Math.hypot(R[2][0] - R[1][0], R[2][1] - R[1][1])];
+      const lang = d[0] >= d[1] ? 0 : 1;
+      const ax = (i: number) => { const L = Math.hypot(R[i + 1][0] - R[i][0], R[i + 1][1] - R[i][1]) || 1; return [(R[i + 1][0] - R[i][0]) / L, (R[i + 1][1] - R[i][1]) / L]; };
+      const achsen = [ax(1 - lang)];
+      if (Math.max(...d) < Math.min(...d) * eindeutig) achsen.push(ax(lang));
+      const po = punkte(o).map(p2), pu = punkte(u).map(p2);
+      const reich = (P: number[][], n: number[]) => Math.max(...P.map((p) => p[0] * n[0] + p[1] * n[1]));
+      let best = -Infinity, dir = achsen[0];
+      for (const n of achsen) {
+        const m = [-n[0], -n[1]], a = reich(pu, n) - reich(po, n), b = reich(pu, m) - reich(po, m);
+        if (Math.min(a, b) > best) { best = Math.min(a, b); dir = a <= b ? n : m; }
+      }
+      if (!(best > 0)) return CRS + 'LINESTRING EMPTY';
+      const ro = reich(po, dir), F = po.filter((p) => p[0] * dir[0] + p[1] * dir[1] >= ro - 0.01);
+      const xs = F.map((p) => p[0]), ys = F.map((p) => p[1]);
+      const c = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+      const s = c[0] * dir[0] + c[1] * dir[1], a0 = [c[0] + dir[0] * (ro - s), c[1] + dir[1] * (ro - s)];   // auf die Flucht oben
+      const e = [a0[0] + dir[0] * best, a0[1] + dir[1] * best];
+      return CRS + `LINESTRING Z (${r(a0[0])} ${r(a0[1])} ${r(z)}, ${r(e[0])} ${r(e[1])} ${r(z)})`;
     },
     schwerpunkt2D: (w: string) => {
       const c = schwerpunkt(projektion(tins(g(w))[0].T, 1e-9));
@@ -773,7 +1001,42 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
       if (Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - Math.abs(m.d)) > 1e-6) throw new Error('geo3d:baulinienLinie: eine Geometrie liegt in der anderen');
       return CRS + `LINESTRING (${r(p[0])} ${r(p[1])}, ${r(q[0])} ${r(q[1])})`;
     },
-    anStrasse: (seite: string, umriss: string, parzelle: string, tiefe: number, angrenzend: number, spiel: number, strassen: string, linien: string) => {
+    // TF.2: vom Rand vor der Seite (vorne) nur die Teile, deren lotrechte Verbindung zur Seite keine Verkehrsbaulinie kreuzt (dahinter gilt
+    //   die Baulinie, § 264 Abs. 1 PBG). Ohne Linien: vorne unverändert; bleibt nichts: vorne unverändert, mit leer = true leer.
+    ohneHinterLinie: (vorne: string, seite: string, umriss: string, linien: string, leer?: unknown) => {
+      const li = gcOderLeer(linien);
+      if (istLeer(li)) return vorne;
+      const liL = linienVon(li), V = linienVon(g(vorne));
+      if (!V.length) return vorne;
+      const [s0] = linieEnden(g(seite));
+      const a = azimut(seite, umriss) * Math.PI / 180, nx = Math.sin(a), ny = Math.cos(a);
+      const frei = (p: number[]) => { const dd = (p[0] - s0[0]) * nx + (p[1] - s0[1]) * ny; if (dd <= 1e-6) return true;
+        const q = [p[0] - nx * (dd - 1e-6), p[1] - ny * (dd - 1e-6)]; return strahlTreffer([p[0] - nx * 1e-6, p[1] - ny * 1e-6], q, liL).length === 0; };
+      const aus2: number[][][] = [];
+      let lauf: number[][] | null = null;
+      const zu = () => { if (lauf && lauf.length > 1) aus2.push(lauf); lauf = null; };
+      for (const z of V) {
+        for (let k = 0; k + 1 < z.length; k++) {
+          const p = p2(z[k]), q = p2(z[k + 1]), L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(L / 0.05));
+          const bei = (u: number) => [p[0] + u * (q[0] - p[0]), p[1] + u * (q[1] - p[1])];
+          let u0 = 0, f0 = frei(p);
+          if (f0 && !lauf) lauf = [p];
+          for (let j = 1; j <= n; j++) {
+            const u1 = j / n, f1 = frei(bei(u1));
+            if (f1 !== f0) {   // Wechsel: auf 1e-5 m einschachteln
+              let lo = u0, hi = u1; while ((hi - lo) * L > 1e-5) { const mm = (lo + hi) / 2; if (frei(bei(mm)) === f0) lo = mm; else hi = mm; }
+              if (f0) { lauf!.push(bei(lo)); zu(); } else lauf = [bei(hi)];
+            }
+            u0 = u1; f0 = f1;
+          }
+          if (f0 && lauf) lauf.push(q);
+        }
+        zu();
+      }
+      if (!aus2.length) return leer === true || String(leer) === 'true' ? CRS + 'GEOMETRYCOLLECTION EMPTY' : vorne;
+      return CRS + 'MULTILINESTRING (' + aus2.map((z) => '(' + z.map((p) => `${r(p[0])} ${r(p[1])}`).join(', ') + ')').join(', ') + ')';
+    },
+    anStrasse: (seite: string, umriss: string, parzelle: string, tiefe: number, angrenzend: number, spiel: number, strassen: string, linien: string, alle?: unknown) => {
       const L = g(seite), zug = L.t === 'MultiLineString' ? L.g[0].map(p2) : linienVon(L)[0];
       const a = azimut(seite, umriss) * Math.PI / 180, nx = Math.sin(a), ny = Math.cos(a);
       const rand = flaechenVon(g(parzelle)).flat();
@@ -798,7 +1061,7 @@ function flaechenFunktionen(U: Umgebung): Record<string, Funktion> {
         if ((stp && lageVieler(h.p, stp) >= 0) || qd <= d + spiel) ja++;
       }
       if (n === 0) throw new Error('geo3d:anStrasse: kein Parzellenrand vor der Seite');
-      return ja >= 3;
+      return alle === true || String(alle) === 'true' ? ja === n : ja >= 3;   // alle: jeder Strahl mit Treffer muss zählen
     },
   };
 }
@@ -902,6 +1165,20 @@ function orientierung(a: number[], b: number[], c: number[]): number {
 /** addCollinear: LineIntersector findet zwei Schnittpunkte, wenn s0–s1 und s1–s2 auf derselben Geraden zurücklaufen */
 function kollinearUmkehr(s0: number[], s1: number[], s2: number[]): boolean {
   return (s1[0] - s0[0]) * (s2[0] - s1[0]) + (s1[1] - s0[1]) * (s2[1] - s1[1]) < 0;
+}
+/** Teilstücke eines Rings: Kanten, gerade Folgen (Richtung bis 2°) zusammengefasst, kürzer als 0,3 m weggelassen. */
+function grenzTeilstuecke(ring: number[][]): number[][][] {
+  const d = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const pts = ring.length > 1 && d(ring[0], ring[ring.length - 1]) < 1e-6 ? ring.slice(0, -1) : ring;
+  const w = (k: number[][]) => Math.atan2(k[1][1] - k[0][1], k[1][0] - k[0][0]) * 180 / Math.PI;
+  const gerade = (x: number[][], y: number[][]) => { const a = Math.abs(w(x) - w(y)) % 360; return (a > 180 ? 360 - a : a) <= 2; };
+  const gr: number[][][] = [];
+  for (const k of pts.map((p, i) => [p, pts[(i + 1) % pts.length]]).filter((k) => d(k[0], k[1]) > 1e-6)) {
+    const l = gr[gr.length - 1];
+    if (l && d(l[1], k[0]) < 1e-6 && gerade(l, k)) gr[gr.length - 1] = [l[0], k[1]]; else gr.push(k);
+  }
+  if (gr.length > 1 && d(gr[gr.length - 1][1], gr[0][0]) < 1e-6 && gerade(gr[gr.length - 1], gr[0])) { gr[0] = [gr[gr.length - 1][0], gr[0][1]]; gr.pop(); }
+  return gr.filter((k) => d(k[0], k[1]) >= 0.3);
 }
 /** Schnittpunkt zweier Strecken (auch an den Enden), sonst null; bei Überlappung der erste gemeinsame Punkt */
 function streckenSchnitt(p: number[], q: number[], r: number[], t: number[]): number[] | null {
@@ -1091,6 +1368,14 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
     for (const t of S.treffer(e, n)) { let z = baryEins(S.T, t, e, n); if (z !== z) z = ebeneNah(S.T, t, e, n, tol); if (z > m) m = z; }
     return m === -Infinity ? NaN : m;
   };
+  // direkter Treffer d (sonst die Obergrenze o): ein Element in der Lücke zählt nur, wenn es höchstens tol darüber liegt
+  //   (sonst ein höheres Dach daneben, etwa das Hauptdach neben einem Vorbau)
+  const dachNah = (S: Suchgitter, e: number, n: number, tol: number, o: number) => {
+    const d = hoechste(S, e, n), g = d === d ? d + tol : o;
+    let m = d === d ? d : -Infinity;
+    for (const t of S.trefferUm(e, n, tol)) { const z = naechsteHoehe(S.T, t, e, n, tol); if (z > m && !(z > g)) m = z; }
+    return m === -Infinity ? NaN : m;
+  };
   const strahl = merk(64, (s: string) => new Strahl(alle(s)));
   const erstesLetztes = (s: string) => { const P = liesPunkte(s); return [P[0], P[P.length - 1]]; };
   const hoehenM = (pd: string, pb: string): [number[], number] =>
@@ -1109,9 +1394,11 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       if (!n) throw new Error('kein Rasterpunkt mit Boden');
       return m.filter((x) => x >= grenze).length / n;
     },
-    quantilM: (pd: string, pb: string, q: number) => {
-      const [m, n] = hoehenM(pd, pb);
+    // H1: ersatz (optional) = Wert der Bodenpunkte ohne Deckentreffer (z. B. eine Untergrenze); ohne ersatz zählen sie wie bisher als 0
+    quantilM: (pd: string, pb: string, q: number, ersatz?: number) => {
+      const [m0, n] = hoehenM(pd, pb);
       if (!n) throw new Error('kein Rasterpunkt mit Boden');
+      const m = ersatz === undefined || m0.length >= n ? m0 : [...m0, ...Array(n - m0.length).fill(ersatz)].sort((x, y) => y - x);
       const k = Math.max(1, Math.ceil(q * n - 1e-9));
       return k <= m.length ? m[k - 1] : 0;
     },
@@ -1146,6 +1433,30 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       if (as <= 0) throw new Error('geo3d:dachNeigung: keine geneigte Dachfläche');
       return s / as;
     },
+    // DK.1 (David 16.12.2026, Weg a): Neigung eines Dachs nur aus waagrechten Pfetten, aus der Oberkante: Anstieg von der tiefsten
+    //   zur höchsten Pfette (Oberkante maxZ) über den waagrechten Abstand ihrer Achsen, quer zur Achse der höchsten (Grad).
+    //   Nur wenn jedes Element im Grundriss langgestreckt ist (Länge mindestens streckung × Breite) und es zwei Höhen gibt; sonst ungebunden
+    pfettenNeigung: (gc: string, streckung: number) => {
+      const E = tins(g(gc)).map(({ T }) => {
+        let ex = 0, ny = 0, z = -Infinity; const n = T.length / 3;
+        for (let i = 0; i < T.length; i += 3) { ex += T[i]; ny += T[i + 1]; z = Math.max(z, T[i + 2]); }
+        ex /= n; ny /= n;
+        let sxx = 0, syy = 0, sxy = 0;
+        for (let i = 0; i < T.length; i += 3) { const dx = T[i] - ex, dy = T[i + 1] - ny; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+        const w = 0.5 * Math.atan2(2 * sxy, sxx - syy), ax = [Math.cos(w), Math.sin(w)];
+        let l0 = Infinity, l1 = -Infinity, q0 = Infinity, q1 = -Infinity;
+        for (let i = 0; i < T.length; i += 3) {
+          const dx = T[i] - ex, dy = T[i + 1] - ny, l = dx * ax[0] + dy * ax[1], q = -dx * ax[1] + dy * ax[0];
+          l0 = Math.min(l0, l); l1 = Math.max(l1, l); q0 = Math.min(q0, q); q1 = Math.max(q1, q);
+        }
+        return { c: [ex, ny], z, ax, lang: l1 - l0 >= streckung * Math.max(q1 - q0, 1e-9) };
+      });
+      if (E.length < 2 || E.some((e) => !e.lang)) throw new Error('geo3d:pfettenNeigung: keine Pfetten');
+      const hoch = E.reduce((a, e) => (e.z > a.z ? e : a)), tief = E.reduce((a, e) => (e.z < a.z ? e : a));
+      const d = Math.abs(-(tief.c[0] - hoch.c[0]) * hoch.ax[1] + (tief.c[1] - hoch.c[1]) * hoch.ax[0]);
+      if (!(d > 0) || hoch.z - tief.z <= 0) throw new Error('geo3d:pfettenNeigung: kein Anstieg');
+      return Math.atan((hoch.z - tief.z) / d) * 180 / Math.PI;
+    },
     firstRichtung: (gc: string, min: number, max: number, eindeutig: number) => {
       let c = 0, s = 0, as = 0;
       for (const { T } of tins(g(gc))) {
@@ -1166,6 +1477,16 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       return mpWkt(proben(x0, y0, x1, y1, abstand));
     },
     // Auslegung, nicht amtlich bestätigt: eine Probe bis kante m neben einem Dreieck zählt als Treffer (Höhe der Ebene des Dreiecks); es gilt der höchste Treffer
+    // DK.2 (David 16.12.2026): Oberkante der Dachkonstruktion als durchgehende Fläche: je Punkt die höchste Höhe der Oberseiten im
+    //   Grundriss höchstens luecke daneben (ihre Ebene fortgesetzt, nie über ihrer höchsten Ecke); mit direktem Treffer nur bis luecke
+    //   darüber, ohne direkten Treffer bis luecke über dem höchsten direkten Treffer der Reihe (ohne Treffer in der Reihe: keine Brücke,
+    //   wie geo3d:lotrechtJePunkt). Überbrückt die Lücken zwischen Sparren
+    //   und setzt sie mit der Neigung bis zur Fassadenflucht fort
+    dachJePunkt: (pts: string, gc: string, luecke: number) => {
+      const S = oberseite(gc), P = mp(pts), dir = P.map(([e, n]) => hoechste(S, e, n)).filter((z) => z === z);
+      const o = dir.length ? Math.max(...dir) + luecke : -Infinity;   // Obergrenze der Reihe: höchster direkter Treffer + Lücke; ohne Treffer keine Brücke
+      return mpWkt(P.map(([e, n]) => [e, n, dachNah(S, e, n, luecke, o)]));
+    },
     lotrechtJePunkt: (pts: string, gc: string, kante: number = MESSPARAMETER.MP_Lotrecht_Kante) => { const S = oberseite(gc); return mpWkt(mp(pts).map(([e, n]) => [e, n, kante > 0 ? hoechsteNah(S, e, n, kante) : hoechste(S, e, n)])); },
     ersetzeLeer: (a: string, b: string) => { const A = mp(a), B = mp(b); return mpWkt(A.map(([e, n, z], i) => [e, n, z === z ? z : B[i][2]])); },
     maxJePunkt: (a: string, b: string) => {
@@ -1207,7 +1528,7 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       return mpWkt([...P, ...neu]);
     },
     fuelleLuecken: (s: string, luecke: number) => {
-      const P = mp(s), ok = P.map((q) => q[2] === q[2]);
+      const P = mp(s), ok = P.map((q) => q[2] === q[2]), hoch = Math.max(...P.filter((_, i) => ok[i]).map((q) => q[2]));
       const d = (i: number, j: number) => Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]);
       return mpWkt(P.map(([e, n, z], i) => {
         if (ok[i]) return [e, n, z];
@@ -1217,7 +1538,13 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
         if (a >= 0 && b >= 0) return d(a, b) <= luecke ? [e, n, P[a][2] + (P[b][2] - P[a][2]) * d(a, i) / d(a, b)] : [e, n, z];
         const k = a >= 0 ? a : b;
         if (k < 0 || d(k, i) > luecke) return [e, n, z];
-        return [e, n, P[k][2]];
+        // DK.1: vor dem ersten und nach dem letzten Treffer mit der Neigung der zwei nächsten Treffer fortsetzen (ein Pfettenkopf
+        //   am Giebel wird so nicht waagrecht bis zur Ecke gezogen); mit nur einem Treffer oder steiler als ivhba:MP_Dach_Neigung_Max dessen Höhe
+        let k2 = -1;
+        if (a >= 0) { for (let j = a - 1; j >= 0; j--) if (ok[j]) { k2 = j; break; } } else for (let j = b + 1; j < P.length; j++) if (ok[j]) { k2 = j; break; }
+        const m = k2 < 0 || d(k, k2) <= 0 ? NaN : (P[k][2] - P[k2][2]) / d(k, k2);
+        if (!(Math.abs(m) <= Math.tan(MESSPARAMETER.MP_Dach_Neigung_Max * Math.PI / 180))) return [e, n, P[k][2]];   // steiler als ein Dach: Höhe
+        return [e, n, Math.min(P[k][2] + m * d(k, i), hoch)];   // nie über dem höchsten Treffer der Reihe
       }));
     },
     // KOR.6: die Traufteile einer Seite: Strecken der Oberkante (Punkte in Reihe entlang der Seite), in denen sie waagrecht läuft
@@ -1263,6 +1590,12 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
     ueberEbene: (pts: string, z: number, terr: string) => {
       const t = terrain(terr);
       return CRS + 'MULTIPOINT ZM (' + mp(pts).map(([e, n]) => { const h = t.hoehe(e, n); return `(${r(e)} ${r(n)} ${r(h)} ${r(Math.max(0, z - h))})`; }).join(', ') + ')';
+    },
+    // UGV.1: je Punkt mit M > 0 (geo3d:ueberEbene) eine lotrechte Linie vom Terrain (Z) bis Z + M; ohne solchen Punkt leer
+    lotLinien: (pts: string) => {
+      const P = mp(pts).filter((q) => q.length >= 4 && q[3] > 0);
+      if (!P.length) return CRS + 'MULTILINESTRING Z EMPTY';
+      return CRS + 'MULTILINESTRING Z (' + P.map(([e, n, h, m]) => `(${r(e)} ${r(n)} ${r(h)}, ${r(e)} ${r(n)} ${r(h + m)})`).join(', ') + ')';
     },
     aufTerrain: (seite: string, terr: string, abstand: number) => {
       const t = terrain(terr), [[x0, y0], [x1, y1]] = erstesLetztes(seite), dx = x1 - x0, dy = y1 - y0;
@@ -1311,7 +1644,7 @@ function punktFunktionen(g: (s: string) => Geom, alle: (s: string) => Float64Arr
       const S = strahl(gc), out: string[] = [];
       for (const p of zahlen(pkt)) {
         let m = -Infinity;
-        for (const z of S.treffer(p[0], p[1])) if (z >= zvon && z <= zbis && z > m) m = z;
+        for (const z of S.treffer(p[0], p[1])) if (z >= zvon - 1e-6 && z <= zbis + 1e-6 && z > m) m = z;   // TF.3: 1 µm Rechenrauschen der Geometrie (Platte 423.40000009 bei Fenster bis 423.40)
         if (m !== -Infinity) out.push(`(${r(p[0])} ${r(p[1])} ${r(m)})`);
       }
       return out.length ? CRS + 'MULTIPOINT Z (' + out.join(', ') + ')' : 'MULTIPOINT Z EMPTY';

@@ -5,8 +5,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { baueFragePrompt, FRAGE_PROMPT_ID, kontextAuswahl, kontextPruefresultat, MAX_ELEMENT_ZEICHEN, MAX_ELEMENTE, MAX_FRAGE_ZEICHEN, rechtsgrundlageText, type GewaehltesElement } from './atlasFrage';
+import { baueFragePrompt, FRAGE_PROMPT_ID, hauptwohnseiteZeilen, kontextAuswahl, kontextPruefresultat, MAX_ELEMENT_ZEICHEN, MAX_ELEMENTE, MAX_FRAGE_ZEICHEN, rechtsgrundlageText, type GewaehltesElement } from './atlasFrage';
 import { alsPruefergebnis } from '@/lib/baurecht-kern/paket';
+import { darstellungAusQuads } from '@/lib/baurecht-kern/darstellung';
 import { holeVorlage } from '@/lib/rdf/promptVorlagen';
 import type { Pruefergebnis } from './pruefergebnis';
 import { gegliederteHinweise, gegliederteR3, type HinweisGruppe } from './hinweise';
@@ -225,5 +226,34 @@ describe('UI.1b: a large package (IT3 EFH_M4, kern output of the CLI: 43 verdict
     // by then all R3 reasons are cut too, and counted
     assert.match(q, /\(5 von 5 Fällen «nicht prüfbar» wegen der Länge nicht aufgeführt\)/);
     assert.ok(q.includes('Zählung: 43 Urteile (5 verletzt, 38 erfüllt), 5 nicht prüfbar'));
+  });
+});
+
+describe('ATL.6: die Hauptwohnseite geht mit', () => {
+  const I = 'https://w3id.org/ivhb#';
+  const q = (s: string, p: string, o: string) => ({ subject: { value: s }, predicate: { value: p }, object: { value: o } });
+  const seite = 'urn:baukoerper:1:seite:1';
+  const d = darstellungAusQuads([
+    q('urn:ifc:haus', `${I}hwsMerkmal`, `${I}MA_Fensterflaeche`),
+    q(seite, `${I}istHauptwohnseite`, 'true'),
+    q(seite, `${I}azimut`, '270'),
+    q(seite, `${I}fassadenLaenge`, '10.01'),
+    q('urn:ifc:f1', `${I}fensterflaeche`, '2.8'), q('urn:ifc:f1', `${I}anSeite`, seite),
+    q('urn:ifc:f2', `${I}fensterflaeche`, '1.54'), q('urn:ifc:f2', `${I}anSeite`, seite),
+    q('urn:ifc:r1', 'https://w3id.org/bot#adjacentElement', 'urn:ifc:f1'), q('urn:ifc:r1', `${I}istHauptwohnraum`, 'true'),
+    q('urn:mp', `${I}fuerMessweise`, `${I}ZH_Hauptwohnseite_Messweise`), q('urn:mp', `${I}inZone`, 'urn:zone'), q('urn:mp', `${I}fundstelle`, 'BZO Elgg, Art. 63 Abs. 4'),
+  ]);
+
+  it('passes the kern values per Seite, only windows of Hauptwohnräume, with Merkmal and Fundstelle', () => {
+    const z = hauptwohnseiteZeilen(d).join('\n');
+    assert.match(z, /Merkmal: Fensterfläche der Hauptwohnräume \(BZO Elgg, Art\. 63 Abs\. 4\)/);
+    assert.match(z, /Gewählt: Westfassade/);
+    assert.match(z, /Westfassade \(gewählt\), Azimut 270°, Länge 10,01 m, Fenster an Hauptwohnräumen \(m² je Fenster\): 2,8$/m);
+  });
+
+  it('stands whole in the question, and nothing without such data', () => {
+    const p = baueFragePrompt(holeVorlage(FRAGE_PROMPT_ID).text, { kopf: { ...KOPF, hauptwohnseite: hauptwohnseiteZeilen(d) }, paket: P, elemente: [], frage: 'Welche ist die Hauptwohnseite?' });
+    assert.match(p, /Hauptwohnseite \(Angaben des Prüfkerns\):/);
+    assert.deepEqual(hauptwohnseiteZeilen(darstellungAusQuads([])), []);
   });
 });

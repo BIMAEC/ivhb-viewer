@@ -9,23 +9,24 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { registerEnglish, type TranslationKey } from '@/i18n';
-import { BAURECHT_TAB } from '@/lib/pruefergebnis/pruefmodus';
+import { BAURECHT_TAB, VALIDIEREN_TAB } from '@/lib/pruefergebnis/pruefmodus';
 import { useViewerStore } from '@/store';
-import { BaurechtKnoepfe, VersionenGruppe } from './ribbon/BaurechtGruppe';
+import { BaurechtKnoepfe, ValidierenKnoepfe, VersionenGruppe } from './ribbon/BaurechtGruppe';
 import { RIBBON_TABS } from './ribbon/ribbon-tabs';
 import { Scale } from 'lucide-react';
 import { RichtlinieHost } from './RichtlinieHost';
 import { RICHTLINIE_SEITE } from '@/lib/richtlinie/richtlinie';
 import { WORKSPACE_PANELS } from '@/lib/panels/registry';
 
-// UI.4 (David 15.12.): Name der Seite
-if (typeof document !== 'undefined' && document.title === 'IFClite Viewer') document.title = 'BaurechtZHCheck';
-
 const TITEL = 'Baurechtsprüfung';
 // the tab strip and the band's aria label look their text up by key
 registerEnglish({ [TITEL]: TITEL, 'ribbon.tab.baurecht': TITEL } as Partial<Record<TranslationKey, string>>);
 // UI.1 (David 11.12.): das Register ganz rechts
 if (!RIBBON_TABS.some((t) => t.id === BAURECHT_TAB)) RIBBON_TABS.push({ id: BAURECHT_TAB, labelKey: TITEL as TranslationKey });
+// VAL.1 (David 16.12.): «Baurecht validieren» als eigenes Register rechts daneben
+const VALIDIEREN = 'Baurecht validieren';
+registerEnglish({ [VALIDIEREN]: VALIDIEREN, 'ribbon.tab.validieren': VALIDIEREN } as Partial<Record<TranslationKey, string>>);
+if (!RIBBON_TABS.some((t) => t.id === VALIDIEREN_TAB)) RIBBON_TABS.push({ id: VALIDIEREN_TAB, labelKey: VALIDIEREN as TranslationKey });
 
 // KOR.4 (David 11.12.): in der Seitenleiste dasselbe Icon wie im Ribbon (Waage); hier, damit registry.ts (LTplus) unverändert bleibt
 const baurechtPanel = WORKSPACE_PANELS.find((p) => p.id === 'baurecht');
@@ -53,12 +54,18 @@ const WEITERE_SELEKTOREN = [
   'a[href="/mcp"]:not([title="In neuem Tab öffnen"])',   // MCP.1: nur der ifc-lite-Link, nicht «In neuem Tab öffnen» im Fenster CLI / MCP
 ];
 /** die Gruppen, die damit leer sind */
-const LEERE_GRUPPEN = ['Tragwerk', 'Oberfläche', 'Structural', 'Interface', 'Export'];
+// TB.1 (David 16.12.): auch «Kontext» (alle Knöpfe ausgeblendet); der Trennstrich vor einer ausgeblendeten Gruppe geht mit
+const LEERE_GRUPPEN = ['Kontext', 'Context', 'Tragwerk', 'Oberfläche', 'Structural', 'Interface', 'Export'];
 if (typeof document !== 'undefined' && !document.getElementById('baurecht-ausgeblendet')) {
   const stil = document.createElement('style');
   stil.id = 'baurecht-ausgeblendet';
-  stil.textContent = [...WEITERE_SELEKTOREN, ...AUSGEBLENDETE_BEFEHLE.map((id) => `[data-command-id="${id}"]`), ...EXPORT_BEFEHLE.map((id) => `[data-export-command="${id}"]`), ...EINSTELLUNGEN_AUS.map((n) => `[data-settings-dialog] [role=tab][id$="-trigger-${n}"]`), ...LEERE_GRUPPEN.map((g) => `.ribbon-band-frame [role=group][aria-label="${g}"]`)].join(',\n') + ' { display: none !important; }';
+  stil.textContent = [...WEITERE_SELEKTOREN, ...AUSGEBLENDETE_BEFEHLE.map((id) => `[data-command-id="${id}"]`), ...EXPORT_BEFEHLE.map((id) => `[data-export-command="${id}"]`), ...EINSTELLUNGEN_AUS.map((n) => `[data-settings-dialog] [role=tab][id$="-trigger-${n}"]`), ...LEERE_GRUPPEN.map((g) => `.ribbon-band-frame [role=group][aria-label="${g}"]`), ...LEERE_GRUPPEN.map((g) => `.ribbon-band-frame [aria-hidden="true"].bg-divider:has(+ [role=group][aria-label="${g}"])`)].join(',\n') + ' { display: none !important; }';
   document.head.appendChild(stil);
+  // TB.1 (David 16.12.): die Register des Menübands in der normalen Schrift, nicht Monospace
+  const schrift = document.createElement('style');
+  schrift.id = 'baurecht-registerschrift';
+  schrift.textContent = '[role=tablist][aria-label="Menüband-Registerkarten"] [role=tab] { font-family: var(--font-sans, Archivo, ui-sans-serif, system-ui, sans-serif) !important; }';
+  document.head.appendChild(schrift);
 }
 
 /**
@@ -101,7 +108,7 @@ export function BaurechtRegister() {
   const zu = useViewerStore((s) => s.ribbonCollapsed);
   const [ziel, setZiel] = useState<Element | null>(null);
   useEffect(() => {
-    if ((tab !== BAURECHT_TAB && tab !== 'view') || zu) { setZiel(null); return undefined; }
+    if ((tab !== BAURECHT_TAB && tab !== VALIDIEREN_TAB && tab !== 'file') || zu) { setZiel(null); return undefined; }
     // Radix mounts the band's content a render or more after the tab change (longer while a model loads): look now and
     // again whenever the ribbon changes, not just once
     const suche = () => setZiel(document.querySelector('.ribbon-band-frame .shell-ribbon-band > div'));
@@ -111,5 +118,5 @@ export function BaurechtRegister() {
     waechter.observe(ribbon, { childList: true, subtree: true });
     return () => waechter.disconnect();
   }, [tab, zu]);
-  return <>{ziel ? createPortal(tab === 'view' ? <VersionenGruppe /> : <BaurechtKnoepfe />, ziel) : null}<RichtlinieHost /></>;
+  return <>{ziel ? createPortal(tab === 'file' ? <VersionenGruppe /> : tab === VALIDIEREN_TAB ? <ValidierenKnoepfe /> : <BaurechtKnoepfe />, ziel) : null}<RichtlinieHost /></>;
 }

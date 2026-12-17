@@ -53,7 +53,7 @@ export function bcfProjekt(p: Pruefergebnis, kopf: BcfKopf, camera: ViewerCamera
   const rot = [...urteile].filter(([, u]) => u === 'verletzt').map(([g]) => g);
   const gruen = [...urteile].filter(([, u]) => u === 'erfüllt').map(([g]) => g);
   const project = createBCFProject({ name: 'Baurecht-Prüfung' });
-  const topic = createBCFTopic({ title: titel, description: beschreibung, author: 'IFC-Lite Baurecht-Prüfung (Prüfkern)', topicType: 'Issue', topicStatus: 'Open' });
+  const topic = createBCFTopic({ title: titel, description: beschreibung, author: 'ivhb-check.ch (Prüfkern)', topicType: 'Issue', topicStatus: 'Open' });
   addTopicToProject(project, topic);
   addViewpointToTopic(topic, createViewpoint({
     camera, snapshot,
@@ -87,7 +87,7 @@ export interface BcfThema {
 /** Extent of building parts in render space (Y up), as the viewer's meshes give it. */
 export interface BcfBox { x0: number; x1: number; lo: number; hi: number; z0: number; z1: number }
 
-const AUTOR = 'IFC-Lite Baurecht-Prüfung (Prüfkern)';
+const AUTOR = 'ivhb-check.ch (Prüfkern)';
 
 /** Name of a building part from the viewer, or undefined (then: short GlobalId). */
 export type BauteilName = (guid: string) => string | undefined;

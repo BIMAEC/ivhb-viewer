@@ -4,9 +4,9 @@
   <ids:info>
     <ids:title>IDS Baurechtsvorprüfung</ids:title>
     <ids:copyright>Liane Keller, David Müller (Masterarbeit MSc VDC, FHNW, HS 2026); Lizenz CC BY 4.0</ids:copyright>
-    <ids:version>2026-12-15</ids:version>
-    <ids:description>Erzeugt aus der Ontologie, Stand 2026-12-15.</ids:description>
-    <ids:date>2026-12-15</ids:date>
+    <ids:version>2026-12-16</ids:version>
+    <ids:description>Erzeugt aus der Ontologie, Stand 2026-12-16.</ids:description>
+    <ids:date>2026-12-16</ids:date>
     <ids:purpose>Eingabevertrag für die automatisierte Baurechtsprüfung nach IVHB und PBG Zürich</ids:purpose>
     <ids:milestone>Baugesuch</ids:milestone>
   </ids:info>
@@ -186,8 +186,8 @@
         </ids:property>
       </ids:requirements>
     </ids:specification>
-    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="08 Dachkonstruktion tragend gekennzeichnet" identifier="08" description="Zur Dachkonstruktion zählen die höchsten tragenden Elemente (LoadBearing = wahr), für die Gesamthöhe und je Fassade. Das Dach ist als tragendes und nicht tragendes Element oder als einzelne Sparren modelliert. Trägt kein Dachelement die Angabe, zählen alle, mit Hinweis. Optional." instructions="Wenn möglich LoadBearing (wahr/falsch) an jeder Platte (Pset_SlabCommon) und jedem Träger (Pset_BeamCommon).">
-      <ids:applicability minOccurs="0" maxOccurs="unbounded">
+    <ids:specification ifcVersion="IFC4 IFC4X3_ADD2" name="08 Dachkonstruktion tragend gekennzeichnet" identifier="08" description="Zur Dachkonstruktion zählen die tragenden Pfetten und Dachplatten (IfcBeam, IfcSlab mit LoadBearing = wahr) über dem Gebäude, für Gesamthöhe, Fassadenhöhe und Kniestock, bei Flach- und Schrägdach. Trägt keines die Angabe, zählen alle Dachelemente, mit Hinweis." instructions="LoadBearing (wahr/falsch) an jeder Pfette (IfcBeam, Pset_BeamCommon) und Dachplatte (IfcSlab, Pset_SlabCommon), tragend = wahr; ein PredefinedType ROOF ist nicht nötig.">
+      <ids:applicability minOccurs="1" maxOccurs="unbounded">
         <ids:entity>
           <ids:name>
             <xs:restriction base="xs:string">

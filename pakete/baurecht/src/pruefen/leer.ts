@@ -126,9 +126,9 @@ export function hinweiseAzGegencheck(urteile: readonly Urteil[],
   const sz = liste.reduce((a, x) => a + x.zuordnung, 0), sp = liste.reduce((a, x) => a + x.geprueft, 0);
   const azZ = az.length === 1 && sp > 0 ? ` (AZ nur nach Geschosszuordnung ${zahl(az[0] * sz / sp, 3)})` : '';
   const aus: Hinweis[] = anders.map((x) => ({ fokus: kurz(x.geschoss), text: `Geschossfläche ${x.name}: nach Geschosszuordnung ${zahl(x.zuordnung, 2)} m², geometrisch `
-    + `${zahl(x.geometrisch, 2)} m² (Aussenwände auf halber Geschosshöhe geschnitten). Wände über mehrere Geschosse? Geprüft wird mit dem grösseren Wert, ${zahl(x.geprueft, 2)} m²${azZ}.` }));
+    + `${zahl(x.geometrisch, 2)} m² (Aussenwände auf halber Geschosshöhe geschnitten). Wände über mehrere Geschosse? Geprüft wird mit dem grösseren Wert, ${zahl(x.geprueft, 2)} m²${azZ}.`, zu: ['ausnuetzungsziffer'] }));   // HZU.1: Zuordnung zur Prüfgrösse
   for (const x of offen) if (!anders.includes(x)) aus.push({ fokus: kurz(x.geschoss), text: `Geschossfläche ${x.name}: Die Aussenwände des Geschosses bilden keinen `
-    + `geschlossenen Umriss; gezählt werden Räume und Innenwände (${zahl(x.roh, 2)} m²), ohne Begrenzung durch die Aussenwände. Umriss im Modell prüfen.` });
+    + `geschlossenen Umriss; gezählt werden Räume und Innenwände (${zahl(x.roh, 2)} m²), ohne Begrenzung durch die Aussenwände. Umriss im Modell prüfen.`, zu: ['ausnuetzungsziffer'] });
   return aus;
 }
 
@@ -137,7 +137,7 @@ export function hinweiseAzGegencheck(urteile: readonly Urteil[],
 export function hinweiseOhneSeiten(ohne: { schluessel: readonly string[]; mindestlaenge: number }): Hinweis[] {
   const m = ohne.mindestlaenge.toFixed(1).replace('.', ',');
   return ohne.schluessel.map((k) => ({ fokus: kurz(k), text: `Fassade besteht aus zu kurzen Kanten (< ${m} m): Fassadenhöhe nicht je Seite bestimmt, `
-    + 'sondern vom ganzen Umriss (höchste Stelle); Grenz- und Gebäudeabstand vom ganzen Umriss (Fassadenabschnitt «umriss»).' }));
+    + 'sondern vom ganzen Umriss (höchste Stelle); Grenz- und Gebäudeabstand vom ganzen Umriss (Fassadenabschnitt «umriss»).', zu: ['fassadenHoehe', 'gebaeudeAbstandGebaeude', 'grenzAbstand'] }));
 }
 
 /** An Gebäuden ohne geschlossenen Umriss aus Aussenwänden (Wände ohne IsExternal, messen/messe.ts) gibt es keinen Baukörper, also

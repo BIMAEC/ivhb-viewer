@@ -6,17 +6,17 @@
 import { lazy, Suspense, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { oeffneRichtlinie } from '@/lib/richtlinie/richtlinie';
-import { BookOpen, CircleHelp, ExternalLink, GitCompareArrows, Terminal, X } from 'lucide-react';
+import { BookOpen, CircleHelp, ExternalLink, GitCompareArrows, MessageCircleQuestion, Terminal, X } from 'lucide-react';
 import { registerEnglish, type TranslationKey } from '@/i18n';
 import { WORKSPACE_PANELS } from '@/lib/panels/registry';
 import { TOUR_REGISTRY } from '@/lib/tours/registry';
 import { useViewerStore } from '@/store';
 import { BAURECHT_ANKER, BAURECHT_TOUR } from '@/lib/tours/tours/baurecht';
-import { AtlasKnopf } from '../AtlasChatFenster';
 import { IdsRibbonKnopf, IdsSpeichernKnopf } from '../IdsFuerPruefung';
 import { FassungWahl, PruefenKnopf } from '../KernPruefung';
-import { ZoneErkundenKnopf } from '../ZoneErkunden';
+import { ValidierenErklaerung, ZoneErkundenKnopf } from '../ZoneErkunden';
 import { BaurechtErklaerung } from '../welcome/BaurechtWelcome';
+import { oeffneAtlas } from '../AtlasChatFenster';
 import { RibbonLargeButton } from './BaurechtKnopf';
 import { RibbonGroup, RibbonGroupDivider } from './primitives';
 
@@ -96,16 +96,17 @@ function CliKnopf() {
 }
 
 /** UI.1: a group with a small heading under its buttons. */
-function Abschnitt({ titel, anker, children }: { titel: string; anker?: string; children: React.ReactNode }) {
+function Abschnitt({ titel, anker, ohneText, children }: { titel: string; anker?: string; ohneText?: boolean; children: React.ReactNode }) {
   return (
-    <div className="flex h-full shrink-0 flex-col items-center" data-tour={anker}>
-      <RibbonGroup label={titel} className="min-h-0 flex-1">{children}</RibbonGroup>
-      <span className="pb-0.5 text-[9px] leading-none text-muted-foreground">{titel}</span>
+    // David 17.12.: das Band ist 48 px hoch; die Knöpfe 36 px, damit die Überschrift darunter Platz hat und nichts überlappt
+    <div className="flex h-full shrink-0 flex-col items-center justify-start" data-tour={anker}>
+      <RibbonGroup label={titel} className="!h-9 shrink-0 [&_button]:!h-9 [&_button]:!min-h-0 [&_button]:!gap-0 [&_button]:!py-0.5">{children}</RibbonGroup>
+      <span className="pt-0.5 text-[9px] leading-none text-muted-foreground" aria-hidden={ohneText}>{ohneText ? '\u00a0' : titel}</span>
     </div>
   );
 }
 
-/** UI.23 (David 12.12.): Einstieg in das Panel «Modelle vergleichen» (zwei Fassungen eines Modells: Bauteile geändert, neu, entfernt), im Register Ansicht. */
+/** UI.23 (David 12.12.): Einstieg in das Panel «Modelle vergleichen» (zwei Fassungen eines Modells: Bauteile geändert, neu, entfernt); TB.1 (David 16.12.): im Register Datei statt Ansicht. */
 export function VersionenGruppe() {
   return (
     <Abschnitt titel="Versionen">
@@ -120,13 +121,25 @@ export function BaurechtKnoepfe() {
   return (
     // UI.1 (David 11.12.): Erklärung | Modellierung (Richtlinie, IDS) | Vorprüfung (IDS-Validierung, Baurechtsprüfung)
     <>
-      <RibbonGroup label="Erklärung"><ErklaerungKnopf /><CliKnopf /></RibbonGroup>
+      <Abschnitt titel="Erklärung" ohneText><ErklaerungKnopf /><CliKnopf /></Abschnitt>
       <RibbonGroupDivider />
       <Abschnitt titel="Modellierung" anker={BAURECHT_ANKER.modellierung}><RichtlinieKnopf /><IdsSpeichernKnopf /></Abschnitt>
       <RibbonGroupDivider />
-      <Abschnitt titel="Vorprüfung" anker={BAURECHT_ANKER.vorpruefung}><IdsRibbonKnopf /><PruefenKnopf /><FassungWahl /><AtlasKnopf /></Abschnitt>
+      <Abschnitt titel="Vorprüfung" anker={BAURECHT_ANKER.vorpruefung}><IdsRibbonKnopf /><PruefenKnopf />
+        <RibbonLargeButton icon={MessageCircleQuestion} label="Atlas" tooltip="Atlas-Chat: Fragen zum Baurecht" onClick={oeffneAtlas} />
+        <FassungWahl /></Abschnitt>
+    </>
+  );
+}
+
+/** VAL.1 (David 16.12.): the register «Baurecht validieren»: the button and, beside it, what the register is for. Works without a model. */
+export function ValidierenKnoepfe() {
+  return (
+    <>
+      {/* TB.1 (David 16.12.): ohne Überschrift darunter, der Knopf heisst schon «Baurecht validieren» */}
+      <div className="flex h-full shrink-0" data-tour={BAURECHT_ANKER.zone}><RibbonGroup label="Baurecht validieren"><ZoneErkundenKnopf /></RibbonGroup></div>
       <RibbonGroupDivider />
-      <Abschnitt titel="Baurecht validieren" anker={BAURECHT_ANKER.zone}><ZoneErkundenKnopf /></Abschnitt>
+      <div className="flex h-full max-w-[640px] shrink-0 items-center overflow-y-auto px-3"><ValidierenErklaerung className="text-[11px] leading-snug" /></div>
     </>
   );
 }

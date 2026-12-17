@@ -22,6 +22,11 @@ export interface HinweisZeile {
   orte: string[];
   /** Numbers or names from the brackets of the head, e.g. «5.131 m statt 8 m»; empty when the head has none. */
   detail: string;
+  /** GUIDs der Bauteile dieser Zeile (Klick: im 3D hervorheben). */
+  guids?: string[];
+  /** HZU.1: Bauteile mit Namen (Links im Text) und Einzelheiten zum Aufklappen. */
+  elemente?: { id: string; name: string }[];
+  details?: string[];
 }
 export interface HinweisGruppe {
   /** The topic: the head of the text before the colon without the brackets, or the first sentence. */
@@ -64,18 +69,23 @@ function themaUndDetail(kopf: string): { thema: string; detail: string } {
 }
 
 /** Groups texts with a focus each (Hinweise or R3 reasons). `ort` names a focus (default: ortText of the package). */
-export function gruppiere(eintraege: ReadonlyArray<{ fokus: string; text: string }>, ort: (fokus: string) => string): HinweisGruppe[] {
-  const gruppen = new Map<string, Map<string, { kopf: string; rest: string; orte: string[] }>>();
+export function gruppiere(eintraege: ReadonlyArray<{ fokus: string; text: string; roh?: string; elemente?: { id: string; name: string }[]; details?: string[] }>, ort: (fokus: string) => string): HinweisGruppe[] {
+  const gruppen = new Map<string, Map<string, { kopf: string; rest: string; orte: string[]; guids: Set<string>; elemente: Map<string, string>; details: Set<string> }>>();
   const anzahl = new Map<string, number>();
-  for (const { fokus, text: roh } of eintraege) {
-    const text = ohneNummern(roh);
+  for (const { fokus, text: t, roh = t, elemente = [], details = [] } of eintraege) {
+    const text = ohneNummern(t);
     const { kopf, rest } = kopfUndRest(text);
     const { thema } = themaUndDetail(kopf);
     anzahl.set(thema, (anzahl.get(thema) ?? 0) + 1);
     const g = gruppen.get(thema) ?? new Map();
     gruppen.set(thema, g);
-    const e = g.get(text) ?? { kopf, rest, orte: [] };
+    const e = g.get(text) ?? { kopf, rest, orte: [], guids: new Set<string>(), elemente: new Map<string, string>(), details: new Set<string>() };
     g.set(text, e);
+    for (const x of elemente) { e.elemente.set(x.id, x.name); e.guids.add(x.id); }
+    for (const d of details) e.details.add(d);
+    // der Kern kürzt «urn:ifc:» vom Fokus: ein Fokus aus 22 Zeichen ist selbst die GUID
+    if (/^[0-9A-Za-z_$]{22}$/.test(fokus)) e.guids.add(fokus);
+    for (const m of roh.matchAll(/urn:ifc:([0-9A-Za-z_$]{22})/g)) e.guids.add(m[1]!);
     const o = ort(fokus);
     if (!e.orte.includes(o)) e.orte.push(o);
   }
@@ -86,7 +96,7 @@ export function gruppiere(eintraege: ReadonlyArray<{ fokus: string; text: string
     return {
       thema,
       saetze: gemeinsam ? saetze(liste[0].rest) : [],
-      zeilen: liste.map((e) => ({ orte: e.orte, detail: themaUndDetail(e.kopf).detail, saetze: gemeinsam ? [] : saetze(e.rest) })),
+      zeilen: liste.map((e) => ({ orte: e.orte, guids: [...e.guids], ...(e.elemente.size ? { elemente: [...e.elemente].map(([id, name]) => ({ id, name })) } : {}), ...(e.details.size ? { details: [...e.details] } : {}), detail: themaUndDetail(e.kopf).detail, saetze: gemeinsam ? [] : saetze(e.rest) })),
       anzahl: anzahl.get(thema) ?? 0,
     };
   });
@@ -97,11 +107,28 @@ export function gegliederteHinweise(p: Pruefergebnis, name?: (guid: string) => s
   const ort = ortVon(p, name);
   // KOR.4, nur für die Anzeige (mit punktTitel): ohne Höhenbezug, ohne die Hinweise, die bei ihrer Prüfung stehen, ohne Kennungen
   const hinweise = punktTitel === undefined ? p.hinweise
-    : p.hinweise.filter((h) => !HINWEIS_WEG.test(h.text) && pruefungZuHinweis(h.text, punktTitel) === undefined)
-      .map((h) => ({ ...h, text: ohneKennungen(h.text, name) }));
+    : p.hinweise.filter((h) => !HINWEIS_WEG.test(h.text) && pruefungZuHinweis(h, punktTitel).length === 0)
+      // `roh` behält die Kennungen: daraus kommen die Bauteile für den Klick ins 3D
+      .map((h) => ({ ...h, roh: h.text, text: ohneKennungen(h.text, name) }));
   const zumModell = hinweise.filter((h) => !NICHT_GEPRUEFT.test(h.text));
   const nichtGeprueft = hinweise.filter((h) => NICHT_GEPRUEFT.test(h.text));
-  return { zumModell: gruppiere(zumModell, ort), nichtGeprueft: gruppiere(nichtGeprueft, ort) };
+  const unter = zumModell.filter((h) => UNTER_DECKE.test(h.text));
+  return { zumModell: [...gruppiere(zumModell.filter((h) => !unter.includes(h)), ort), ...unterDecke(unter)], nichtGeprueft: gruppiere(nichtGeprueft, ort) };
+}
+
+/** David 16.12.: «Raum … endet x m unter der Decke» je Raum zu EINER Zeile mit allen Räumen. */
+const UNTER_DECKE = /^Raum(?: «[^»]*»| ohne Namen(?: \([^)]*\))?)? endet (\d+[.,]\d+) m unter der Decke\.\s*/;
+function unterDecke(hs: ReadonlyArray<{ fokus: string; text: string; elemente?: { id: string; name: string }[] }>): HinweisGruppe[] {
+  if (hs.length === 0) return [];
+  const m = hs.map((h) => Number(UNTER_DECKE.exec(h.text)![1]!.replace(',', '.'))).sort((a, b) => a - b);
+  const z = (v: number) => v.toFixed(2).replace('.', ',');
+  const lo = z(m[0]!), hi = z(m[m.length - 1]!);
+  return [{
+    thema: hs.length === 1 ? 'Raum endet unter der Decke' : `${hs.length} Räume enden unter der Decke`,
+    saetze: saetze(ohneNummern(hs[0]!.text.replace(UNTER_DECKE, ''))),
+    zeilen: [{ orte: [], elemente: hs.flatMap((h) => h.elemente ?? []), detail: lo === hi ? `${lo} m` : `${lo}–${hi} m`, guids: hs.map((h) => h.fokus), saetze: [] }],
+    anzahl: hs.length,
+  }];
 }
 
 /** The R3 reasons (nicht prüfbar) of a package, grouped like the Hinweise. */
@@ -119,27 +146,28 @@ function ortVon(p: Pruefergebnis, name?: (guid: string) => string | undefined): 
 /** KOR.4 (David 11.12.): Hinweise, die nicht gezeigt werden (der Höhenbezug ist eine Annahme des Kerns, keine Aussage zum Modell). */
 export const HINWEIS_WEG = /^Höhenbezug\b/;
 
-/** KOR.4: welcher Hinweis zu welcher Prüfung gehört: Thema des Hinweises → Titel der Prüfung (die erste passende gewinnt). */
-const ZU_PRUEFUNG: ReadonlyArray<readonly [RegExp, RegExp]> = [
-  [/^Dachaufbauten/, /^Dachaufbauten/],
-  // KOR.4 (David 11.12.): Näherbaurecht bei der Prüfung, die es betrifft
-  [/^Gebäudeabstand.*(Näherbau|nachbarliche Vereinbarung)/, /^Gebäudeabstand/],
-  [/Näherbau|nachbarliche Vereinbarung/, /^Grenzabstand/],
-  [/^Vorspringender Gebäudeteil/, /^(Grenzabstand|Gebäudeabstand)/],
-  [/^Kniestock/, /Kniestock/],
-  [/^Kniestock/, /Dach- und Attikageschoss/],
-  [/^Dach- und Attikageschosse|deutet auf (Dach|Attika)geschoss/, /Dach- und Attikageschoss/],
-  [/zulässigen Nutzungen|Wohnanteil|^Gewerbe/, /^Gewerbeanteil/],
-];
+/** UGV.1: die Begründung der Einstufung als Untergeschoss (Fokus: das Geschoss). */
+export const UG_HINWEIS = /^Geschoss(?: «[^»]*»)? (ist Untergeschoss|zählt als Vollgeschoss, nicht als Untergeschoss):/;
 
-/** Der Titel der Prüfung, zu der ein Hinweis gehört, unter den gegebenen Titeln; undefined: ein allgemeiner Hinweis. */
-export function pruefungZuHinweis(text: string, titel: readonly string[]): string | undefined {
-  for (const [hinweis, pruefung] of ZU_PRUEFUNG) {
-    if (!hinweis.test(text)) continue;
-    const t = titel.find((x) => pruefung.test(x));
-    if (t) return t;
-  }
-  return undefined;
+/** HZU.1: Prüfgrösse (ivhba:hinweisZu im Paket) → Titel ihrer Zeile im Panel. */
+const TITEL_ZU: Readonly<Record<string, RegExp>> = {
+  grenzAbstand: /^Grenzabstand/,
+  gebaeudeAbstandGebaeude: /^Gebäudeabstand/,
+  ausnuetzungsziffer: /^Ausnützungs/,
+  lichteHoehe: /^Lichte Höhe/,
+  lichteHoeheHalbeFlaeche: /^Lichte Höhe/,
+  untergeschossZahl: /^Untergeschosse/,
+  vollgeschossZahl: /^Vollgeschosse/,
+  dachgeschossZahl: /Dach- und Attikageschoss|Dachgeschoss/,
+  dachUndAttikageschossZahl: /Dach- und Attikageschoss|Dachgeschoss/,
+  dachaufbautenAnteil: /^(Dachaufbauten|Flachdach)/,
+  flachdachAufbautenAnteil: /^(Dachaufbauten|Flachdach)/,
+  fassadenHoehe: /Fassadenhöhe/,
+};
+
+/** Die Titel der Prüfungen, bei denen ein Hinweis steht, unter den gegebenen Titeln; leer: ein allgemeiner Hinweis. */
+export function pruefungZuHinweis(h: { zu?: readonly string[] }, titel: readonly string[]): string[] {
+  return titel.filter((x) => h.zu?.some((z) => TITEL_ZU[z]?.test(x)));
 }
 
 /** KOR.4: keine technischen Kennungen im Text: «(urn:ifc:…)» fällt weg, eine alleinstehende Kennung wird zum Namen

@@ -19,6 +19,11 @@ export type Bildlinie = {
   ganzVerdeckt?: boolean;
   /** KOR.4: Ringe nur als Kanten (ohne Füllung) */
   kante?: boolean;
+  /** LEN.2: hervorgehobene Seite bzw. dünner Umriss des Rechtecks */
+  dick?: true; duenn?: true;
+  satt?: true;
+  /** David 17.12.: nur ein Hauch Fläche, ohne Rand */
+  blass?: true;
   /** KOR.4 (David 12.12.): das Schild ist klickbar (Zoom auf einen Problemfall) */
   klick?: () => void;
 };
@@ -40,8 +45,8 @@ export function MasslinienSvg({ bild, klammer }: { bild: readonly Bildlinie[]; /
         const verdecktAm = (ende: 0 | 1) => l.teile && !(ende === 0 ? l.teile[0] : l.teile.at(-1))!.sichtbar;
         const blass = (aus?: boolean) => (aus ? { strokeOpacity: VERDECKT_DECKKRAFT } : {});
         return (
-          <g key={`${l.key}-linie`} stroke={l.farbe} strokeWidth={2}>
-            {l.pfad && <path d={l.pfad} fill={l.kante ? 'none' : l.farbe} fillOpacity={0.35} strokeWidth={l.kante ? 1.5 : undefined} fillRule={l.koerper ? 'nonzero' : 'evenodd'} {...(l.koerper ? { stroke: 'none' } : {})} />}
+          <g key={`${l.key}-linie`} stroke={l.farbe} strokeWidth={l.dick ? 5 : l.duenn ? 1 : 2}>
+            {l.pfad && <path d={l.pfad} fill={l.kante ? 'none' : l.farbe} fillOpacity={l.satt || l.koerper ? 0.35 : 0.15} strokeWidth={l.kante ? 1.5 : undefined} fillRule={l.koerper ? 'nonzero' : 'evenodd'} {...(l.koerper || l.blass ? { stroke: 'none' } : {})} />}
             {!l.nurText && (
               <>
                 {l.teile

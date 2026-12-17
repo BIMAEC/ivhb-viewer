@@ -167,12 +167,26 @@ export function schildRahmen(text: string, breite: number, hoehe: number): { x0:
   return { x0: b, y0: h, x1: breite - b, y1: hoehe - h };
 }
 
+/** David 16.12.: das Etikett neben die Linie statt darauf: senkrecht zur Linie (nach oben, bei senkrechten Linien nach rechts) so weit,
+ *  dass Linie und Endmarken frei bleiben. Gibt die Verschiebung der Mitte in Pixeln. */
+export function neben(dx: number, dy: number, text: string, luft = 6): { x: number; y: number } {
+  const len = Math.hypot(dx, dy);
+  if (text === '') return { x: 0, y: 0 };
+  let nx = len ? -dy / len : 0, ny = len ? dx / len : -1;
+  if (ny > 1e-9 || (Math.abs(ny) <= 1e-9 && nx < 0)) { nx = -nx; ny = -ny; }
+  const weit = Math.abs(nx) * schildBreite(text) / 2 + Math.abs(ny) * SCHILD_HOEHE / 2 + luft;
+  // eine kurze Strecke ist schon frei, wenn das Etikett ganz darüber liegt: dann näher als senkrecht zur (verlängert gedachten) Linie
+  const darueber = Math.abs(dy) / 2 + SCHILD_HOEHE / 2 + luft;
+  return darueber < weit ? { x: 0, y: -darueber } : { x: nx * weit + 0, y: ny * weit + 0 };
+}
+
 /** A label on the screen: middle and size in pixels. */
 export interface Schild { x: number; y: number; b: number; h: number }
 
 /**
  * A2: moves labels apart so that none covers another (with `luft` pixels between). In order of the list (the first keeps its place);
  * a label that hits one already placed goes the shorter way up or down, until free. Returns the new middles.
+ * David 16.12.: höchstens zwei Schildhöhen weit; sonst bleibt es an seiner Linie (lieber überdeckt als eine Säule in der Luft).
  */
 export function entflechte(schilder: readonly Schild[], luft = 2): Array<{ x: number; y: number }> {
   const gesetzt: Schild[] = [];
@@ -183,7 +197,7 @@ export function entflechte(schilder: readonly Schild[], luft = 2): Array<{ x: nu
       // the candidates: right above or below each placed label it could touch, nearest first
       const kandidaten = [s.y, ...gesetzt.flatMap((q) => [q.y - (q.h + s.h) / 2 - luft, q.y + (q.h + s.h) / 2 + luft])]
         .sort((a, b) => Math.abs(a - s.y) - Math.abs(b - s.y));
-      const y = kandidaten.find((y) => !gesetzt.some((q) => deckt({ ...s, y }, q)));
+      const y = kandidaten.find((y) => Math.abs(y - s.y) <= 2 * (s.h + luft) && !gesetzt.some((q) => deckt({ ...s, y }, q)));
       best = { ...s, y: y ?? s.y };
     }
     gesetzt.push(best);

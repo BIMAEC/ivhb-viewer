@@ -8,15 +8,17 @@
  * sketch); for Länge, Breite and the heights also a dimension line in the 3D view. Data: `lib/ivhb/ivhbGliederung.ts`.
  */
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
-import { ChevronDown, ChevronRight, Download, ExternalLink, Eye, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronRight, Download, Eye, RotateCcw } from 'lucide-react';
 import { addTopicToProject, addViewpointToTopic, createBCFProject, createBCFTopic, createViewpoint, writeBCF } from '@ifc-lite/bcf';
 import { useBCF } from '@/hooks/useBCF';
 import { downloadBlob, sanitizeFilename } from '@/lib/export/download';
-import { rueckmeldungAlsHtml, rueckmeldungAlsPdf } from '@/lib/ivhb/rueckmeldungExport';
-import { lageDaten, lageplanAlsSvg } from '@/lib/ivhb/berichtLageplan';
+import { ansichtMitLinien, nutzbareAnsicht, punktSchluessel, rueckmeldungAlsPdf, type RaumhoehenZeile } from '@/lib/ivhb/rueckmeldungExport';
+import { berichtKopf, ladeLogo } from '@/lib/ivhb/berichtKopf';
+import { getGlobalCanvas, getGlobalRenderer } from '@/lib/renderer-ref';
+import { captureBcfFrame } from '@/hooks/bcf/capture-frame';
 import { useViewerStore } from '@/store';
 import { gatherModelStores } from '@/hooks/gatherModelStores';
 import { listBuildings } from '@/hooks/baurechtBuildings';
@@ -30,38 +32,35 @@ import { azGeschosseAusPruefpaket, azStatusVonRaum, NICHT_IM_PRUEFPAKET, type Az
 import { applyLevelDisplayMode } from '@/store/levelDisplay';
 import { computeStoreyOffsets } from '@/lib/level-offsets';
 import type { LevelDisplayMode } from '@/store/slices/levelDisplaySlice';
-import { baueIvhbAusPaket, schlechtestes, paketWerteAus, type IvhbKapitel, type IvhbPunkt, type Kontrolle, type MasslinieArt } from '@/lib/ivhb/ivhbGliederung';
+import { ivhbZiffer, R3_TEXT, baueIvhbAusPaket, herkunftZusatz, attikaRuecksprung, schlechtestes, paketWerteAus, type IvhbKapitel, type IvhbPunkt, type Kontrolle, type MasslinieArt } from '@/lib/ivhb/ivhbGliederung';
 import type { Urteil } from '@/lib/rdf/klartext';
 import { URTEIL_TEXT } from '@/lib/rdf/klartext';
 import { GrenzabstandPlan } from './GrenzabstandPlan';
-import type { KernDarstellung } from '@/lib/baurecht-kern/darstellung';
+import { fassadenName, type KernDarstellung } from '@/lib/baurecht-kern/darstellung';
 import { useKernLauf, type KernLauf } from '@/lib/baurecht-kern/paket';
-import { aufParzelle, linieBeruehrtParzelle, teilstueckIndex, kuerzesteGrenzLinien, type Pt as GrenzPt } from '@/lib/baurecht-kern/grenzLinien';
-import { kernGelaende, kernGelaendeAbonnieren } from '@/lib/baurecht-kern/kernGelaende';
+import { aufParzelle, grenzZeilen, linieBeruehrtParzelle, teilstueckIndex, mitUrteil, jeTeilstueck, unbeurteilt, type Pt as GrenzPt } from '@/lib/baurecht-kern/grenzLinien';
+import { gelaendeY, kernGelaende, kernGelaendeAbonnieren } from '@/lib/baurecht-kern/kernGelaende';
 import { ohneNummern } from '@/lib/pruefergebnis/klartext';
+import { nichtAnwendbarZeilen, type NichtAnwendbar } from '@/lib/pruefergebnis/nichtAnwendbar';
 import { nummernSchalten, useParzellenNummern } from '@/lib/baurecht-kern/parzellenNummern';
 import { raumAnzeigeName, raumNamenAusStruktur } from '@/lib/ivhb/massNamen';
 import { SoModellieren } from './RichtlinieHost';
-import { HINWEIS_WEG, ohneKennungen, pruefungZuHinweis } from '@/lib/pruefergebnis/hinweise';
-import { nameImModell } from './PruefergebnisAnsicht';
-import { fokusName, hebeAufBauteile, istDachaufbauFlaeche, lageText, legeKernLinien, ZUSTAND_FARBE, type GelegteKernLinien, type VorbereiteteLinien, type ViewerPunkt } from '@/lib/baurecht-kern/kernLinien';
-import { entflechteBeschriftungen, imRahmen, schildRahmen, stelleImBild, stuecke, verdeckerAus, type Stueck } from '@/lib/baurecht-kern/masslinienBild';
+import { HinweisText } from './HinweisText';
+import { HINWEIS_WEG, ohneKennungen, pruefungZuHinweis, UG_HINWEIS } from '@/lib/pruefergebnis/hinweise';
+import { nameImModell, rolleZu, useSprung, Zeichen } from './PruefergebnisAnsicht';
+import { zeichenVon, type ZeichenArt } from '@/lib/ivhb/zeichen';
+import { fokusName, hebeAufBauteile, istDachaufbauFlaeche, legeKernLinien, ZUSTAND_FARBE, type GelegteKernLinien, type VorbereiteteLinien, type ViewerPunkt } from '@/lib/baurecht-kern/kernLinien';
+import { entflechteBeschriftungen, imRahmen, neben, schildBreite, schildRahmen, stelleImBild, stuecke, verdeckerAus, type Stueck } from '@/lib/baurecht-kern/masslinienBild';
+import { TERRAIN_OVERLAY_EXPRESS_ID } from '@/lib/geo/terrain-mesh';
 import { MasslinienSvg, type Bildlinie } from '@/lib/baurecht-kern/masslinienSvg';
 import { RechtsgrundlageText } from './RechtsgrundlageText';
+import { vereinigteRechtsgrundlagen } from '@/lib/ivhb/rechtsgrundlage';
 
 const FARBE: Record<Urteil, string> = { ok: '#16a34a', verletzt: '#dc2626', knapp: '#d97706', offen: '#6b7280' };
-const SYMBOL: Record<Urteil, string> = { ok: '✓', verletzt: '✗', knapp: '≈', offen: '–' };
 
-function Urteilspunkt({ urteil }: { urteil: Urteil }) {
-  return (
-    <span
-      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-      style={{ background: FARBE[urteil] }}
-      title={URTEIL_TEXT[urteil]}
-    >
-      {SYMBOL[urteil]}
-    </span>
-  );
+function Urteilspunkt({ urteil, zustand }: { urteil: Urteil; zustand?: string }) {
+  const art: ZeichenArt = zeichenVon({ urteil, zustand });
+  return <Zeichen art={art} titel={art === 'nichtPruefbar' ? 'nicht prüfbar' : URTEIL_TEXT[urteil]} />;
 }
 
 const MASSLINIE_ID = 'ivhb-masslinie';
@@ -102,6 +101,38 @@ function axonometrie(meshes: ReadonlyArray<{ ifcType?: string; positions: ArrayL
 
 type Punkt3 = { x: number; y: number; z: number };
 
+/** David 15.12.: Kamera (~0,5 s) auf die Masslinie: Ziel ihre Mitte, Blick von aussen Richtung Gebäudemitte, 35° von oben; false ohne Kamera. */
+function blickAufLinie(meshes: ReadonlyArray<{ ifcType?: string; positions: ArrayLike<number>; origin?: ArrayLike<number> }>, linie: { von: Punkt3; bis: Punkt3 }, nah = false): boolean {
+  const state = useViewerStore.getState();
+  const { applyViewpoint, getViewpoint } = state.cameraCallbacks;
+  const jetzt = getViewpoint?.();
+  if (!applyViewpoint || !jetzt) return false;
+  let n = 0, cx = 0, cz = 0;
+  for (const m of meshes) {
+    if (m.ifcType && FOOTPRINT_EXCLUDE_TYPES.has(m.ifcType)) continue;
+    const o = m.origin ?? [0, 0, 0];
+    for (let i = 0; i + 2 < m.positions.length; i += 3) { cx += m.positions[i]! + o[0]!; cz += m.positions[i + 2]! + o[2]!; n++; }
+  }
+  if (!n) return false;
+  cx /= n; cz /= n;
+  const ziel = { x: (linie.von.x + linie.bis.x) / 2, y: (linie.von.y + linie.bis.y) / 2, z: (linie.von.z + linie.bis.z) / 2 };
+  let dx = ziel.x - cx, dz = ziel.z - cz;
+  const l = Math.hypot(dx, dz) || 1;
+  dx /= l; dz /= l;
+  // eine waagrechte Linie, die in Blickrichtung läuft (Grenzabstand), sähe man nur als Punkt: schräg davon
+  const lx = linie.bis.x - linie.von.x, lz = linie.bis.z - linie.von.z, lh = Math.hypot(lx, lz);
+  if (lh > Math.abs(linie.bis.y - linie.von.y) && Math.abs((lx * dx + lz * dz) / lh) > 0.35) {
+    const w = (70 * Math.PI) / 180;
+    [dx, dz] = [dx * Math.cos(w) - dz * Math.sin(w), dx * Math.sin(w) + dz * Math.cos(w)];
+  }
+  // nah: eine kurze Linie (Rücksprung 2 m) verschwände sonst hinter ihrem Schild
+  const radius = nah ? Math.hypot(lx, linie.bis.y - linie.von.y, lz) / 2 + 7 : Math.max(Math.hypot(lx, linie.bis.y - linie.von.y, lz) / 2, Math.hypot(cx - ziel.x, cz - ziel.z)) + 1.5;
+  const fov = jetzt.fov ?? Math.PI / 4, abstand = radius / Math.sin(fov / 2), hoch = (35 * Math.PI) / 180;
+  state.setGhostExceptEntities(null);
+  applyViewpoint({ ...jetzt, position: { x: ziel.x + abstand * Math.cos(hoch) * dx, y: ziel.y + abstand * Math.sin(hoch), z: ziel.z + abstand * Math.cos(hoch) * dz }, target: ziel, up: { x: 0, y: 1, z: 0 } }, true, 500);
+  return true;
+}
+
 const NAME: Record<MasslinieArt, string> = {
   laenge: 'Länge',
   breite: 'Breite',
@@ -126,7 +157,33 @@ async function zeigeMasslinie(p: IvhbPunkt, melde?: (text: string) => void): Pro
   const art = p.masslinie;
   if (!art) return '';
   // One point at a time: the lines, rooms and walking of the point shown before go away.
+  const gehoben = useViewerStore.getState().levelDisplayMode !== 'stacked' || useViewerStore.getState().appliedEntityLevelOffsets.size > 0;
   zuruecksetzen();
+  allesStapeln();
+  const meine = ansichtNr;
+  if (gehoben) await warteAufHebung();
+  if (meine !== ansichtNr) return '';
+  try { return await zeigeArt(p, art, melde); } catch (e) { if (e === VERALTET) return ''; throw e; }
+}
+
+/** David 16.12.: jeder Wechsel der Zeile beginnt gestapelt und ohne Isolierung, auch wenn die Geschosse von Hand getrennt wurden. */
+function allesStapeln(): void {
+  if (useViewerStore.getState().levelDisplayMode !== 'stacked') applyLevelDisplayMode('stacked');
+  useViewerStore.getState().setIsolatedEntities(null);
+}
+
+/** Der Geschoss-Effekt verschiebt erst nach dem nächsten Zeichnen; bis dahin liegen die Bauteile noch nicht richtig. */
+async function warteAufHebung(): Promise<void> {
+  await new Promise((r) => setTimeout(r, 200));
+  for (let i = 0; i < 40 && useViewerStore.getState().pendingMeshTranslations !== null; i++) await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 100));
+}
+
+/** Zählt die Zeilenwechsel: eine noch laufende, ältere Darstellung zeichnet nichts mehr. */
+let ansichtNr = 0;
+const VERALTET = Symbol('veraltet');
+
+async function zeigeArt(p: IvhbPunkt, art: NonNullable<IvhbPunkt['masslinie']>, melde?: (text: string) => void): Promise<string> {
   // KOR.4 (David 11.12.): Parzellennummern nur, wo sie etwas aussagen (Abstände, Baulinien, Grünfläche, Überbauungsziffer)
   if (!/abstand|baulinie|grünfläche|überbauung/i.test(p.titel) && nummernVorher === null) { nummernVorher = useParzellenNummern.getState().an; nummernSchalten(false); }
   const state = useViewerStore.getState();
@@ -134,7 +191,9 @@ async function zeigeMasslinie(p: IvhbPunkt, melde?: (text: string) => void): Pro
   const alle = model?.geometryResult?.meshes ?? [];
   if (alle.length === 0) return 'Keine Geometrie geladen.';
   const store = gatherModelStores(state)[0]?.store;
-  const haus = store?.spatialHierarchy ? listBuildings(store.spatialHierarchy.project)[0] : undefined;
+  // David 17.12.: ALLE Gebäude des Modells (Haus, Anbau, Garage), nicht nur das erste in der Datei
+  const bauten = store?.spatialHierarchy ? listBuildings(store.spatialHierarchy.project) : [];
+  const haus = bauten.length ? { elementIds: new Set(bauten.flatMap((b) => [...b.elementIds])) } : undefined;
   const eigene = haus ? alle.filter((m) => haus.elementIds.has(m.expressId)) : [];
   const meshes = eigene.length > 0 ? eigene : alle;
   if (art === 'lichteHoehe') return zeigeLichteHoehen(p, alle, store);
@@ -172,7 +231,8 @@ function blendeFensterAus(aus: HTMLElement) {
   fenster.addEventListener('pointerleave', () => { fenster.style.opacity = '0.2'; fenster.addEventListener('pointerenter', zurueck); }, { once: true });
 }
 
-function zuruecksetzen() {
+function zuruecksetzen() { ansichtNr++; seiteGezeigt = null;
+  zeigeRaumAusTabelle = undefined;
   vorspruengeGezeigt = false;
   if (nummernVorher !== null) { nummernSchalten(nummernVorher); nummernVorher = null; }
   hinweisGezeigt = null;
@@ -189,6 +249,7 @@ function zuruecksetzen() {
   if (azAnsicht.raeumeEingeschaltet && state.typeVisibility.spaces) state.toggleTypeVisibility('spaces');
   if (azAnsicht.vorherigeEbenen) applyLevelDisplayMode(azAnsicht.vorherigeEbenen);
   if (azAnsicht.vorherigerAbstand !== null) state.setExplodedGap(azAnsicht.vorherigerAbstand);
+  if (azAnsicht.gelaende) { state.setGroundXrayEnabled(azAnsicht.gelaende.durch); state.setGroundOpacity(azAnsicht.gelaende.deckung); azAnsicht.gelaende = null; }
   Object.assign(azAnsicht, { raeumeEingeschaltet: false, isoliert: false, gefaerbt: false, vorherigeEbenen: null, vorherigerAbstand: null });
   setzeAzLegende(null);
   setzeVgLegende(null);
@@ -294,24 +355,7 @@ async function zeigeLichteHoehen(p: IvhbPunkt, alle: ReadonlyArray<RaumMesh & { 
   const mindest = p.kontrolle?.art === 'raumhoehen' ? p.kontrolle.mindest : undefined;
   const zahl2 = (v: number) => v.toFixed(2).replace('.', ',');
   const geschossVon = (e: number) => { const g = store.spatialHierarchy?.elementToStorey.get(e); return g === undefined ? '' : store.entities.getName(g) || ''; };
-  // KOR.4 (David 11.12., «A und B»): je Geschoss der häufigste Wert; Räume mit diesem Wert bekommen ein gemeinsames Schild,
-  //   einzeln nur die Problemfälle (zu niedrig, anderer Wert als das Geschoss, halbe Fläche im DG)
   const hoeheText = (v: number) => zahl2(v);
-  const geschossWert = new Map<string, string>();
-  {
-    const zaehl = new Map<string, Map<string, number>>();
-    for (const r of raeume) {
-      const u = urteilVon.get(r.guid);
-      if (!u || u.zustand || !u.ok || /halben Fläche/.test(u.name)) continue;
-      const g = geschossVon(r.expressId), m = zaehl.get(g) ?? new Map<string, number>();
-      m.set(hoeheText(u.hoeheM), (m.get(hoeheText(u.hoeheM)) ?? 0) + 1); zaehl.set(g, m);
-    }
-    for (const [g, m] of zaehl) geschossWert.set(g, [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]);
-  }
-  const problem = (r: { expressId: number; guid: string }) => {
-    const u = urteilVon.get(r.guid);
-    return !!u && !u.zustand && (!u.ok || /halben Fläche/.test(u.name) || geschossWert.get(geschossVon(r.expressId)) !== hoeheText(u.hoeheM));
-  };
   // eine Farbe je Gruppe gleicher Höhe und gleichen Urteils; eingehalten grün, leicht abgestuft
   const okWerte = [...new Set(kern.filter((u) => !u.zustand && u.ok).map((u) => hoeheText(u.hoeheM)))].sort();
   const gruen = (i: number): RGBA => { const t = okWerte.length > 1 ? i / (okWerte.length - 1) : 0; return [0.08 + 0.3 * t, 0.5 + 0.25 * t, 0.25 + 0.25 * t, 0.55]; };
@@ -320,24 +364,9 @@ async function zeigeLichteHoehen(p: IvhbPunkt, alle: ReadonlyArray<RaumMesh & { 
     return !u ? LH_FARBE.ohne : u.zustand ? LH_FARBE.zustand : u.ok ? gruen(okWerte.indexOf(hoeheText(u.hoeheM))) : LH_FARBE.zuTief;
   };
   const css = (f: RGBA) => alsCss(f);
-  const linien: Masslinie3D[] = [];
-  const schildFuer = new Set<string>();
-  for (const r of raeume) {
-    const u = urteilVon.get(r.guid);
-    const b = boxVon.get(r.expressId);
-    if (!u || u.zustand || !b || !Number.isFinite(b.lo)) continue;
-    const g = geschossVon(r.expressId);
-    if (!problem(r)) {
-      // ein Schild je Geschoss, an einem seiner Räume (es hebt sich mit dem Geschoss), über der Mitte aller seiner Räume
-      if (schildFuer.has(g)) continue;
-      schildFuer.add(g);
-      const gleich = raeume.filter((x) => geschossVon(x.expressId) === g && !problem(x) && urteilVon.get(x.guid) && !urteilVon.get(x.guid)!.zustand);
-      const bs = gleich.map((x) => boxVon.get(x.expressId)!).filter((x) => x && Number.isFinite(x.lo));
-      const q = { x: (Math.min(...bs.map((x) => x.x0)) + Math.max(...bs.map((x) => x.x1))) / 2, y: Math.max(...bs.map((x) => x.hi)), z: (Math.min(...bs.map((x) => x.z0)) + Math.max(...bs.map((x) => x.z1))) / 2 };
-      linien.push({ key: `geschoss-${g}`, von: q, bis: q, mass: u.hoeheM, nurText: true, verletzt: false, farbe: css(farbeVon(r.guid)), textFarbe: 'white',
-        text: `${g}: ${gleich.length} ${gleich.length === 1 ? 'Raum' : 'Räume'}, ${zahl2(u.hoeheM)} m${mindest !== undefined ? ` (min ${zahl2(mindest)} m)` : ''}` });
-      continue;
-    }
+  // die Kanten jetzt, vor dem Auseinanderziehen: danach sind die Netze schon angehoben
+  const kantenVon = new Map(raeume.map((r) => [r.expressId, raumKanten(alle.filter((m) => m.expressId === r.expressId))]));
+  const raumLinie = (r: (typeof raeume)[number], u: (typeof kern)[number], b: NonNullable<ReturnType<typeof boxVon.get>>): Masslinie3D => {
     let mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2;
     // KOR.4 (David 12.12.): halbe Fläche: die Linie dort, wo die Unterseite des Dachs die Höhe des Kerns hat
     if (/halben Fläche/.test(u.name)) {
@@ -346,49 +375,94 @@ async function zeigeLichteHoehen(p: IvhbPunkt, alle: ReadonlyArray<RaumMesh & { 
       if (st) { mx = st.x; mz = st.z; }
     }
     // KOR.4: über allem gezeichnet (nicht verdeckt), mit den Kanten der echten Raumform (IfcSpace) in seiner Farbe
-    const ringe = raumKanten(alle.filter((m) => m.expressId === r.expressId));
-    linien.push({ key: r.guid, von: { x: mx, y: b.lo, z: mz }, bis: { x: mx, y: b.lo + u.hoeheM, z: mz }, mass: u.hoeheM, name: u.name, verletzt: !u.ok, raum: true,
-      obenauf: true, kante: true, ringe, farbe: u.ok ? '#15803d' : '#dc2626', textFarbe: 'white', klick: () => zoomeRaum(r.guid),
-      ...(/halben Fläche/.test(u.name) ? { text: `${u.name.replace(/ \(über der halben Fläche\)/, '')}: ${zahl2(u.hoeheM)} m über der halben Fläche${mindest !== undefined ? ` (min ${zahl2(mindest)} m)` : ''}` } : {}) });
-  }
+    const ringe = kantenVon.get(r.expressId)!;
+    return { key: r.guid, von: { x: mx, y: b.lo, z: mz }, bis: { x: mx, y: b.lo + u.hoeheM, z: mz }, mass: u.hoeheM, name: u.name, verletzt: !u.ok, raum: true,
+      obenauf: true, kante: true, ringe, farbe: u.ok ? '#15803d' : '#dc2626', textFarbe: 'white',
+      // David 16.12.: kein Etikett im 3D, die Werte stehen in der Raumtabelle
+      text: '' };
+  };
   // geschossweise auseinandergezogen; Linien und Decken heben sich mit dem Geschoss
   const gid = (expressId: number) => state.toGlobalId(modelId, expressId);
   const decken = [...store.getEntitiesByType('IfcSlab'), ...store.getEntitiesByType('IfcCovering')].map((e) => gid(e.expressId));
-  const linieJe = new Map<string, Masslinie3D>();
-  for (const l of linien) {
-    if (l.key.startsWith('geschoss-')) { const g = l.key.slice(9); const r0 = raeume.find((x) => geschossVon(x.expressId) === g && !problem(x) && urteilVon.get(x.guid) && !urteilVon.get(x.guid)!.zustand); if (r0) linieJe.set(r0.guid, l); }
-    else linieJe.set(l.key, l);
-  }
   await zeigeRaeumeExplodiert({ store, modelId, raeume, boxVon, art: 'lichteHoehe', dazu: decken,
     farbeVon: (e) => farbeVon(raeume.find((r) => r.expressId === e)?.guid ?? ''),
-    linieVon: (e) => linieJe.get(raeume.find((r) => r.expressId === e)?.guid ?? '') ?? null });
+    linieVon: () => null });   // David 17.12.: Messbalken erst bei der Wahl eines Raums
   if (state.activeTool === 'walk' || state.activeTool === 'measure') state.setActiveTool('select');
-  // KOR.4 (David 12.12.): Klick auf einen Legenden-Eintrag hebt seine Räume hervor, die übrigen blass; nochmals: alle
-  let gruppeGezeigt: string | null = null;
-  const hebeHervor = (name: string, gehoert: (guid: string) => boolean) => () => {
-    gruppeGezeigt = gruppeGezeigt === name ? null : name;
+  // David 16.12.: Klick auf eine Zeile der Tabelle: nur dieser Raum farbig mit seiner Linie, alles andere blass; nochmals: alle
+  let raumAusTabelle: string | null = null;
+  zeigeRaumAusTabelle = (guid) => {
+    const r = raeume.find((x) => x.guid === guid), b = r && boxVon.get(r.expressId);
+    if (!r || !b || !Number.isFinite(b.lo)) return;
+    raumAusTabelle = raumAusTabelle === guid ? null : guid;
     const farben = new Map<number, RGBA>();
-    for (const r of raeume) farben.set(gid(r.expressId), gruppeGezeigt === null || gehoert(r.guid) ? farbeVon(r.guid) : [0.85, 0.85, 0.85, 0.15]);
-    useViewerStore.getState().setPendingColorUpdates(farben);
+    for (const d of decken) farben.set(d, [0.8, 0.8, 0.82, raumAusTabelle ? 0.05 : 0.12]);
+    for (const x of raeume) farben.set(gid(x.expressId), raumAusTabelle === null ? farbeVon(x.guid) : x.guid === guid ? [...farbeVon(x.guid).slice(0, 3), 0.75] as unknown as RGBA : [0.85, 0.85, 0.85, 0.06]);
+    // das Einpassen der Kamera hebt die Isolation auf: danach wieder nur Räume und Decken, in ihren Farben
+    const rahme = (punkte: Punkt3[]) => {
+      axonometrie([], punkte);
+      const s2 = useViewerStore.getState();
+      s2.setIsolatedEntities(new Set([...raeume.map((x) => gid(x.expressId)), ...decken]));
+      azAnsicht.isoliert = true;
+      s2.setPendingColorUpdates(farben);
+    };
+    if (raumAusTabelle === null) {
+      setzeMasslinien('lichteHoehe', []);
+      const offsets = computeStoreyOffsets(store, useViewerStore.getState().explodedGap);
+      rahme(raeume.flatMap((x) => {
+        const bx = boxVon.get(x.expressId), sid = store.spatialHierarchy?.elementToStorey.get(x.expressId);
+        const dy = sid === undefined ? 0 : (offsets.get(sid) ?? 0);
+        return bx && Number.isFinite(bx.lo) ? [{ x: bx.x0, y: bx.lo + dy, z: bx.z0 }, { x: bx.x1, y: bx.hi + dy, z: bx.z1 }] : [];
+      }));
+      return;
+    }
+    const g = store.spatialHierarchy?.elementToStorey.get(r.expressId);
+    const h = g === undefined ? 0 : (computeStoreyOffsets(store, useViewerStore.getState().explodedGap).get(g) ?? 0);
+    const u = urteilVon.get(guid);
+    const roh = u && !u.zustand ? raumLinie(r, u, b) : undefined;
+    const heb = <P extends { y: number }>(q: P): P => ({ ...q, y: q.y + h });
+    // David 16.12.: beim gewählten Raum steht der Kernwert direkt am Messbalken
+    const etikett = u && !u.zustand ? `${zahl2(u.hoeheM)} m${mindest === undefined ? '' : ` (min ${zahl2(mindest)} m)`}` : '';
+    setzeMasslinien('lichteHoehe', roh ? [{ ...roh, text: etikett, von: heb(roh.von), bis: heb(roh.bis), ...(roh.ringe ? { ringe: roh.ringe.map((ring) => ring.map(heb)) } : {}) }] : []);
+    rahme([{ x: b.x0, y: b.lo + h, z: b.z0 }, { x: b.x1, y: b.hi + h, z: b.z1 }]);
   };
-  const okVon = (guid: string) => { const u = urteilVon.get(guid); return u && !u.zustand && u.ok ? hoeheText(u.hoeheM) : null; };
-  setzeVgLegende({
-    farben: [
-      ...okWerte.map((w, i) => ({ farbe: alsCss(gruen(i)), text: (() => { const n = kern.filter((u) => !u.zustand && u.ok && hoeheText(u.hoeheM) === w).length; return `${w} m, hoch genug: ${n} ${n === 1 ? 'Raum' : 'Räume'}`; })(), klick: hebeHervor(w, (g) => okVon(g) === w) })),
-      ...(kern.some((u) => !u.zustand && !u.ok) ? [{ farbe: alsCss(LH_FARBE.zuTief), text: 'zu niedrig', klick: hebeHervor('zu niedrig', (g) => { const u = urteilVon.get(g); return !!u && !u.zustand && !u.ok; }) }] : []),
-      ...(kern.some((r) => r.zustand) ? [{ farbe: alsCss(LH_FARBE.zustand), text: 'nicht anwendbar' }] : []),
-      ...(raeume.some((r) => !urteilVon.has(r.guid)) ? [{ farbe: alsCss(LH_FARBE.ohne), text: 'kein Urteil (keine Hauptnutzfläche)' }] : []),
-    ],
-    // KOR.4 (David 12.12.): rechts nur die Legende, keine Liste der Räume; Problemfälle im 3D klickbar
-    zeilen: [],
+  // David 17.12.: ein Klick auf einen Raum im 3D zeigt seinen Messbalken mit Wert, ein Klick daneben wieder alle Farben
+  kernLinienNeu?.();
+  kernLinienNeu = useViewerStore.subscribe((s2, vor) => {
+    if (s2.selectedEntity === vor.selectedEntity) return;
+    const sel = s2.selectedEntity;
+    const guid = sel && sel.modelId === modelId ? raeume.find((x) => x.expressId === sel.expressId)?.guid : undefined;
+    const ziel = guid ?? raumAusTabelle;
+    if (ziel !== null && (guid === undefined || guid !== raumAusTabelle)) zeigeRaumAusTabelle?.(ziel);
   });
-  const zuTief = mitWert.filter((r) => !r.ok).length;
   const ohne = raeume.filter((r) => !urteilVon.has(r.guid)).length;
-  return `Lichte Höhe: ${mitWert.length} von ${raeume.length} Räumen gemessen (die Hauptnutzflächen)${zuTief ? `, ${zuTief} zu niedrig (rot)` : ''}${ohne ? `; ${ohne} ohne Urteil (hellgrau)` : ''}. Je Raum die Linie vom Boden bis zur Decke mit dem Wert; gezeigt werden Räume, Platten und Decken, die Geschosse auseinandergezogen. Zurücksetzen entfernt die Ansicht.`;
+  return `${mitWert.length} von ${raeume.length} Räumen gemessen (Hauptnutzflächen).${ohne ? ` Hellgrau: ${ohne} ohne Urteil.` : ''}`;
 }
 
 /** KOR.4: ob die Parzellennummern vor der Ansicht der lichten Höhe an waren (null: nicht ausgeschaltet). */
 let nummernVorher: boolean | null = null;
+
+/** LV95 (Höhe LN02) in den Raum des Viewers, nach der Georeferenz des Modells; null: nicht georeferenziert. */
+function insModellVon(): ((q: readonly number[]) => Promise<ViewerPunkt | null>) | null {
+  const state = useViewerStore.getState();
+  const anchor = selectAnchorGeoref({
+    models: state.models,
+    legacyDataStore: state.ifcDataStore as Parameters<typeof selectAnchorGeoref>[0]['legacyDataStore'],
+    legacyCoordinateInfo: state.geometryResult?.coordinateInfo,
+    anchorModelIdOverride: state.anchorModelIdOverride,
+    georefMutations: state.georefMutations,
+  });
+  if (!anchor) return null;
+  const off = totalYupOffset(anchor.coordinateInfo);
+  const originViewer = { x: -off.x, y: -off.y, z: -off.z };
+  // into viewer space; the height (y) only where the kern gave one, the rest is laid on the terrain by legeKernLinien
+  return async ([e, n, h]: readonly number[]): Promise<ViewerPunkt | null> => {
+    const proj = await reprojectLv95ToPoint(e, n, anchor.eff.projectedCRS, anchor.eff.lengthUnitScale);
+    if (!proj) return null;
+    const height = h === undefined ? undefined : metersToMapUnits(h, anchor.eff.projectedCRS, anchor.eff.lengthUnitScale);
+    const v = projectedPointToViewer({ ...proj, height }, anchor.eff, originViewer);
+    return h === undefined ? { x: v.x, z: v.z } : { x: v.x, y: v.y, z: v.z };
+  };
+}
 
 /**
  * LIN.1: the lines the kern measured on (Prüfpaket, LV95; heights LN02), placed in the viewer by the georeference of the model.
@@ -396,6 +470,60 @@ let nummernVorher: boolean | null = null;
  * areas of the kern and, dashed, the Seiten of the Urteile that have no line, on the ground too. DAR.2: «on the ground» is the
  * terrain of the surroundings (kernGelaende.ts) at each point; only where there is none, ±0.00 (`y`).
  */
+/** LEN.2 (David 16.12.): die Gesamtlänge zusammengebauter Häuser nur einmal, mit Wort. UI.5: wie Länge/Breite das umschliessende Rechteck des Kerns
+ *  dünn, darin die Gesamtlänge als dicke, beschriftete Linie (statt gefülltem Rechteck). */
+async function gesamtlaengeEinmal(vor: VorbereiteteLinien, insModell: NonNullable<ReturnType<typeof insModellVon>>, y: number): Promise<void> {
+  const gruppen = new Map<string, VorbereiteteLinien['linien']>();
+  for (const x of vor.linien) {
+    const key = [x.von, x.bis].map((q) => `${q.x.toFixed(1)},${q.z.toFixed(1)}`).join(' ');
+    gruppen.set(key, [...(gruppen.get(key) ?? []), x]);
+  }
+  for (const [key, gleiche] of gruppen) {
+    const { von, bis, l } = gleiche[0]!, ok = gleiche.every((x) => x.l.ok), z = (v: number) => v.toFixed(2).replace('.', ',');
+    const text = `Gesamtlänge ${z(l.laenge)} m${l.soll !== undefined ? ` (${l.op ?? 'max'} ${z(l.soll)} m)` : ''}`;
+    const roh = useKernLauf.getState().lauf?.darstellung?.rechtecke?.find((f) => f.mass === 'gesamtLaenge' && gleiche.some((x) => x.l.fokus === f.fokus))?.ring ?? [];
+    const ring = (await Promise.all(roh.map(async (q) => { const v = await insModell(q); return v ? { ...v, y } : null; }))).filter((q): q is NonNullable<typeof q> => q !== null);
+    vor.linien = vor.linien.filter((x) => !gleiche.includes(x));
+    if (ring.length >= 4) (vor.streifen ??= []).push({ ring, text: '', ok: true, duenn: true, key: `gesamtlaenge-${key}` });
+    vor.linien.push({ von: { ...von, y }, bis: { ...bis, y }, l: { ...l, ok, text, ...(ring.length >= 4 ? { dick: true, farbe: ok ? '#15803d' : '#dc2626' } : {}) } });
+  }
+}
+
+/** Nur Anzeige (Kern): beim Grenzabstand die Fläche ausserhalb der Parzelle rot und «überschreitet die Grenze um x m» statt 0 m; bei den
+ *  Abstandslinien die nicht bebaubare Fläche halbtransparent (Wald grün, Gewässer blau) und die Linie selbst. */
+async function zusatzAnzeige(vor: VorbereiteteLinien, art: MasslinieArt, p: IvhbPunkt, insModell: NonNullable<ReturnType<typeof insModellVon>>): Promise<void> {
+  const lauf = useKernLauf.getState().lauf, d = lauf?.darstellung, titel = p.titel;
+  const will = art === 'grenzabstand' ? 'grenze' : /Waldabstandslinie/i.test(titel) ? 'wald' : /Gewässerabstandslinie/i.test(titel) ? 'gewaesser' : undefined;
+  if (!will) return;
+  // derselbe Wert wie in der Zeile: über alle Seiten der Grenze
+  const zeilen = art === 'grenzabstand' && lauf?.parzelle?.length
+    ? grenzZeilen(lauf.parzelle, d?.grenzLinien ?? [], (p.messlinien ?? []).map((l) => ({ ...l, von: [l.von[0]!, l.von[1]!] as GrenzPt, nach: [l.nach[0]!, l.nach[1]!] as GrenzPt })))
+    : [];
+  if (art === 'grenzabstand') for (const x of vor.linien) {
+    const seiten = zeilen.find((z) => z.seiten.some((s) => x.l.fokus.endsWith(s)))?.seiten ?? [x.l.fokus];
+    const text = grenzUeberText(d?.grenzUeberschreitung, seiten, x.l.laenge);
+    if (text) x.l = { ...x.l, text };
+  }
+  const farbe = will === 'wald' ? '#15803d' : will === 'gewaesser' ? '#2563eb' : undefined;
+  // David 16.12.: die nicht bebaubare Fläche ist die Darstellung, die Linie kräftig, die Messlinie dünn und nur mit dem Wert
+  if (farbe) for (const x of vor.linien) x.l = { ...x.l, duenn: true, ...(x.l.ok ? {} : { text: `überschreitet um ${x.l.laenge.toFixed(2).replace('.', ',')} m` }) };
+  const lege = async (punkte: ReadonlyArray<readonly number[]>) => (await Promise.all(punkte.map(insModell))).filter((q): q is NonNullable<typeof q> => q !== null);
+  for (const f of d?.anzeige?.flaechen.filter((f) => f.art === will) ?? []) {
+    vor.flaechen.push({ ringe: await Promise.all(f.ringe.map(lege)), f: { mass: 'anzeige', einheit: 'm²', ok: will !== 'grenze', ...(farbe ? { farbe } : {}) } });
+  }
+  for (const [i, l] of (d?.anzeige?.linien.filter((l) => l.art === will) ?? []).entries()) {
+    const punkte = await lege(l.punkte);   // hin und zurück: ein Linienzug, keine Fläche
+    if (punkte.length > 1) (vor.streifen ??= []).push({ ring: [...punkte, ...[...punkte].reverse()], text: '', ok: true, dick: true, key: `anzeige-${will}-${i}`, ...(farbe ? { farbe } : {}) });
+  }
+}
+
+/** «überschreitet die Grenze um x m», wo der Abstand 0 ist und der Kern die Überschreitung einer der Seiten liefert. */
+function grenzUeberText(ueber: Record<string, number> | undefined, seiten: readonly string[], laenge: number): string | undefined {
+  if (!ueber || laenge >= 0.005) return undefined;
+  const um = Math.max(0, ...Object.entries(ueber).filter(([k]) => seiten.some((s) => k === s || k.endsWith(`:${s}`))).map(([, v]) => v));
+  return um > 0 ? `überschreitet die Grenze um ${um.toFixed(2).replace('.', ',')} m` : undefined;
+}
+
 async function zeigeKernLinien(
   p: IvhbPunkt,
   art: MasslinieArt,
@@ -410,24 +538,8 @@ async function zeigeKernLinien(
   const name = art === 'messlinie' || art === 'flaeche' || art === 'seite' ? p.titel : NAME[art];
   if (linien.length + flaechen.length + orte.length === 0 && !(p.dachaufbauten?.length && modelId)) return `${name}: keine Messlinie im Prüfpaket.`;
   const state = useViewerStore.getState();
-  const anchor = selectAnchorGeoref({
-    models: state.models,
-    legacyDataStore: state.ifcDataStore as Parameters<typeof selectAnchorGeoref>[0]['legacyDataStore'],
-    legacyCoordinateInfo: state.geometryResult?.coordinateInfo,
-    anchorModelIdOverride: state.anchorModelIdOverride,
-    georefMutations: state.georefMutations,
-  });
-  if (!anchor) return 'Das Modell ist nicht georeferenziert: die Linien lassen sich nicht ins 3D legen.';
-  const off = totalYupOffset(anchor.coordinateInfo);
-  const originViewer = { x: -off.x, y: -off.y, z: -off.z };
-  // into viewer space; the height (y) only where the kern gave one, the rest is laid on the terrain by legeKernLinien
-  const insModell = async ([e, n, h]: readonly number[]): Promise<ViewerPunkt | null> => {
-    const proj = await reprojectLv95ToPoint(e, n, anchor.eff.projectedCRS, anchor.eff.lengthUnitScale);
-    if (!proj) return null;
-    const height = h === undefined ? undefined : metersToMapUnits(h, anchor.eff.projectedCRS, anchor.eff.lengthUnitScale);
-    const v = projectedPointToViewer({ ...proj, height }, anchor.eff, originViewer);
-    return h === undefined ? { x: v.x, z: v.z } : { x: v.x, y: v.y, z: v.z };
-  };
+  const insModell = insModellVon();
+  if (!insModell) return 'Das Modell ist nicht georeferenziert: die Linien lassen sich nicht ins 3D legen.';
   // KOR.4 (David 11.12.): Dachaufbauten: die Wände der Aufbauten grün oder rot, die Breite als Linie an ihrem Fuss zur Traufe hin
   if (p.dachaufbauten?.length && modelId) return zeigeDachaufbauten(p, modelId, flaechen, insModell);
   const vor: VorbereiteteLinien = { linien: [], flaechen: [], orte: [] };
@@ -436,55 +548,78 @@ async function zeigeKernLinien(
   const ringGrenze = useKernLauf.getState().lauf?.parzelle;
   // David 15.12. (Südseite Elgg): Linie und Wert sind die KÜRZESTE Verbindung Gebäude ↔ Grenzteilstück (an einer Verkehrsbaulinie davor gekappt); min und Farbe aus dem Kernurteil dieses Teilstücks
   const lauf0 = useKernLauf.getState().lauf;
-  const fass0 = (lauf0?.darstellung?.seiten ?? []).flatMap((s) => (s.von && s.nach ? [{ von: [s.von[0], s.von[1]] as GrenzPt, nach: [s.nach[0], s.nach[1]] as GrenzPt }] : []));
-  const zuTeil = art === 'grenzabstand' && !alleLinien && ringGrenze?.length && fass0.length
-    ? linien.map((l) => (l.zustand ? -1 : teilstueckIndex(ringGrenze, [l.von[0]!, l.von[1]!], [l.nach[0]!, l.nach[1]!])))
+  const kurzeLinien = art === 'grenzabstand' && ringGrenze?.length ? jeTeilstueck(ringGrenze, mitUrteil(lauf0?.darstellung?.grenzLinien ?? [], linien)) : [];
+  const zuTeil = (!alleLinien || nurGrenze !== null) && kurzeLinien.length
+    ? linien.map((l) => (l.zustand ? -1 : teilstueckIndex(ringGrenze!, [l.von[0]!, l.von[1]!], [l.nach[0]!, l.nach[1]!])))
     : undefined;
-  const bleibt = zuTeil ? new Set(linien.flatMap((_, i) => (zuTeil[i] === -1 ? [i] : []))) : undefined;
-  const kurzeLinien = zuTeil ? kuerzesteGrenzLinien(ringGrenze!, fass0, [], lauf0?.baulinien) : [];
+  // eine Linie des Urteils bleibt nur, wo der Kern zum Teilstück keine kürzeste Linie führt
+  const bleibt = zuTeil ? new Set(linien.flatMap((_, i) => (nurGrenze === null && !kurzeLinien.some((g) => g.teilstueck - 1 === zuTeil[i]) ? [i] : []))) : undefined;
   // David 15.12. (Dürnten): Linien zu Baulinien, Wald, Gewässer, Strasse nur, wenn sie die eigene Parzelle nicht verlassen (Ende auf oder höchstens 10 cm daneben)
   const abstandsLinie = art === 'messlinie' && /baulinie|abstandslinie|wald|gewässer|strasse/i.test(p.titel);
-  const aufEigener = (l: { von: readonly number[]; nach: readonly number[]; text?: string }) => !(abstandsLinie || l.text?.startsWith('Überschreitung')) || !ringGrenze?.length || [l.von, l.nach].every((q) => aufParzelle(ringGrenze, [q[0]!, q[1]!]));
-  const vorHoehe = (bleibt ? linien.filter((_, i) => bleibt.has(i)) : linien).filter(aufEigener);
+  const aufEigener = (l: { von: readonly number[]; nach: readonly number[]; text?: string; ok?: boolean }) => l.ok === false || !(abstandsLinie || l.text?.includes('bis Baulinie')) || !ringGrenze?.length || [l.von, l.nach].every((q) => aufParzelle(ringGrenze, [q[0]!, q[1]!]));
+  const vorHoehe = (bleibt ? linien.filter((_, i) => bleibt.has(i)) : linien).filter(aufEigener).filter((l) => alleLinien || !l.nurListe);
   // David 15.12.: bei den Höhen ohne Auswahl nur die Linie der massgebenden (höchsten, eine verletzte zuerst); ein Klick auf eine Zeile zeigt genau diese
   const massgebend = (art === 'fassadenhoehe' || art === 'giebelhoehe' || art === 'gesamthoehe') && !alleLinien && vorHoehe.length > 1
     ? [[...vorHoehe].sort((x, y) => Number(x.ok) - Number(y.ok) || y.laenge - x.laenge)[0]!]
     : undefined;
   const linienEinzeln = massgebend ?? vorHoehe;
   if (linien.length > 0 && linienEinzeln.length === 0 && linien.some((l) => !aufEigener(l))) return 'Keine Baulinie (Abstandslinie) auf der Parzelle: im 3D wird nichts gezeigt.';
+  const hwsFokus = useKernLauf.getState().lauf?.darstellung?.seiten.find((s) => s.hauptwohnseite)?.fokus.match(/\d+:seite:\d+$/)?.[0];
   for (const l of linienEinzeln) {
     const [von, bis] = await Promise.all([insModell(l.von), insModell(l.nach)]);
     if (von && bis) {
-      const lot = l.lotrecht ? await Promise.all([insModell(l.lotrecht.von), insModell(l.lotrecht.nach)]) : undefined;
-      vor.linien.push({ von, bis, l: { ...l, ...(lot?.[0] && lot[1] ? { lotrecht: { von: lot[0], bis: lot[1], laenge: l.lotrecht!.laenge } } : { lotrecht: undefined }) } });
+      const lot = l.lotrecht && (art !== 'grenzabstand' || (hwsFokus && l.fokus.endsWith(hwsFokus))) ? await Promise.all([insModell(l.lotrecht.von), insModell(l.lotrecht.nach)]) : undefined;
+      if (l.bisBruestung) {
+        // senkrecht an der Seite, wo das Terrain am tiefsten ist, so lang wie der Wert des Kerns
+        const g = kernGelaende(modelId);
+        const fuss = Array.from({ length: 11 }, (_, i) => ({ x: von.x + ((bis.x - von.x) * (i + 0.5)) / 11, z: von.z + ((bis.z - von.z) * (i + 0.5)) / 11 }))
+          .map((q) => ({ ...q, y: gelaendeY(g, q.x, q.z, 0) ?? y })).reduce((a, b) => (b.y < a.y ? b : a));
+        vor.linien.push({ von: fuss, bis: { ...fuss, y: fuss.y + l.laenge }, l: { ...l, lotrecht: undefined, dick: true as const } });
+        continue;
+      }
+      vor.linien.push({ von, bis, l: { ...l, ...(art === 'grenzabstand' && hwsFokus && l.fokus.endsWith(hwsFokus) ? { duenn: true as const } : {}), ...(lot?.[0] && lot[1] ? { lotrecht: { von: lot[0], bis: lot[1], laenge: l.lotrecht!.laenge } } : { lotrecht: undefined }) } });
     }
   }
-  // UI.4 (David 15.12.): zu jedem Teilstück der Grenze eine Linie, die kürzeste von der Fassade; wo der Kern keine hat, grau und ohne Grenzwert
-  if (art === 'grenzabstand') {
-    const lauf = useKernLauf.getState().lauf;
-    const fassaden = (lauf?.darstellung?.seiten ?? []).flatMap((s) => (s.von && s.nach ? [{ von: [s.von[0], s.von[1]] as GrenzPt, nach: [s.nach[0], s.nach[1]] as GrenzPt }] : []));
-    if (lauf?.parzelle?.length && fassaden.length) {
-      const z2 = (v: number) => v.toFixed(2).replace('.', ',');
-      // alleLinien (Klick auf ein Urteil): nur die grauen Linien zu Teilstücken ohne Kernlinie; sonst je Teilstück die kürzeste (Kern: min und Farbe)
-      const kernPunkte = linien.flatMap((l) => [l.von, l.nach, ...(l.lotrecht ? [l.lotrecht.von, l.lotrecht.nach] : [])].map((q): GrenzPt => [q[0]!, q[1]!]));
-      for (const g of zuTeil ? kurzeLinien : kuerzesteGrenzLinien(lauf.parzelle, fassaden, kernPunkte, lauf.baulinien)) {
-        const k = zuTeil && !g.baulinie
-          ? linien.filter((_, i) => zuTeil[i] === g.teilstueck - 1).sort((x, y) => x.laenge - y.laenge)[0]
-          : undefined;
-        const [von, bis] = await Promise.all([insModell(g.von), insModell(g.nach)]);
-        if (!von || !bis) continue;
-        if (k) {
-          const abw = Math.abs(g.laenge - k.laenge) > 0.05;
-          vor.linien.push({ von, bis, l: { fokus: k.fokus, laenge: g.laenge, ok: k.ok, ...(k.soll !== undefined ? { soll: k.soll } : {}), ...(k.op ? { op: k.op } : {}),
-            ...(abw ? { text: `kürzest ${z2(g.laenge)} m · lotrecht ${z2(k.laenge)} m${k.soll !== undefined ? ` (${k.op === 'max' ? 'max' : 'min'} ${z2(k.soll)} m)` : ''}` } : {}) } });
-        } else {
-          vor.linien.push({ von, bis, l: { fokus: `grenze:${g.teilstueck}`, laenge: g.laenge, ok: true, zustand: 'grenze', ...(g.baulinie ? { text: `${z2(g.laenge)} m → Baulinie` } : {}) } });
-        }
+  // TF.1: beim Strassenabstand die Linie je Fassade zur Strasse grau dazu (nur Anzeige; das Urteil bleibt seine eigene Linie)
+  if (/^Strassenabstand/.test(p.titel)) {
+    // David 16.12.: je Seite nur die kürzeste Linie; hat die Seite schon die Linie des Urteils, keine graue dazu
+    const lang = (s: { von: readonly number[]; nach: readonly number[] }) => Math.hypot(s.nach[0]! - s.von[0]!, s.nach[1]! - s.von[1]!);
+    const jeSeite = new Map<string, NonNullable<NonNullable<typeof lauf0>['darstellung']>['strassenLinien'] extends (infer L)[] | undefined ? L : never>();
+    for (const s of lauf0?.darstellung?.strassenLinien ?? []) { const bisher = jeSeite.get(s.fokus); if (!bisher || lang(s) < lang(bisher)) jeSeite.set(s.fokus, s); }
+    for (const s of jeSeite.values()) {
+      const seite = s.fokus.match(/\d+:seite:\d+$/)?.[0];
+      if (seite && vor.linien.some((x) => x.l.fokus.endsWith(seite))) continue;
+      const [von, bis] = await Promise.all([insModell(s.von), insModell(s.nach)]);
+      if (!von || !bis) continue;
+      const laenge = Math.hypot(s.nach[0] - s.von[0], s.nach[1] - s.von[1]);
+      // David 16.12.: liegt sie auf der Linie des Urteils, nur diese zeigen
+      const nah = (a: ViewerPunkt, b: ViewerPunkt) => Math.hypot(a.x - b.x, a.z - b.z) < 2;   // praktisch dieselbe Strecke: das Ende verschoben um weniger als 2 m
+      if (vor.linien.some((x) => !x.l.fokus.startsWith('strasse:') && ((nah(x.von, von) && nah(x.bis, bis)) || (nah(x.von, bis) && nah(x.bis, von))))) continue;
+      vor.linien.push({ von, bis, l: { fokus: `strasse:${s.fokus}`, laenge, ok: true, zustand: 'grenze', text: `${laenge.toFixed(2).replace('.', ',')} m` } });
+    }
+  }
+  // KRZ.1: zu jedem Teilstück der Grenze die kürzeste Linie des Kerns; min und Farbe aus dem Urteil zum Teilstück, sonst grau
+  if (art === 'grenzabstand' && kurzeLinien.length) {
+    const z2 = (v: number) => v.toFixed(2).replace('.', ',');
+    const teilVon = linien.map((l) => (l.zustand ? -1 : teilstueckIndex(ringGrenze!, [l.von[0]!, l.von[1]!], [l.nach[0]!, l.nach[1]!])));
+    for (const g of kurzeLinien) {
+      if (nurGrenze !== null && g.teilstueck - 1 !== nurGrenze) continue;
+      const k = g.teilstueck ? linien.filter((_, i) => teilVon[i] === g.teilstueck - 1).sort((x, y) => x.laenge - y.laenge)[0] : undefined;
+      if (!k) continue;   // David 16.12.: nur Linien, die zu einem Urteil grenzAbstand gehören
+      if (!zuTeil) continue;   // Klick auf das Urteil: dessen eigene Linie ist schon gezeichnet
+      // David 16.12.: gezeichnet wird die Linie des lotrechten Urteils; die kürzere (Ecke) nur, wo sie das Urteil umkehren würde
+      const q = k && !unbeurteilt(g.laenge, k) ? { von: k.von, nach: k.nach, laenge: k.laenge } : g;
+      const [von, bis] = await Promise.all([insModell(q.von), insModell(q.nach)]);
+      if (!von || !bis) continue;
+      if (k && unbeurteilt(q.laenge, k)) {
+        vor.linien.push({ von, bis, l: { fokus: `grenze:${g.teilstueck}`, laenge: q.laenge, ok: true, zustand: 'grenze', text: `${z2(q.laenge)} m (nicht beurteilt)` } });
+      } else if (k) {
+        vor.linien.push({ von, bis, l: { fokus: k.fokus, laenge: q.laenge, ok: k.ok, farbe: k.ok ? '#15803d' : '#dc2626', ...(hwsFokus && k.fokus.endsWith(hwsFokus) ? { duenn: true as const } : {}), ...(k.soll !== undefined ? { soll: k.soll } : {}), ...(k.op ? { op: k.op } : {}) } });
       }
     }
   }
-  // UI.4 (David 15.12.): Streifen des Abstands über die ganze Fassade (senkrecht, nach aussen), gefärbt nach dem Urteil des Kerns: die Hauptwohnseite
-  // (grosser Grundabstand) und die Seiten mit Mehrlängenzuschlag (Zusammensetzung des Kerns: Grundwert + Zuschlag)
+  // David 16.12.: eine Fläche NUR beim grossen Grenzabstand: an der Hauptwohnseite, parallel zur Fassade (IVHB), so tief wie das Soll des Kerns, grün
+  // eingehalten, rot verletzt. Liegt die Seite hinter einer Baulinie, gibt es dort kein Urteil und keine Fläche
   if (art === 'grenzabstand') {
     const lauf = useKernLauf.getState().lauf;
     const seiten = lauf?.darstellung?.seiten ?? [];
@@ -492,78 +627,97 @@ async function zeigeKernLinien(
     const mx = alle.reduce((m, q) => [m[0] + q[0] / alle.length, m[1] + q[1] / alle.length], [0, 0]);
     const zahlM = (v: number) => v.toFixed(2).replace('.', ',');
     for (const s of seiten) {
-      if (!s.von || !s.nach) continue;
+      if (!s.von || !s.nach || !s.hauptwohnseite) continue;
       const nr = s.fokus.match(/(\d+:seite:\d+)$/)?.[1];
-      const u = nr ? linien.find((l) => l.fokus.endsWith(nr) && !l.zustand && l.soll !== undefined) : undefined;
+      const dieser = nr ? linien.filter((l) => l.fokus.endsWith(nr) && !l.zustand && l.soll !== undefined) : [];
+      // an der Hauptwohnseite stehen auch kleine Werte (Ecke, Grenze): massgebend ist das grösste Soll, der grosse Abstand
+      const u = [...dieser].sort((a, b) => b.soll! - a.soll!)[0];
       if (!u) continue;
-      const zs = lauf?.darstellung?.zusammensetzung?.[`grenzAbstand ${u.fokus}`];
-      const text = s.hauptwohnseite ? `Hauptwohnseite, grosser Grundabstand ${zahlM(u.soll!)} m`
-        : zs ? `Mehrlängenzuschlag: ${zahlM(u.soll!)} m (Grundabstand ${zahlM(zs.basis)} m + Zuschlag ${zahlM(zs.zuschlag)} m)` : undefined;
-      if (!text) continue;
+      const text = `Grosser Grenzabstand (Hauptwohnseite): ${zahlM(u.laenge)} m (min ${zahlM(u.soll!)} m)`;
       const dx = s.nach[0] - s.von[0], dy = s.nach[1] - s.von[1], l0 = Math.hypot(dx, dy) || 1;
       let nx = -dy / l0, ny = dx / l0;
       if ((s.von[0] - mx[0]) * nx + (s.von[1] - mx[1]) * ny < 0) { nx = -nx; ny = -ny; }
       const d = u.soll!;
-      const ecken: Array<[number, number]> = [[s.von[0], s.von[1]], [s.nach[0], s.nach[1]], [s.nach[0] + nx * d, s.nach[1] + ny * d], [s.von[0] + nx * d, s.von[1] + ny * d]];
+      // David 16.12.: die Fläche beginnt dort, wo die Messlinie des Kerns am Gebäude ansetzt (z. B. Balkonkante), nicht an der Wand
+      const aussen = (q: readonly number[]) => (q[0]! - s.von![0]) * nx + (q[1]! - s.von![1]) * ny;
+      const ab = Math.max(0, Math.min(aussen(u.von), aussen(u.nach)));
+      const ecken: Array<[number, number]> = ([[s.von, ab], [s.nach, ab], [s.nach, ab + d], [s.von, ab + d]] as const).map(([q, w]) => [q[0] + nx * w, q[1] + ny * w]);
       const ring = (await Promise.all(ecken.map((e) => insModell(e)))).filter((q): q is ViewerPunkt => q !== null);
-      if (ring.length === 4) (vor.streifen ??= []).push({ ring: [...ring, ring[0]!], text, ok: u.ok, key: s.fokus });
+      if (ring.length === 4) for (const x of vor.linien) if (x.l.fokus.endsWith(nr!) && x.l.soll === u.soll) x.l = { ...x.l, text: '' };
+      if (ring.length === 4) (vor.streifen ??= []).push({ ring: [...ring, ring[0]!], text, ok: u.ok, key: s.fokus, farbe: u.ok ? '#15803d' : '#dc2626', dick: true });
     }
   }
-  // UI.4 (David 15.12.): Gebäudelänge: das umschreibende Rechteck der Fassadenlinien in der Richtung der Längenlinie des Kerns, dazu die Vorsprünge farbig
+  // David 16.12.: Gebäudelänge und -breite: EIN Rechteck des Kerns (LEN.2, alle vier Seiten dünn), darin die Seite des gewählten Masses
+  // hervorgehoben und beschriftet. Der Viewer rechnet keine Ecken. Alles auf der Höhe des Fassadenfusses (±0.00).
   let vorspruengeGuids: string[] = [];
-  if (art === 'laenge') {
+  if (art === 'laenge' || art === 'breite') {
     const lauf = useKernLauf.getState().lauf;
-    const l0 = linien.find((l) => !l.zustand) ?? linien[0];
-    const pts = (lauf?.darstellung?.seiten ?? []).flatMap((s) => (s.von && s.nach ? [s.von, s.nach] : []));
-    if (l0) pts.push(l0.von, l0.nach);   // die Länge des Kerns zählt auch Vorsprünge (Balkon): das Rechteck reicht bis an ihre Linie
-    if (l0 && pts.length >= 3) {
-      const dx = l0.nach[0] - l0.von[0], dy = l0.nach[1] - l0.von[1], n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n, vx = -uy, vy = ux;
-      const a = pts.map((q) => q[0] * ux + q[1] * uy), b = pts.map((q) => q[0] * vx + q[1] * vy);
-      const a0 = Math.min(...a), a1 = Math.max(...a), b0 = Math.min(...b), b1 = Math.max(...b);
-      const pt = (s: number, t: number): [number, number] => [s * ux + t * vx, s * uy + t * vy];
-      const ecken = [pt(a0, b0), pt(a1, b0), pt(a1, b1), pt(a0, b1)];
-      const ring = (await Promise.all(ecken.map((e) => insModell(e)))).filter((q): q is ViewerPunkt => q !== null);
-      const z = (v: number) => v.toFixed(2).replace('.', ',');
-      if (ring.length === 4) vor.streifen = [{ ring: [...ring, ring[0]!], text: `Umschreibendes Rechteck: ${z(a1 - a0)} m × ${z(b1 - b0)} m`, ok: l0.ok, key: 'laenge-rechteck' }];
+    const z = (v: number) => v.toFixed(2).replace('.', ',');
+    const lagen = lauf?.darstellung?.messlinien ?? [];
+    const gewaehlt = art === 'laenge' ? 'gebaeudeLaenge' : 'gebaeudeBreite';
+    const amFuss = async (q: readonly number[]) => { const v = await insModell(q); return v ? { ...v, y } : null; };
+    const gezeigt = new Set<string>();
+    for (const fokus of new Set([...linien.map((l) => l.fokus), ...orte.map((o) => o.fokus)])) {   // auch ohne Grenzwert («nicht geregelt»)
+      const rechteck = lauf?.darstellung?.rechtecke?.find((f) => /^gebaeude(Laenge|Breite)$/.test(f.mass) && f.fokus === fokus)?.ring;
+      if (rechteck) {
+        const ring = (await Promise.all(rechteck.map(amFuss))).filter((q): q is NonNullable<typeof q> => q !== null);
+        if (ring.length === rechteck.length) (vor.streifen ??= []).push({ ring, text: '', ok: true, duenn: true, key: `laenge-rechteck-${fokus}` });
+      }
+      for (const [mass, name] of [[gewaehlt, art === 'laenge' ? 'Länge' : 'Breite']] as const) {
+        const u = lauf?.paket.urteile.find((x) => x.mass === mass && x.fokus === fokus);
+        const linie = lagen.find((m) => m.mass === mass && m.fokus === fokus);
+        const wert = u ? Number(u.ist) : linie?.ist;
+        if (!linie || wert === undefined) continue;
+        const [von, bis] = await Promise.all([amFuss(linie.von), amFuss(linie.nach)]);
+        if (!von || !bis) continue;
+        const soll = u?.grenze !== undefined ? Number(u.grenze) : undefined, op = u?.operator ?? (lauf?.darstellung?.operator?.[mass] === 'min' ? 'min' : 'max');
+        gezeigt.add(fokus);
+        vor.linien.push({ von, bis, l: { fokus: `${mass}:${fokus}`, laenge: wert, ok: !u?.verletzt, dick: true, ...(u ? { farbe: u.verletzt ? '#dc2626' : '#15803d' } : {}), text: `${name} ${z(wert)} m${soll !== undefined ? ` (${op} ${z(soll)} m)` : ''}` } });
+      }
     }
+    // die Linien des Kerns selbst nicht noch einmal
+    vor.linien = vor.linien.filter((x) => !gezeigt.has(x.l.fokus));
     vorspruengeGuids = [...new Set(Object.values(lauf?.darstellung?.vorsprung ?? {}).flat())];
   }
+  if (/^Gesamtlänge/.test(p.titel)) await gesamtlaengeEinmal(vor, insModell, y);
+  await zusatzAnzeige(vor, art, p, insModell);
   for (const f of flaechen) {
     const ringe = await Promise.all(f.ringe.map(async (r) => (await Promise.all(r.map(insModell))).filter((q) => q !== null)));
+    if (f.mass === 'gewaesserraumUeberschneidung') continue;   // David 16.12.: kein Gewässerraum im 3D, die Gewässerabstandslinie reicht
     vor.flaechen.push({ ringe: istDachaufbauFlaeche(f.mass) ? hebeAufBauteile(ringe, meshes, FOOTPRINT_EXCLUDE_TYPES) : ringe, f });
   }
   for (const o of orte) {
     // UI.4: im Grenzabstand keine Etiketten «nicht prüfbar (R3)» oder «Baulinie statt Grenzabstand» am Gebäude: die graue Linie «→ Baulinie» sagt es, R3 steht im Panel
-    if (art === 'grenzabstand') continue;
+    // David 16.12. (Elgg A): liegt die Hauptwohnseite hinter der Verkehrsbaulinie, sagt es ein Etikett an dieser Seite, sonst «fehlt» der grosse Abstand
+    const hwsOhne = art === 'grenzabstand' && istHwsHinterBaulinie(o);
+    if (!hwsOhne && (art === 'grenzabstand' || p.titel === 'Gebäudeabstand' || o.zustand === R3_TEXT)) continue;
+    // David 15.12.: bei den Höhen keine gestrichelte Linie entlang der Fassade (sie sah wie eine Breite aus); nur beim Klick auf eine Zeile
+    if (!alleLinien && (art === 'fassadenhoehe' || art === 'giebelhoehe' || art === 'gesamthoehe')) continue;
     const [von, bis] = await Promise.all([insModell(o.von), insModell(o.nach)]);
-    if (von && bis) vor.orte.push({ von, bis, o });
+    if (von && bis) vor.orte.push({ von, bis, o: hwsOhne ? { ...o, text: 'Hauptwohnseite: kein Grenzabstand (hinter Verkehrsbaulinie)' } : o });
   }
   const text = (g: GelegteKernLinien, mitGelaende: boolean) => {
-    const rot = g.liste.filter((l) => l.verletzt).length;
-    const was = [
-      ...(g.nLinien ? [`${g.nLinien === 1 ? '1 Messlinie' : `${g.nLinien} Messlinien`} des Kerns`] : []),
-      // DAR.9: the Teile of the Bauvolumen: their Grundriss coloured, the Volumen in the label
-      ...(g.nFlaechen ? [flaechen.every((f) => f.koerper)
-        ? `${g.nFlaechen === 1 ? 'der Körper' : `${g.nFlaechen} Körper`} des Bauvolumens über dem Umriss (eingefärbt, das gezählte Volumen im Schild)`
-        : flaechen.every((f) => f.einheit === 'm³')
-        ? `${g.nFlaechen === 1 ? '1 Teilvolumen' : `${g.nFlaechen} Teilvolumen`} des Kerns (Grundriss eingefärbt, Volumen im Schild)`
-        : `${g.nFlaechen === 1 ? '1 Fläche' : `${g.nFlaechen} Flächen`} des Kerns`] : []),
-      ...(g.nOrte ? [`${g.nOrte} ${g.nOrte === 1 ? 'Fassade' : 'Fassaden'} als Ort (gestrichelt, keine Messlinie)`] : []),
-    ].join(', ');
-    return `${name}: ${was} im 3D${rot ? `; ${rot} nicht eingehalten (rot)` : ''}${p.zustand ? `; grau: ${p.zustand}, kein Urteil` : ''}.${lageText(g, mitGelaende)}${
-      art === 'gesamthoehe' ? ' Die Linie steht am massgebenden Punkt des Dachs (grösster Höhenunterschied); ihr Fuss liegt auf dem Terrain lotrecht darunter.' : ''
-    }${p.masslinieVerworfen ? ` ${p.masslinieVerworfen}.` : ''}${p.ohneLinie ? ` ${p.ohneLinie}` : ''}${vorspruengeGuids.length ? ' Orange: Vorsprünge der Fassaden (Dach, Balkon …) laut Kern; ob sie in der Länge mitzählen, steht im Hinweis bei der Seite.' : ''} Zurücksetzen entfernt die Linien.`;
+    return [p.masslinieVerworfen ? `${p.masslinieVerworfen}.` : '', p.ohneLinie ?? '', vorspruengeGuids.length ? 'Orange: Vorsprünge der Fassaden.' : ''].filter(Boolean).join(' ');
   };
   const gelaende = kernGelaende(modelId);
   const g = legeKernLinien(vor, art, gelaende, y);
   if (g.liste.length === 0) return 'Die Linien liessen sich nicht ins Modell umrechnen.';
-  setzeMasslinien(art, g.liste);
+  // ATT.1: die Linie liegt auf Geschossbodenhöhe, die Terrassenplatte würde sie verdecken
+  // David 17.12.: bei der Gesamthöhe grau und beschriftet, was der Kern nicht als Dachaufbau zählt (Kamin, Solaranlage)
+  const ausgenommen = art === 'gesamthoehe' ? zeigeAusgenommene(meshes as unknown as ReadonlyArray<RaumMesh>, modelId!) : [];
+  setzeMasslinien(art, p.titel === 'Rücksprung' ? g.liste.map((l) => ({ ...l, obenauf: true as const })) : [...g.liste, ...ausgenommen]);
   if (vorspruengeGuids.length) {
     const state = useViewerStore.getState(), farben = new Map<number, RGBA>();
     for (const { modelId: mid, store } of gatherModelStores(state)) for (const gd of vorspruengeGuids) { const e = store.entities.getExpressIdByGlobalId(gd); if (e >= 0 && !/roof|covering/i.test(store.entities.getTypeName(e) ?? '')) farben.set(state.toGlobalId(mid, e), [0.96, 0.55, 0.1, 1]); }
     if (farben.size) { state.setPendingColorUpdates(farben); azAnsicht.gefaerbt = true; }
   }
-  axonometrie(meshes, g.liste.flatMap((l) => [l.von, l.bis, ...(l.ringe ?? []).flat()]));
+  // David 15.12.: eine gewählte Masslinie: sanft so drehen, dass sie in der Mitte steht und man Richtung Gebäudemitte schaut
+  const masse = g.liste.filter((l) => !l.nurText && !l.gestrichelt && !l.ringe?.length);
+  letzteMeshes = meshes;
+  // LEN.2: bei Länge und Breite bleibt das ganze Rechteck im Bild
+  if (art === 'laenge' || art === 'breite' || ausgenommen.length > 0 || masse.length !== 1 || !blickAufLinie(meshes, masse[0]!, p.titel === 'Rücksprung')) axonometrie(meshes, g.liste.filter((l) => !l.key.startsWith('streifen-anzeige')).flatMap((l) => [l.von, l.bis, ...(l.ringe ?? []).flat()]));   // die Abstandslinie läuft weit über die Parzelle hinaus
+  // nach dem Kameraschritt: der hebt eine Freistellung auf
+  if (p.titel === 'Rücksprung') zeigeNurBisDecke(meshes as unknown as ReadonlyArray<RaumMesh & { ifcType?: string }>, Math.max(...g.liste.map((l) => Math.max(l.von.y, l.bis.y))), modelId!);
   if (useViewerStore.getState().activeTool === 'measure') useViewerStore.getState().setActiveTool('select');
   // DAR.2b: comes the terrain later (the large one after loading) or goes, the points without a height move with it; the view stays
   if (g.aufGelaende + g.aufNull > 0) {
@@ -571,11 +725,54 @@ async function zeigeKernLinien(
       if (!masslinien.some((x) => x.art === art)) return;
       const jetzt = kernGelaende(modelId);
       const neu = legeKernLinien(vor, art, jetzt, y);
-      setzeMasslinien(art, neu.liste);
+      setzeMasslinien(art, [...neu.liste, ...ausgenommen]);
       melde?.(text(neu, !!jetzt));
     });
   }
   return text(g, !!gelaende);
+}
+
+/** David 17.12.: beim Rücksprung nur Wände (mit Fenstern und Türen) und Decken bis zur Decke mit der Messlinie: darüber nur die Attikawände. */
+function zeigeNurBisDecke(meshes: ReadonlyArray<RaumMesh & { ifcType?: string }>, deckeY: number, modelId: string): void {
+  const state = useViewerStore.getState();
+  const zeigen = new Set(meshes.filter((m) => {
+    if (/IfcWall|IfcWindow|IfcDoor|IfcCurtainWall/i.test(m.ifcType ?? '')) return true;
+    if (!/IfcSlab/i.test(m.ifcType ?? '')) return false;
+    const o = m.origin ?? [0, 0, 0];
+    let oben = -Infinity;
+    for (let i = 1; i < m.positions.length; i += 3) oben = Math.max(oben, m.positions[i]! + o[1]!);
+    return oben <= deckeY + 0.3;
+  }).map((m) => state.toGlobalId(modelId, m.expressId)));
+  if (!zeigen.size) return;
+  state.setIsolatedEntities(zeigen);
+  azAnsicht.isoliert = true;
+}
+
+/** Färbt die Bauteile des Kern-Hinweises «Nicht als Dachaufbau gezählt» hellgrau und gibt je Bauteil ein Schild an seiner Oberkante zurück. */
+function zeigeAusgenommene(meshes: ReadonlyArray<RaumMesh>, modelId: string): Masslinie3D[] {
+  const state = useViewerStore.getState();
+  const store = gatherModelStores(state)[0]?.store;
+  const elemente = ((useKernLauf.getState().lauf?.paket.hinweise ?? []) as unknown as Array<{ text: string; elemente?: { id: string; name: string }[] }>).filter((h) => h.text.startsWith('Nicht als Dachaufbau gezählt')).flatMap((h) => h.elemente ?? []);
+  const farben = new Map<number, RGBA>();
+  const schilder = [...new Map(elemente.map((e) => [e.id, e.name])).entries()].flatMap(([guid, name]): Masslinie3D[] => {
+    const id = store?.entities.getExpressIdByGlobalId(guid);
+    if (id === undefined || id <= 0) return [];
+    let x = 0, z = 0, n = 0, oben = -Infinity;
+    for (const mesh of meshes) {
+      if (mesh.expressId !== id) continue;
+      const o = mesh.origin ?? [0, 0, 0];
+      for (let i = 0; i + 2 < mesh.positions.length; i += 3) {
+        x += mesh.positions[i]! + o[0]!; z += mesh.positions[i + 2]! + o[2]!; n++;
+        oben = Math.max(oben, mesh.positions[i + 1]! + o[1]!);
+      }
+    }
+    if (!n) return [];
+    farben.set(state.toGlobalId(modelId, id), [0.82, 0.82, 0.84, 1]);
+    const q = { x: x / n, y: oben + 0.4, z: z / n };
+    return [{ key: `ausgenommen-${guid}`, von: q, bis: q, mass: 0, nurText: true, obenauf: true, farbe: '#64748b', textFarbe: 'white', text: `zählt nicht (${name || 'Bauteil'})` }];
+  });
+  if (farben.size) { state.setPendingColorUpdates(farben); azAnsicht.gefaerbt = true; }
+  return schilder;
 }
 
 /** KOR.4: Dachaufbauten im 3D: Wände gefärbt; je Seite die Kante der Messfläche mit der Breite der Aufbauten, auf der Höhe ihres
@@ -606,7 +803,7 @@ async function zeigeDachaufbauten(
     }
     const f = flaechen.find((x) => x.fokus === a.fokus);
     // KOR.4: beim Flachdach gibt der Kern keine Messfläche; die Lage kommt dann nur aus der Seite und den Wänden (unten)
-    if (!tief || (!f?.ringe[0] && !a.seite)) continue;
+    if (!a.breite || !tief || (!f?.ringe[0] && !a.seite)) continue;   // ohne Breite aus dem Kern: nur die Wände färben
     const ring = f?.ringe[0] ? (await Promise.all(f.ringe[0].map((q) => insModell(q)))).filter((q): q is ViewerPunkt => q !== null) : [];
     // die Kante der Messfläche so lang wie die Breite, die nächste am Fuss
     let best: { a: ViewerPunkt; b: ViewerPunkt; w: number } | null = null;
@@ -637,16 +834,14 @@ async function zeigeDachaufbauten(
       }
     }
     if (!best) continue;
-    const laenge = a.laenge ?? (a.anteil > 0 ? a.breite / a.anteil : 0);
+    const laenge = a.laenge;
     const op = a.op === 'min' ? 'min' : 'max';
     // (2) die Breite des Dachaufbaus auf seiner Höhe, (3) das Schild mit dem Anteil darüber
     liste.push({ key: `da-${a.fokus}`, von: { x: best.a.x, y: tief.y, z: best.a.z }, bis: { x: best.b.x, y: tief.y, z: best.b.z }, mass: a.breite,
       verletzt: !a.ok, obenauf: true, text: `Dachaufbau ${zahl(a.breite)} m` });
     const mitte = { x: (best.a.x + best.b.x) / 2, y: tief.y + 1.2, z: (best.a.z + best.b.z) / 2 };
-    liste.push({ key: `da-anteil-${a.fokus}`, von: mitte, bis: mitte, mass: a.anteil, nurText: true, verletzt: !a.ok,
-      text: `Aufbau ${zahl(a.breite)} m von ${zahl(laenge)} m = ${prozent(a.anteil)}${a.grenze !== undefined ? ` (${op} ${prozent(a.grenze)})` : ''}` });
     // (1) die Länge der Fassade entlang der Traufe: die Seite auf der Höhe der Wandkrone an ihr
-    if (a.seite) {
+    if (a.seite && laenge !== undefined) {
       const [s0, s1] = await Promise.all([insModell(a.seite[0]), insModell(a.seite[1])]);
       if (s0 && s1) {
         const lx = s1.x - s0.x, lz = s1.z - s0.z, ll = Math.hypot(lx, lz) || 1;
@@ -668,7 +863,7 @@ async function zeigeDachaufbauten(
   if (farben.size) { state.setPendingColorUpdates(farben); azAnsicht.gefaerbt = true; }
   setzeMasslinien('flaeche', liste);
   axonometrie(meshes, liste.flatMap((l) => [l.von, l.bis]));
-  return `${p.text ?? p.titel} Im 3D: die Wände der Dachaufbauten (grün eingehalten, rot nicht eingehalten) und ihre Breite an der Traufe. Zurücksetzen entfernt die Ansicht.`;
+  return 'Grün: eingehalten, rot: nicht eingehalten.';
 }
 
 /** DAR.2b: the unsubscribe of the lines that follow the terrain (one Prüfpunkt at a time, ended by zuruecksetzen). */
@@ -693,7 +888,7 @@ function zeigeBauteile(p: IvhbPunkt, meshes: Parameters<typeof axonometrie>[0]):
   azAnsicht.gefaerbt = true;
   if (state.activeTool === 'measure') state.setActiveTool('select');
   const rot = [...farben.values()].filter((f) => f === VG_FARBE.rot).length;
-  return `${p.titel}: ${farben.size} ${farben.size === 1 ? 'Bauteil' : 'Bauteile'}, an denen der Kern gemessen hat${p.zustand ? ` (grau: ${p.ist ?? p.zustand}, kein Urteil)` : rot ? `; ${rot} nicht eingehalten (rot)` : ' (grün)'}. Zurücksetzen entfernt die Farbe.`;
+  return '';
 }
 
 /** KOR.4 (David 11.12.): die Elemente eines Hinweises hervorheben (ausgewählt, der Rest gedämpft); derselbe Hinweis nochmals: aufheben. */
@@ -702,10 +897,21 @@ let hinweisGezeigt: string | null = null;
 let seiteGezeigt: string | null = null;
 /** UI.4: beim Klick auf ein Urteil zeigt der Grenzabstand alle Linien (die des Urteils obenauf), nicht nur die kürzeste je Grenze. */
 let alleLinien = false;
+/** David 15.12.: Klick auf eine Grenzzeile: genau die Linie dieses Grenzteilstücks. */
+let nurGrenze: number | null = null;
+let letzteMeshes: Parameters<typeof blickAufLinie>[0] = [];
+
+async function zeigeGrenze(p: IvhbPunkt, teil: number): Promise<void> {
+  const schluessel = `${p.nr}|g${teil}`;
+  if (seiteGezeigt === schluessel) { zuruecksetzen(); return; }
+  nurGrenze = teil; alleLinien = true;
+  try { await zeigeMasslinie(p); } finally { nurGrenze = null; alleLinien = false; }
+  seiteGezeigt = schluessel;
+}
 
 async function zeigeSeite(p: IvhbPunkt, seite: string, guids: readonly string[]): Promise<void> {
   const schluessel = `${p.nr}|${seite}`;
-  if (seiteGezeigt === schluessel) { seiteGezeigt = null; zuruecksetzen(); return; }
+  if (seiteGezeigt === schluessel) { zuruecksetzen(); return; }
   alleLinien = true;
   try { await zeigeMasslinie(p); } finally { alleLinien = false; }
   seiteGezeigt = schluessel;
@@ -715,7 +921,7 @@ async function zeigeSeite(p: IvhbPunkt, seite: string, guids: readonly string[])
   if (meine.length === 0) return;
   masslinien = masslinien.map((l) => (istSeite(l) ? { ...l, obenauf: true as const } : { ...l, farbe: '#9ca3af', textFarbe: '#111827' }));
   hoerer.forEach((h) => h());
-  axonometrie([], meine.flatMap((l) => [l.von, l.bis]));
+  if (!blickAufLinie(letzteMeshes, meine[0]!)) axonometrie([], meine.flatMap((l) => [l.von, l.bis]));
   if (guids.length) {
     const state = useViewerStore.getState(), farben = new Map<number, RGBA>();
     for (const { modelId, store } of gatherModelStores(state)) for (const g of guids) { const e = store.entities.getExpressIdByGlobalId(g); if (e >= 0) farben.set(state.toGlobalId(modelId, e), [0.15, 0.45, 0.95, 1]); }
@@ -723,10 +929,20 @@ async function zeigeSeite(p: IvhbPunkt, seite: string, guids: readonly string[])
   }
 }
 
-function zeigeHinweisElemente(guids: readonly string[]): void {
+/** ATL.7: eine Fassadenseite («1:seite:4») aus der Atlas-Antwort zeigen wie ein Klick auf ihre Zeile (Grenzabstand zuerst). */
+export function zeigeFassade(kapitel: readonly IvhbKapitel[], seite: string): void {
+  const punkte = kapitel.flatMap((c) => c.punkte).filter((p) => p.masslinie && p.messlinien?.some((l) => l.fokus.endsWith(seite)));
+  const punkt = punkte.find((p) => p.titel === 'Grenzabstand') ?? punkte[0];
+  if (punkt) void zeigeSeite(punkt, seite, []);
+}
+
+export function zeigeHinweisElemente(guids: readonly string[]): void {
   const schluessel = guids.join(' ');
   const war = hinweisGezeigt === schluessel;
   zuruecksetzen();
+  // die Zeile der Prüfgrösse ist nicht mehr gezeigt: ein Klick auf sie zeigt sie wieder
+  useGewaehlt.setState({ key: null, meldung: null });
+  allesStapeln();
   if (war) return;
   const state = useViewerStore.getState();
   const ids = new Set<number>();
@@ -740,6 +956,11 @@ function zeigeHinweisElemente(guids: readonly string[]): void {
     }
   }
   if (ids.size === 0) return;
+  // David 16.12.: Räume sind sonst ausgeblendet, und die Kamera geht zu den Bauteilen
+  const ziele = gatherModelStores(state).flatMap(({ modelId, store }) => (state.models.get(modelId)?.geometryResult?.meshes ?? [])
+    .filter((m) => ids.has(state.toGlobalId(modelId, m.expressId))).map((m) => ({ m, raum: store.entities.getTypeName(m.expressId) === 'IfcSpace' })));
+  if (ziele.some((z) => z.raum) && !state.typeVisibility.spaces) { state.toggleTypeVisibility('spaces'); azAnsicht.raeumeEingeschaltet = true; }
+  if (ziele.length) axonometrie(ziele.map((z) => ({ positions: z.m.positions, origin: z.m.origin })));
   state.setGhostExceptEntities(ids);
   state.setPendingColorUpdates(new Map([...ids].map((id) => [id, [0.15, 0.45, 0.95, 1]] as [number, RGBA])));
   azAnsicht.gefaerbt = true;
@@ -753,12 +974,14 @@ const azAnsicht: {
   gefaerbt: boolean;
   vorherigeEbenen: LevelDisplayMode | null;
   vorherigerAbstand: number | null;
+  gelaende: { durch: boolean; deckung: number } | null;
 } = {
   raeumeEingeschaltet: false,
   isoliert: false,
   gefaerbt: false,
   vorherigeEbenen: null,
   vorherigerAbstand: null,
+  gelaende: null,
 };
 /** Gap between the storeys pulled apart for the rooms of the Ausnützungsziffer, m. */
 const AZ_EXPLOSION_M = 6;
@@ -823,17 +1046,19 @@ async function zeigeRaeumeExplodiert(args: {
   dazu?: readonly number[];
   /** Baurecht fork (David 12.12.): die Schilder der Räume erst beim Klick auf den Raum zeigen (nur sein eigenes), sonst nur Färbung */
   schildBeiKlick?: boolean;
+  /** S2/S3 (David 16.12.): die Geschosse an ihrem Ort lassen, nicht auseinanderziehen */
+  amOrt?: boolean;
 }): Promise<void> {
   const { store, modelId, raeume, boxVon, farbeVon, schildVon, art, einheit = 'm²', linieVon, dazu = [], schildBeiKlick = false } = args;
   const klickSchilder = new Map<number, Masslinie3D>();
   const state = useViewerStore.getState();
   // The storeys pulled apart (the viewer's «Exploded»), so the rooms of every storey can be seen; the labels and the frame
   // follow the lift of each storey.
-  if (state.explodedGap !== AZ_EXPLOSION_M) {
+  if (!args.amOrt && state.explodedGap !== AZ_EXPLOSION_M) {
     azAnsicht.vorherigerAbstand = state.explodedGap;
     state.setExplodedGap(AZ_EXPLOSION_M);
   }
-  if (state.levelDisplayMode !== 'exploded') {
+  if (!args.amOrt && state.levelDisplayMode !== 'exploded') {
     azAnsicht.vorherigeEbenen = state.levelDisplayMode;
     applyLevelDisplayMode('exploded');
   }
@@ -852,7 +1077,7 @@ async function zeigeRaeumeExplodiert(args: {
     const h = hebung(r.expressId);
     punkte.push({ x: b.x0, y: b.lo + h, z: b.z0 }, { x: b.x1, y: b.hi + h, z: b.z1 });
     const l = linieVon?.(r.expressId);
-    if (l) schilder.push({ ...l, von: { ...l.von, y: l.von.y + h }, bis: { ...l.bis, y: l.bis.y + h }, ...(l.ringe ? { ringe: l.ringe.map((ring) => ring.map((q) => ({ ...q, y: q.y + h }))) } : {}) });
+    if (l) schilder.push({ ...l, von: { ...l.von, y: l.von.y + h }, bis: { ...l.bis, y: l.bis.y + h }, ...(l.ringe ? { ringe: l.ringe.map((ring) => ring.map((q) => ({ ...q, y: q.y + h }))) } : {}), ...(l.kasten ? { kasten: l.kasten.map((q) => ({ ...q, y: q.y + h })) } : {}) });
     const s = schildVon?.(r.expressId);
     if (!s) continue;
     // Hanging from the ceiling, in the middle of the room.
@@ -868,16 +1093,17 @@ async function zeigeRaeumeExplodiert(args: {
   }
   const id = (expressId: number) => state.toGlobalId(modelId, expressId);
   state.clearEntitySelection();
-  state.setIsolatedEntities(new Set([...raeume.map((r) => id(r.expressId)), ...dazu]));
+  // S3: an Ort bleibt das Gelände der Umgebung mit im Bild
+  state.setIsolatedEntities(new Set([...raeume.map((r) => id(r.expressId)), ...dazu, ...(args.amOrt ? [TERRAIN_OVERLAY_EXPRESS_ID] : [])]));
   azAnsicht.isoliert = true;
   // KOR.4: die übrigen gezeigten Bauteile (Decken) stark gedämpft
-  const farben = new Map<number, RGBA>([...dazu.map((d) => [d, [0.8, 0.8, 0.82, 0.12]] as [number, RGBA]), ...raeume.map((r) => [id(r.expressId), farbeVon(r.expressId)] as [number, RGBA])]);
+  const farben = new Map<number, RGBA>([...dazu.map((d) => [d, [0.8, 0.8, 0.82, art === 'vollgeschosse' ? 0.45 : 0.12]] as [number, RGBA]), ...raeume.map((r) => [id(r.expressId), farbeVon(r.expressId)] as [number, RGBA])]);
   state.setPendingColorUpdates(farben);
   // Moving the storeys apart rebuilds their geometry and drops the colours of the lifted storeys: once the move is done,
   // the colours are set again.
-  await new Promise((r) => setTimeout(r, 200)); // the level effect pushes the move after the next render
-  for (let i = 0; i < 40 && useViewerStore.getState().pendingMeshTranslations !== null; i++) await new Promise((r) => setTimeout(r, 50));
-  await new Promise((r) => setTimeout(r, 100));
+  const meine = ansichtNr;
+  await warteAufHebung();
+  if (meine !== ansichtNr) throw VERALTET;
   useViewerStore.getState().setPendingColorUpdates(new Map(farben));
   azAnsicht.gefaerbt = true;
   setzeMasslinien(art, schilder);
@@ -949,8 +1175,10 @@ async function zeigeAzRaeume(
     const m2 = g?.zaehltM2 ?? zaehlen.reduce((s, r) => s + (r.flaecheM2 ?? 0), 0);
     const q = { x: (Math.min(...bs.map((b) => b.x0)) + Math.max(...bs.map((b) => b.x1))) / 2, y: Math.max(...bs.map((b) => b.hi)), z: (Math.min(...bs.map((b) => b.z0)) + Math.max(...bs.map((b) => b.z1))) / 2 };
     const name = g?.name ?? 'Ohne Geschoss';
-    schildJe.set(im[0].expressId, { key: `az-${guid}`, von: q, bis: q, mass: m2, nurText: true, farbe: '#334155', textFarbe: 'white',
-      text: `${name}: ${m2.toFixed(1).replace('.', ',')} m² anrechenbar (${zaehlen.length} von ${im.length} ${im.length === 1 ? 'Raum' : 'Räumen'})` });
+    const x = [Math.min(...bs.map((b) => b.x0)), Math.max(...bs.map((b) => b.x1))], y = [Math.min(...bs.map((b) => b.lo)), Math.max(...bs.map((b) => b.hi))], z = [Math.min(...bs.map((b) => b.z0)), Math.max(...bs.map((b) => b.z1))];
+    const kasten = x.flatMap((a) => y.flatMap((b) => z.map((c) => ({ x: a, y: b, z: c }))));
+    schildJe.set(im[0].expressId, { key: `az-${guid}`, von: q, bis: q, mass: m2, nurText: true, kasten, farbe: '#334155', textFarbe: 'white',
+      text: `${name}: ${m2.toFixed(1).replace('.', ',')} m² anrechenbar` });
   }
 
   await zeigeRaeumeExplodiert({
@@ -1039,27 +1267,133 @@ async function zeigeGeschosse(
   const teilNach = new Map(teile.map((r) => [r.expressId, r]));
   const farbeVon = (e: number): RGBA => geschossFarbe(geschossNach.get(teilNach.get(e)!.geschoss)?.art);
 
-  await zeigeRaeumeExplodiert({ store, modelId, raeume: teile, boxVon, farbeVon, art: 'vollgeschosse' });
-
-  // UI.2 (David 12.12.): die Legende mit drei Farben bleibt, die Auflistung pro Geschoss entfällt
-  setzeVgLegende({
-    farben: [
-      { farbe: alsCss(GESCHOSS_FARBE.voll), text: 'Vollgeschoss' },
-      { farbe: alsCss(GESCHOSS_FARBE.unter), text: 'Untergeschoss' },
-      { farbe: alsCss(GESCHOSS_FARBE.dach), text: 'Dach- oder Attikageschoss' },
-      ...(geschosse.some((g) => geschossFarbe(g.art) === GESCHOSS_FARBE.andere) ? [{ farbe: alsCss(GESCHOSS_FARBE.andere), text: 'anderes Geschoss' }] : []),
-    ],
-    zeilen: [],
+  // David 16.12.: die Aussenwände der Geschosse mit Ausragungs-Linien blass dazu, damit die Linien an der Fassade stehen
+  const zeigtUg = (guid: string) => /Unter/.test(p.titel) || geschossNach.get(guid)?.art !== 'Untergeschoss';
+  const waende = Object.keys(kern.ugAusragung ?? {}).filter((g) => geschossNach.has(g) && zeigtUg(g)).flatMap((guid) => {
+    const e = store.entities.getExpressIdByGlobalId(guid);
+    return (e < 0 ? [] : (store.spatialHierarchy?.getStoreyElements(e) ?? [])).filter((x) => mitMesh.has(x) && /wall/i.test(store.entities.getTypeName(x) ?? ''));
   });
-  if (p.zustand) return `${p.titel}: ${p.zustand}, kein Urteil. Die Legende unten nennt die Farben.`;
-  const n = geschosse.filter((g) => g.zaehlt).length;
-  return `${p.titel}: ${istErlaubt(p.ist ?? String(n), p.soll)}${p.urteil === 'verletzt' ? ', nicht eingehalten' : ''}. Die Legende unten nennt die Farben.`;
+  const dazu = waende.map((e) => useViewerStore.getState().toGlobalId(modelId, e));
+  await zeigeRaeumeExplodiert({ store, modelId, raeume: teile, boxVon, farbeVon, art: 'vollgeschosse', amOrt: true, dazu });
+  // S3: das Gelände halbtransparent, damit man das Untergeschoss darin sieht
+  const ansicht = useViewerStore.getState();
+  azAnsicht.gelaende = { durch: ansicht.groundXrayEnabled, deckung: ansicht.groundOpacity };
+  ansicht.setGroundOpacity(65);   // David 16.12.: weniger durchsichtig, die Messlinien stehen sichtbar auf dem Gelände
+  ansicht.setGroundXrayEnabled(true);
+  // S2: je Geschoss ein Schild neben dem Haus, auf seiner Höhe
+  const alleBoxen = teile.flatMap((r) => (boxVon.get(r.expressId) ? [{ r, b: boxVon.get(r.expressId)! }] : []));
+  const rechts = Math.max(...alleBoxen.map((x) => x.b.x1)), mitteZ = alleBoxen.reduce((a, x) => a + (x.b.z0 + x.b.z1) / 2, 0) / alleBoxen.length;
+  const schilder: Masslinie3D[] = geschosse.flatMap((g) => {
+    const eigene = alleBoxen.filter((x) => x.r.geschoss === g.guid).map((x) => x.b);
+    if (eigene.length === 0) return [];
+    const q = { x: rechts + 1.5, y: (Math.min(...eigene.map((b) => b.lo)) + Math.max(...eigene.map((b) => b.hi))) / 2, z: mitteZ };
+    return [{ key: `geschoss-${g.guid}`, von: q, bis: q, mass: 0, nurText: true, text: `${g.name} · ${g.art}`, farbe: alsCss(geschossFarbe(g.art)), textFarbe: 'white' }];
+  });
+  // David 16.12.: der gemessene Rücksprung, gültig wie ungültig
+  const rueck = await ruecksprungLinien(kern, geschossNach, store, modelId);
+  await zeigeUgAusragung(kern, new Map([...geschossNach].filter(([g]) => zeigtUg(g))), store, modelId, [...schilder, ...rueck]);
+
+  // S2: die Farben stehen bei den Geschosszeilen im Panel
+  return '';
+}
+
+/** David 16.12.: der gemessene Rücksprung als waagrechte Linie des Kerns mit Wert und Mindestmass, grün reicht, rot reicht nicht. */
+function gehobeneGeschosse(store: Parameters<typeof computeStoreyOffsets>[0]): ReturnType<typeof computeStoreyOffsets> {
+  const s = useViewerStore.getState();
+  return s.levelDisplayMode === 'stacked' ? new Map() : computeStoreyOffsets(store, s.explodedGap);
+}
+
+async function ruecksprungLinien(
+  kern: KernDarstellung, geschossNach: ReadonlyMap<string, unknown>, store: ReturnType<typeof gatherModelStores>[number]['store'], modelId: string,
+): Promise<Masslinie3D[]> {
+  const eintraege = Object.entries(kern.attika ?? {}).filter(([g, a]) => geschossNach.has(g) && a.linie && a.ruecksprung !== undefined && a.flachdach !== false);
+  const insModell = eintraege.length ? insModellVon() : null;
+  if (!insModell) return [];
+  const offsets = gehobeneGeschosse(store);
+  const m = (v: number) => v.toFixed(2).replace('.', ',');
+  const liste: Masslinie3D[] = [];
+  for (const [guid, a] of eintraege) {
+    const e = store.entities.getExpressIdByGlobalId(guid), h = e < 0 ? 0 : (offsets.get(e) ?? 0);
+    const [p, q] = await Promise.all([insModell(a.linie!.von), insModell(a.linie!.nach)]);
+    if (!p || !q || p.y === undefined || q.y === undefined) continue;
+    const reicht = a.verlangt === undefined || a.ruecksprung! >= a.verlangt;
+    liste.push({ key: `rueck-${modelId}-${guid}`, von: { x: p.x, y: p.y + h, z: p.z }, bis: { x: q.x, y: q.y + h, z: q.z }, mass: a.ruecksprung!, verletzt: !reicht, obenauf: true, dick: true,
+      text: `Rücksprung ${m(a.ruecksprung!)} m${a.verlangt !== undefined ? ` (min ${m(a.verlangt)} m)` : ''}`, textFarbe: 'white', farbe: reicht ? '#15803d' : '#dc2626' });
+  }
+  return liste;
+}
+
+/**
+ * David 16.12.: die Ausragung des Untergeschosses als lotrechte Linien (Terrain bis Boden darüber), wie der Kern sie gemessen hat, nur an
+ * den Geschossen mit solchen Linien. Rot: das Geschoss zählt dadurch als Vollgeschoss; sonst in der Farbe des Untergeschosses.
+ */
+async function zeigeUgAusragung(
+  kern: KernDarstellung, geschossNach: ReadonlyMap<string, { art?: string }>, store: ReturnType<typeof gatherModelStores>[number]['store'], modelId: string,
+  schilder: readonly Masslinie3D[],
+): Promise<void> {
+  const eintraege = Object.entries(kern.ugAusragung ?? {}).filter(([g]) => geschossNach.has(g));
+  const insModell = eintraege.length ? insModellVon() : null;
+  if (!insModell) { setzeMasslinien('vollgeschosse', [...schilder]); return; }
+  const meine = ansichtNr;
+  const offsets = gehobeneGeschosse(store);
+  const liste: Masslinie3D[] = [];
+  for (const [guid, linien] of eintraege) {
+    const e = store.entities.getExpressIdByGlobalId(guid);
+    const h = e < 0 ? 0 : (offsets.get(e) ?? 0);
+    const rot = geschossNach.get(guid)?.art !== 'Untergeschoss';
+    const stellen: Array<{ von: Punkt3; bis: Punkt3 } | undefined> = [];
+    for (const [i, l] of linien.entries()) {
+      const [a, b] = await Promise.all([insModell(l.von), insModell(l.nach)]);
+      if (!a || !b || a.y === undefined || b.y === undefined) continue;
+      const von = { x: a.x, y: a.y + h, z: a.z }, bis = { x: b.x, y: b.y + h, z: b.z };
+      liste.push({ key: `ug-${modelId}-${guid}-${i}`, von, bis, mass: Math.abs(b.y - a.y), verletzt: rot, obenauf: true, text: `${Math.abs(b.y - a.y).toFixed(2).replace('.', ',')} m`, textFarbe: 'white',
+        farbe: rot ? '#dc2626' : alsCss(GESCHOSS_FARBE.unter) });
+      stellen[i] = { von, bis };
+    }
+    // David 16.12.: die Fläche zwischen benachbarten Messstellen (Terrain unten, Geschossboden oben), damit die Linien an der Fassade stehen
+    for (let i = 0; i < linien.length; i++) {
+      const j = (i + 1) % linien.length, p = stellen[i], q = stellen[j];
+      if (i === j || !p || !q || Math.hypot(linien[i]!.von[0] - linien[j]!.von[0], linien[i]!.von[1] - linien[j]!.von[1]) > 3.5) continue;
+      liste.push({ key: `ugflaeche-${modelId}-${guid}-${i}`, von: p.von, bis: p.von, mass: 0, nurText: true, text: '', blass: true, ringe: [[p.von, q.von, q.bis, p.bis]], farbe: rot ? '#dc2626' : alsCss(GESCHOSS_FARBE.unter) });
+      // David 17.12. (§ 275 Abs. 3): das massgebende Terrain als kräftiges dunkles Band am Fuss der Fassade
+      const unten = (s: { von: Punkt3; bis: Punkt3 }) => (s.von.y <= s.bis.y ? s.von : s.bis);
+      liste.push({ key: `ugterrain-${modelId}-${guid}-${i}`, von: unten(p), bis: unten(p), mass: 0, nurText: true, text: '', dick: true, obenauf: true, ringe: [[unten(p), unten(q)]], farbe: '#3f2a14' });
+    }
+  }
+  if (meine !== ansichtNr) throw VERALTET;
+  // David 17.12.: je Geschoss nur EINE dünne Messlinie (an der höchsten Stelle, die Spitze), das Mittel nur im Etikett
+  const geschossDer = (key: string) => key.slice(0, key.lastIndexOf('-'));
+  const groesste = new Map<string, number>();
+  for (const l of liste) if (!l.nurText) groesste.set(geschossDer(l.key), Math.max(groesste.get(geschossDer(l.key)) ?? 0, l.mass));
+  const gezeigt = new Set<string>();
+  setzeMasslinien('vollgeschosse', [...schilder, ...liste.flatMap((l) => {
+    if (l.nurText) return [l];
+    const g = geschossDer(l.key);
+    if (l.mass !== groesste.get(g) || gezeigt.has(g)) return [];
+    gezeigt.add(g);
+    const mittel = kern.geschosse.find((x) => g.endsWith(`-${x.guid}`))?.ugMittelM;
+    return [{ ...l, duenn: true as const, ...(mittel === undefined ? {} : { text: `Spitze ${l.text} · Mittel ${mittel.toFixed(2).replace('.', ',')} m` }) }];
+  })]);
 }
 
 /** DAR.1: rooms by their share of Gewerbe (teilGewerbeanteil of the Prüfpaket). */
 const GEWERBE_FARBE = { gewerbe: [0.23, 0.47, 0.85, 1] as RGBA, gemischt: [0.96, 0.62, 0.2, 1] as RGBA, wohnen: [0.2, 0.66, 0.38, 1] as RGBA };
 
 /** DAR.1: Gewerbeanteil and Wohnanteil: the room view of the Ausnützungsziffer, each room coloured by its share of Gewerbe. */
+/** David 17.12.: je Geschoss die Flächen der anrechenbaren Räume: Gewerbe, nicht Gewerbe, geteilt (Flur). Nur Werte je Raum aus dem Kern, keine Summen. */
+function gewerbeJeGeschoss(kern: KernDarstellung, raeume: readonly AzRaum[], anteil: ReadonlyMap<string, number | undefined>): VgLegende['zeilen'] {
+  const m2 = (v: number | null) => (v === null ? '–' : v.toFixed(1).replace('.', ','));
+  const zaehlt = raeume.filter((r) => r.anrechenbar !== false && anteil.get(r.guid) !== undefined);
+  return [...kern.geschosse].reverse().flatMap((g) => {
+    const im = zaehlt.filter((r) => r.geschoss === g.guid);
+    const teil = (titel: string, gilt: (a: number) => boolean) => {
+      const liste = im.filter((r) => gilt(anteil.get(r.guid)!));
+      return `${titel}: ${liste.length ? liste.map((r) => `${r.name} ${m2(r.flaecheM2)} m²`).join(', ') : '–'}`;
+    };
+    return im.length ? [{ name: g.name ?? 'Ohne Geschoss', art: '', farbe: '#cbd5e1', grund: [teil('Gewerbe', (a) => a >= 1), teil('nicht Gewerbe', (a) => a <= 0), teil('geteilt', (a) => a > 0 && a < 1)].join('\n') }] : [];
+  });
+}
+
 async function zeigeGewerbeRaeume(
   p: IvhbPunkt,
   alle: ReadonlyArray<RaumMesh & { ifcType?: string }>,
@@ -1094,8 +1428,8 @@ async function zeigeGewerbeRaeume(
   });
   const zahl = new Map<string, { n: number; farbe: RGBA }>();
   for (const r of raeume) { const a = artVon(r); zahl.set(a.text, { n: (zahl.get(a.text)?.n ?? 0) + 1, farbe: a.farbe }); }
-  setzeVgLegende({ farben: [...zahl].map(([text, x]) => ({ farbe: alsCss(x.farbe), text: `${text}: ${x.n} ${x.n === 1 ? 'Raum' : 'Räume'}` })), zeilen: [] });
-  return `${p.titel}: ${p.ist ?? ''}${p.soll ? ` / ${p.soll}` : ''}${p.urteil === 'verletzt' ? ', nicht eingehalten' : ''}. Ein Klick auf einen Raum zeigt sein Schild; die Legende nennt die Farben.`;
+  setzeVgLegende({ farben: [...zahl].map(([text, x]) => ({ farbe: alsCss(x.farbe), text: `${text}: ${x.n} ${x.n === 1 ? 'Raum' : 'Räume'}` })), zeilen: gewerbeJeGeschoss(kern, raeume, anteil) });
+  return 'Ein Klick auf einen Raum zeigt seinen Wert.';
 }
 
 /**
@@ -1120,7 +1454,7 @@ async function zeigeZustandRaeume(
     { farbe: alsCss(GRAU.dunkel), text: `Raum: ${n}` },
     { farbe: alsCss(GRAU.hell), text: `nicht anrechenbar: ${raeume.length - n}` },
   ], zeilen: [] });
-  return `${p.titel}: ${p.zustand}, kein Urteil. Gezeigt sind die Räume in Grau (hell: nicht anrechenbar). Zurücksetzen blendet wieder alles ein.`;
+  return 'Hellgrau: nicht anrechenbar.';
 }
 
 // ── The legend of the storeys and of the shares of Gewerbe, in the result window under the message. ──
@@ -1150,7 +1484,7 @@ function VgLegendeAnsicht() {
       <div className="flex flex-wrap gap-x-3 gap-y-0.5">
         {l.farben.map((f) => (
           f.klick
-            ? <button type="button" key={f.text} className="flex items-center gap-1.5 underline decoration-dotted underline-offset-2 hover:decoration-solid" title="Diese Räume hervorheben (nochmals klicken: alle)" onClick={f.klick}><Farbfeld farbe={f.farbe} />{f.text}</button>
+            ? <button type="button" key={f.text} className="flex items-center gap-1.5 underline underline-offset-2" title="Diese Räume hervorheben (nochmals klicken: alle)" onClick={f.klick}><Farbfeld farbe={f.farbe} />{f.text}</button>
             : <span key={f.text} className="flex items-center gap-1.5"><Farbfeld farbe={f.farbe} />{f.text}</span>
         ))}
       </div>
@@ -1159,10 +1493,10 @@ function VgLegendeAnsicht() {
           <Farbfeld farbe={g.farbe} />
           <div className="flex-1">
             <div>
-              {g.klick ? <button type="button" className="font-medium underline decoration-dotted underline-offset-2 hover:decoration-solid" title="Auf den Raum zoomen (nochmals klicken: alle Räume)" onClick={g.klick}>{g.name}</button> : <span className="font-medium">{g.name}</span>} · {g.art}
+              {g.klick ? <button type="button" className="font-medium underline underline-offset-2" title="Auf den Raum zoomen (nochmals klicken: alle Räume)" onClick={g.klick}>{g.name}</button> : <span className="font-medium">{g.name}</span>}{g.art && ' · '}{g.art}
               {g.hinweis && <span className="text-muted-foreground"> ({g.hinweis})</span>}
             </div>
-            {g.grund && <div className="text-muted-foreground">{g.grund}</div>}
+            {g.grund && <div className="whitespace-pre-line text-muted-foreground">{g.grund}</div>}
           </div>
         </div>
       ))}
@@ -1204,7 +1538,7 @@ function AzLegendeAnsicht() {
         {([['voll', 'anrechenbar'], ['teilweise', 'geteilt, zählt nur über der Normalgeschossfläche'], ['nicht', 'nicht anrechenbar'], ['fehlt', NICHT_IM_PRUEFPAKET]] as Array<[AzStatus, string]>)
           .filter(([st]) => !l.vorhanden || l.vorhanden.has(st))
           .map(([st, text]) => l.hervor
-            ? <button type="button" key={st} className="flex items-center gap-1.5 underline decoration-dotted underline-offset-2 hover:decoration-solid" title="Diese Räume hervorheben (nochmals klicken: alle)" onClick={() => l.hervor!(st)}><Farbfeld farbe={alsCss(AZ_FARBE[st])} />{text}</button>
+            ? <button type="button" key={st} className="flex items-center gap-1.5 underline underline-offset-2" title="Diese Räume hervorheben (nochmals klicken: alle)" onClick={() => l.hervor!(st)}><Farbfeld farbe={alsCss(AZ_FARBE[st])} />{text}</button>
             : <span key={st} className="flex items-center gap-1.5"><Farbfeld farbe={alsCss(AZ_FARBE[st])} />{text}</span>)}
       </div>
       {l.geschosse.map((g, i) => (
@@ -1270,6 +1604,8 @@ type Masslinie3D = {
   text?: string;
   /** DAR.1: the rings of an area, filled half-transparent (holes by the even-odd rule). */
   ringe?: Punkt3[][];
+  /** David 16.12.: Ecken eines Blocks (Geschoss): das Schild steht seitlich daneben, auf halber Höhe. */
+  kasten?: Punkt3[];
   /** DAR.1: a Seite shown as place only. */
   gestrichelt?: boolean;
   /** DAR.9: a body: the rings filled as one (nonzero). */
@@ -1278,6 +1614,11 @@ type Masslinie3D = {
   obenauf?: true;
   /** KOR.4: die Ringe nur als Kanten, ohne Füllung */
   kante?: true;
+  /** LEN.2: hervorgehobene Seite bzw. dünner Umriss des Rechtecks */
+  dick?: true; duenn?: true;
+  /** kräftig gefüllte Fläche (nicht bebaubar) */
+  satt?: true;
+  blass?: true;
   /** KOR.4: eigene Textfarbe des Schilds */
   textFarbe?: string;
   /** A room line: while the camera stands in a room, only the lines of that storey (floor to ceiling) are shown. */
@@ -1364,7 +1705,17 @@ function Masslinien3D() {
           const stelle = l.nurText ? 0.5 : stelleImBild(stueck, imRahmen(bei, schildRahmen(text, r.width, r.height)));
           const anker = stelle === 0.5 ? { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2 } : (bei(stelle) ?? { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2 });
           // A label alone (a room) hangs below its point (the ceiling); a line's label sits on the line.
-          const sx = r.left + anker.x, sy = r.top + anker.y + (l.nurText ? 12 : 0);
+          // David 16.12.: das graue Etikett sitzt AUF seiner Linie (daneben schwebte es bei vielen Seiten und war nicht zuzuordnen)
+          const weg = l.nurText ? { x: 0, y: 12 } : l.farbe === ZUSTAND_FARBE ? { x: 0, y: 0 } : neben(z.x - a.x, z.y - a.y, text);
+          let sx = r.left + anker.x + weg.x, sy = r.top + anker.y + weg.y;
+          const ecken = l.kasten?.map((q) => projekt(q)).filter((q): q is NonNullable<typeof q> => !!q);
+          if (ecken?.length) {
+            // neben den Block: rechts davon, ohne Platz links; auf der Höhe der Blockmitte
+            const xs = ecken.map((q) => q.x), ys = ecken.map((q) => q.y), breit = schildBreite(text);
+            const rechts = Math.max(...xs) + 6 + breit / 2;
+            sx = r.left + (rechts + breit / 2 <= r.width ? rechts : Math.max(breit / 2, Math.min(...xs) - 6 - breit / 2));
+            sy = r.top + (Math.min(...ys) + Math.max(...ys)) / 2;
+          }
           neu.push({
             key,
             x1: r.left + a.x, y1: r.top + a.y, x2: r.left + z.x, y2: r.top + z.y,
@@ -1372,6 +1723,8 @@ function Masslinien3D() {
             farbe: l.farbe ?? (l.verletzt ? '#dc2626' : 'var(--color-primary)'),
             textFarbe: l.textFarbe ?? (l.farbe ? '#111827' : 'white'),
             ...(l.kante ? { kante: true as const } : {}),
+            ...(l.satt ? { satt: true as const } : {}), ...(l.blass ? { blass: true as const } : {}),
+            ...(l.dick ? { dick: true as const } : {}), ...(l.duenn ? { duenn: true as const } : {}),
             ...(l.klick ? { klick: l.klick } : {}),
             nurText: l.nurText,
             gestrichelt: l.gestrichelt,
@@ -1386,7 +1739,11 @@ function Masslinien3D() {
         // A2: labels that cover one another are moved apart (the line stays). UI.1b: the labels are taken from `neu` itself, so the
         // place of label i always goes to line i (before, a second list had to stay in step with `neu`).
         // DAR.4: 4 px between two labels, so two stacked labels read as two
+        // David 16.12.: die Etiketten mit Urteil bekommen ihren Platz zuerst und liegen über den grauen (später gezeichnet = oben)
+        const grau = (b: { farbe: string }) => Number(b.farbe === ZUSTAND_FARBE);
+        neu.sort((a, b) => grau(a) - grau(b));
         entflechteBeschriftungen(neu, SCHILD_LUFT);
+        neu.sort((a, b) => grau(b) - grau(a));
       }
       const sig = neu.map((n) => `${n.x1.toFixed(1)},${n.y1.toFixed(1)},${n.x2.toFixed(1)},${n.y2.toFixed(1)},${n.lx.toFixed(1)},${n.ly.toFixed(1)}${n.pfad ?? ''}${n.teile?.map((t) => `${t.x1.toFixed(1)}${t.sichtbar ? '+' : '-'}`).join('') ?? ''}`).join(';');
       if (sig !== letzt) { letzt = sig; setBild(neu); }
@@ -1400,26 +1757,42 @@ function Masslinien3D() {
   return createPortal(<MasslinienSvg bild={bild} klammer={klammer} />, document.body);
 }
 
-/** Lichte Höhe (5.4): every room with its measured height against the minimum, the too low ones first. */
-function RaumhoehenTabelle({ k }: { k: Extract<Kontrolle, { art: 'raumhoehen' }> }) {
-  const zeilen = [...k.raeume].sort((a, b) => Number(a.ok) - Number(b.ok) || a.hoeheM - b.hoeheM);
+/** Lichte Höhe (5.4), David 16.12.: die gemessenen Räume je Geschoss (von unten), darin nach Raumnummer; jede Zeile ein Link ins 3D. */
+let zeigeRaumAusTabelle: ((guid: string) => void) | undefined;
+function RaumhoehenTabelle({ p, k }: { p: IvhbPunkt; k: Extract<Kontrolle, { art: 'raumhoehen' }> }) {
   const m = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
+  const store = gatherModelStores(useViewerStore.getState())[0]?.store;
+  const struktur = raumNamenAusStruktur(store?.spatialHierarchy?.project);
+  const gesehen = new Set<string>();
+  const zeilen = (p.masslinieRaeume ?? []).filter((r) => !r.zustand && !gesehen.has(r.guid) && !!gesehen.add(r.guid)).map((r) => {
+    const e = store?.entities.getExpressIdByGlobalId(r.guid) ?? -1;
+    const s = struktur.get(e);
+    const st = store?.spatialHierarchy?.elementToStorey.get(e);
+    const geschoss = (st !== undefined && store?.entities.getName(st)) || 'ohne Geschoss';
+    const name = (e >= 0 ? raumAnzeigeName(s?.longName, s?.name ?? store?.entities.getName(e)) : undefined) ?? `Raum ${geschoss} · ${r.guid.slice(-4)}`;
+    return { ...r, name, nummer: s?.name ?? name, geschoss, hoehe: (st !== undefined ? store?.spatialHierarchy?.storeyElevations.get(st) : undefined) ?? 0 };
+  }).sort((a, b) => a.hoehe - b.hoehe || a.geschoss.localeCompare(b.geschoss) || a.nummer.localeCompare(b.nummer, 'de', { numeric: true }));
   return (
-    <table className="w-full text-[11px]">
+    <table className="w-full text-[11px]" data-testid="raumhoehen-tabelle">
       <thead>
         <tr className="border-b text-left text-muted-foreground">
           <th className="py-0.5 font-medium">Raum</th>
           <th className="py-0.5 text-right font-medium">Lichte Höhe</th>
-          <th className="py-0.5 pl-3 font-medium">Mindestens {m(k.mindest)}</th>
+          <th className="py-0.5 pl-3 font-medium">min {m(k.mindest)}</th>
         </tr>
       </thead>
       <tbody>
         {zeilen.map((r, i) => (
-          <tr key={`${r.name}-${i}`} className="border-b border-border/50">
-            <td className="py-0.5">{r.name}</td>
-            <td className="py-0.5 text-right tabular-nums">{m(r.hoeheM)}</td>
-            <td className="py-0.5 pl-3" style={{ color: r.ok ? FARBE.ok : FARBE.verletzt }}>{r.ok ? '✓ erfüllt' : '✗ zu niedrig'}</td>
-          </tr>
+          <Fragment key={r.guid}>
+            {r.geschoss !== zeilen[i - 1]?.geschoss && <tr className="border-b"><th colSpan={3} className="pt-1.5 text-left font-semibold">{r.geschoss}</th></tr>}
+            <tr className="border-b border-border/50">
+              <td className="py-0.5">
+                <button type="button" className="text-left underline underline-offset-2" title="Raum im 3D zeigen (nochmals klicken: alle)" onClick={() => zeigeRaumAusTabelle?.(r.guid)}>{r.name}</button>
+              </td>
+              <td className="py-0.5 text-right tabular-nums">{m(r.hoeheM)}</td>
+              <td className="py-0.5 pl-3" style={{ color: r.ok ? FARBE.ok : FARBE.verletzt }}>{r.ok ? '✓ erfüllt' : '✗ zu niedrig'}</td>
+            </tr>
+          </Fragment>
         ))}
       </tbody>
     </table>
@@ -1472,10 +1845,10 @@ async function raumhoehenBcf(p: IvhbPunkt, mindest: number, bild: string | null)
       description: [
         `Raum: ${r.name} (GlobalId ${r.guid})`,
         `Gemessene lichte Höhe: ${m(r.hoeheM)}`,
-        `Mindestens: ${m(mindest)} — fehlt ${m(mindest - r.hoeheM)}`,
+        `Mindestens: ${m(mindest)}`,
         herkunft,
       ].join('\n'),
-      author: 'IFC-Lite Baurecht-Prüfung',
+      author: 'ivhb-check.ch',
       topicType: 'Issue',
       topicStatus: 'Open',
       labels: ['Baurecht', 'Lichte Höhe'],
@@ -1526,8 +1899,8 @@ function RaumhoehenBcfKnopf({ p, mindest }: { p: IvhbPunkt; mindest: number }) {
   );
 }
 
-function KontrolleAnsicht({ k }: { k: Kontrolle }) {
-  if (k.art === 'raumhoehen') return <RaumhoehenTabelle k={k} />;
+function KontrolleAnsicht({ p, k }: { p: IvhbPunkt; k: Kontrolle }) {
+  if (k.art === 'raumhoehen') return <RaumhoehenTabelle p={p} k={k} />;
   if (k.art === 'lageplan') return <GrenzabstandPlan daten={k.plan} />;
   return null;
 }
@@ -1551,6 +1924,8 @@ const punktKey = (p: IvhbPunkt) => `${p.nr}|${p.titel}`;
 /** Shows a point in 3D on selection; one point at a time (zeigeMasslinie takes the one before away). */
 async function waehle(p: IvhbPunkt, ziel: HTMLElement): Promise<void> {
   const key = punktKey(p);
+  // David 16.12.: zweiter Klick auf dieselbe Zeile: zurück in die Normalansicht
+  if (useGewaehlt.getState().key === key) { baurechtZuruecksetzen(); return; }
   zuruecksetzen();
   useGewaehlt.setState({ key, meldung: p.masslinie ? 'Ansicht wird eingestellt …' : p.masslinieFehlt ?? 'Zu dieser Prüfung gibt es keine 3D-Ansicht.' });
   if (!p.masslinie) return;
@@ -1566,9 +1941,10 @@ async function waehle(p: IvhbPunkt, ziel: HTMLElement): Promise<void> {
 type Hinweis = NonNullable<IvhbPunkt['hinweise']>[number] & { vorsprung?: true; seiten?: string[] };
 function buendeln(hs: readonly NonNullable<IvhbPunkt['hinweise']>[number][]): Hinweis[] {
   const aus: Hinweis[] = [];
-  const naeher = hs.filter((h) => /Näherbaurecht \(§ 270 Abs\. 3 PBG\)/.test(h.text));
+  const naeher = hs.filter((h) => /Näherbaurecht \(§ 270 Abs\. 3 PBG\)/.test(h.text) && !/über die Gebäudeecke/.test(h.text));
   const vor = hs.filter((h) => /Vorspringender Gebäudeteil/.test(h.text));
-  const rest = hs.filter((h) => !naeher.includes(h) && !vor.includes(h));
+  // David 16.12.: bei den Grenzabständen keine Ecken erwähnen
+  const rest = hs.filter((h) => !naeher.includes(h) && !vor.includes(h) && !/über die Gebäudeecke/.test(h.text));
   if (naeher.length) {
     const orte = naeher.map((h) => { const m = h.text.match(/Grenzabstand( über die Gebäudeecke)? ([\d.,]+) m \(min ([\d.,]+) m\)/); return m ? `${m[1] ? 'Ecke ' : ''}${m[2]} m (min ${m[3]} m)` : undefined; });
     aus.push(orte.every(Boolean)
@@ -1576,17 +1952,26 @@ function buendeln(hs: readonly NonNullable<IvhbPunkt['hinweise']>[number][]): Hi
       : { text: naeher[0]!.text, guids: naeher[0]!.guids, ...(naeher[0]!.seite ? { seite: naeher[0]!.seite } : {}) });
   }
   if (vor.length) {
-    const orte = vor.map((h) => { const m = h.text.match(/^Seite (\d+): .*?: ([\d.,]+) m breit/); return m ? `Seite ${m[1]} (${m[2]} m breit)` : undefined; }).filter(Boolean);
-    aus.push({ text: `Vorspringende Gebäudeteile zählen ganz zum Gebäude (§ 6c Abs. 1 ABV), mehr als die Hälfte der Fassade: ${orte.join(', ')}. Klick: orange = zählt mit.`, guids: [...new Set(vor.flatMap((h) => h.guids))], vorsprung: true, seiten: vor.flatMap((h) => (h.seite ? [h.seite] : [])) });
+    // TXT1 (B5): der Grund aus dem Kern (zu tief oder länger als die Hälfte der Fassade), je Seite
+    const orte = vor.map((h) => { const m = h.text.match(/^(?:Seite (\d+): )?Vorspringender Gebäudeteil(?: \([^)]*\))? (.*?) – zählt ganz/); return m ? `${m[1] ? `Seite ${m[1]} ` : ''}${m[2]!.replace(': ', ', ')}` : undefined; }).filter(Boolean);
+    aus.push({ text: `Vorspringende Gebäudeteile zählen ganz zum Gebäude (§ 6c Abs. 1 ABV)${orte.length ? `: ${[...new Set(orte)].join('; ')}` : ''}. Klick: orange = zählt mit.`, guids: [...new Set(vor.flatMap((h) => h.guids))], vorsprung: true, seiten: vor.flatMap((h) => (h.seite ? [h.seite] : [])) });
+  }
+  const DECKE = /^Raum(?: «[^»]*»| ohne Namen(?: \([^)]*\))?)? endet (\d+[.,]\d+) m unter der Decke\.\s*/;
+  const decke = rest.filter((h) => DECKE.test(h.text));
+  if (decke.length > 1) {
+    const m = decke.map((h) => Number(DECKE.exec(h.text)![1]!.replace(',', '.'))).sort((a, b) => a - b);
+    const z = (v: number) => v.toFixed(2).replace('.', ',');
+    aus.push({ text: `${decke.length} Räume enden unter der Decke (${m[0] === m.at(-1) ? z(m[0]!) : `${z(m[0]!)}–${z(m.at(-1)!)}`} m). ${decke[0]!.text.replace(DECKE, '')}`.trim(), guids: [...new Set(decke.flatMap((h) => h.guids))], elemente: decke.flatMap((h) => h.elemente ?? []) });
   }
   const gruppen = new Map<string, NonNullable<IvhbPunkt['hinweise']>[number][]>();
-  for (const h of rest) gruppen.set(h.text.replace(/^Seite \d+: /, ''), [...(gruppen.get(h.text.replace(/^Seite \d+: /, '')) ?? []), h]);
+  for (const h of rest.filter((x) => decke.length <= 1 || !decke.includes(x))) gruppen.set(h.text.replace(/^Seite \d+: /, ''), [...(gruppen.get(h.text.replace(/^Seite \d+: /, '')) ?? []), h]);
   for (const [k, g] of gruppen) {
     if (g.length === 1) { aus.push(g[0]!); continue; }
     const seiten = g.map((h) => h.text.match(/^Seite (\d+): /)?.[1]).filter(Boolean);
     aus.push({ text: seiten.length === g.length ? `${k} (Seite ${seiten.join(', ')})` : k, guids: [...new Set(g.flatMap((h) => h.guids))] });
   }
-  return aus;
+  // David 16.12.: die Hauptwohnseite zuoberst
+  return aus.sort((a, b) => Number(/Hauptwohnseite/.test(b.text)) - Number(/Hauptwohnseite/.test(a.text)));
 }
 
 /** UI.4: die mitzählenden vorspringenden Teile im 3D, orange (Elemente des Prüfpakets: ivhba:vorsprungElement); nicht mitzählende kennt das Paket nicht, sie bleiben ungefärbt. */
@@ -1594,6 +1979,7 @@ let vorspruengeGezeigt = false;
 function zeigeVorspruenge(zaehlen: readonly string[], seiten: readonly string[]): void {
   const war = vorspruengeGezeigt;
   zuruecksetzen();
+  allesStapeln();
   if (war) { vorspruengeGezeigt = false; return; }
   const state = useViewerStore.getState();
   const vorsprung = useKernLauf.getState().lauf?.darstellung?.vorsprung ?? {};
@@ -1611,13 +1997,6 @@ function zeigeVorspruenge(zaehlen: readonly string[], seiten: readonly string[])
   vorspruengeGezeigt = true;
 }
 
-/** UI.4: Fundstelle und Rechtsgrundlage nennen dieselbe Stelle (ohne Satzzeichen und Leerraum verglichen): nur eine Zeile. */
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
-function gleicheFundstelle(p: IvhbPunkt): boolean {
-  if (!p.fundstellen || !p.rechtsgrundlagen) return false;
-  const rg = p.rechtsgrundlagen.flatMap((r) => (r.art === 'stelle' ? [r.label] : []));
-  return rg.length > 0 && p.rechtsgrundlagen.every((r) => r.art === 'stelle') && norm(rg.join('')) === norm(p.fundstellen.join(''));
-}
 /** UI.4: die Einzelzeilen je Seite stehen unter dem Text (dieselbe Bedingung wie die Liste weiter unten). */
 const seitenZeilenFolgen = (p: IvhbPunkt) => !!p.masslinie && ((p.messlinien?.filter((l) => /:seite:\d+$/.test(l.fokus) && !l.zustand).length ?? 0) > 1 || !!p.grenzAbstandGross);
 /** UI.4: Sätze «An zwei Fassaden eingehalten: 10,15 m und 9,62 m, max …» wiederholen die Zeilen darunter: weg; bei 7.1 bleibt die Zählung. */
@@ -1636,8 +2015,9 @@ export function baurechtZuruecksetzen(): void { zuruecksetzen(); useGewaehlt.set
 export function ZuruecksetzenKnopf() {
   // UI.4 (David 15.12.): verlässt man die Prüfung (Panel zu) oder wird ein anderes Modell geladen, wird wie mit «Zurücksetzen» alles zurückgesetzt
   useEffect(() => {
-    const alt = useViewerStore.getState().models.size;
-    const ab = useViewerStore.subscribe((s) => { if (s.models.size !== alt) { zuruecksetzen(); useGewaehlt.setState({ key: null, meldung: null }); } });
+    let alt = useViewerStore.getState().models.size;
+    // alt zuerst nachführen: «zuruecksetzen» setzt selbst den Store, sonst Endlosschleife
+    const ab = useViewerStore.subscribe((s) => { if (s.models.size !== alt) { alt = s.models.size; zuruecksetzen(); useGewaehlt.setState({ key: null, meldung: null }); } });
     return () => { ab(); zuruecksetzen(); useGewaehlt.setState({ key: null, meldung: null }); };
   }, []);
   return (
@@ -1653,9 +2033,62 @@ export function ZuruecksetzenKnopf() {
 /** UI.1 (David 11.12.): a storey count against its limit, which is a maximum. */
 const istErlaubt = (ist: string, soll?: string) => `Ist ${ist}${soll ? `, ${/^(min|max) /.test(soll) ? soll : `max ${soll}`}` : ''}`;
 
+/** Die Seite ist nach dem Kern die Hauptwohnseite und liegt hinter der Verkehrsbaulinie (dort gilt kein Grenzabstand, auch nicht der grosse). */
+function istHwsHinterBaulinie(o: { seite: string; text?: string }): boolean {
+  return o.text === 'hinter Verkehrsbaulinie' && !!useKernLauf.getState().lauf?.darstellung?.seiten.some((s) => s.hauptwohnseite && s.fokus === o.seite);
+}
+
+/** David 15.12.: Grenzabstand: «x von y Grenzen eingehalten», dann je Grenze eine Zeile (Ecken mit drin, Hauptwohnseite als Zusatz) */
+function GrenzZeilen({ p }: { p: IvhbPunkt }) {
+  const lauf = useKernLauf((s) => s.lauf);
+  const ring = lauf?.parzelle;
+  const zeilen = ring?.length
+    ? grenzZeilen(ring, lauf?.darstellung?.grenzLinien ?? [], (p.messlinien ?? []).map((l) => ({ ...l, von: [l.von[0]!, l.von[1]!] as GrenzPt, nach: [l.nach[0]!, l.nach[1]!] as GrenzPt })))
+    : [];
+  if (!zeilen.length) return p.text ? <p className="mt-0.5 text-[11px] text-muted-foreground">{p.text}</p> : null;
+  const z2 = (v: number) => v.toFixed(2).replace('.', ',');
+  const hws = p.grenzAbstandGross?.seite;
+  // TXT1 (B6): Hauptwohnseite nur, wenn die gemessene Seite dieser Grenze (kürzeste Linie) die Hauptwohnseite ist, nicht wegen einer
+  //   anderen Linie zur selben Grenze (z. B. einer Pergola); die Zeile nennt die Fassade (Seite, bei einem weiteren Bau mit Nummer)
+  const istHws = (z: (typeof zeilen)[number]) => !!hws && !!z.seite && hws.endsWith(z.seite);
+  // UI.5 (David 16.12.): die Fassade nach Himmelsrichtung (ivhb:azimut des Kerns) statt «Seite N»; die Nummer nur, wo zwei gleich heissen
+  const azi = lauf?.darstellung?.azimut ?? {};
+  const richtung = (z: (typeof zeilen)[number]) => { const a = z.seite ? azi[z.seite] : undefined; return a === undefined ? undefined : fassadenName(a); };
+  const fassade = (z: (typeof zeilen)[number]) => {
+    const m = z.seite?.match(/(\d+):seite:(\d+)$/);
+    if (!m) return '';
+    const r = richtung(z), doppelt = r !== undefined && zeilen.some((x) => x !== z && x.seite !== z.seite && richtung(x) === r);
+    const name = r ? `${r}${doppelt ? ` (Seite ${m[2]})` : ''}` : `Seite ${m[2]}`;
+    return `${name}${m[1] !== '1' ? ` (Bau ${m[1]})` : ''}${istHws(z) ? (r ? ' (Hauptwohnseite)' : ', Hauptwohnseite') : ''} → `;
+  };
+  return (
+    <div className="mt-0.5 text-[11px]" data-testid="punkt-seiten">
+      <p className="font-medium">{zeilen.filter((z) => z.ok).length} von {zeilen.length} Grenzen eingehalten</p>
+      <ul className="mt-0.5 space-y-0.5">
+        {[...zeilen].sort((a, b) => Number(istHws(b)) - Number(istHws(a))).map((z) => (
+          <li key={z.name}>
+            <button type="button" className="text-left underline underline-offset-2" style={{ color: z.ok ? FARBE.ok : FARBE.verletzt }}
+              title="Messlinie dieser Grenze im 3D zeigen (nochmals klicken: aufheben)" onClick={() => void zeigeGrenze(p, z.teil)}>
+              {fassade(z)}Grenze {z.name}: {z.beurteilt !== undefined ? 'kürzest ' : ''}{grenzUeberText(lauf?.darstellung?.grenzUeberschreitung, z.seiten, z.laenge) ?? `${z2(z.laenge)} m`}{z.beurteilt !== undefined ? ` (nicht beurteilt) · beurteilt ${z2(z.beurteilt)} m` : ''}{z.soll !== undefined ? ` (${z.op === 'max' ? 'max' : 'min'} ${z2(z.soll)} m)` : ''}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** TXT1 (G2): die Grenze des Kniestocks aus dem Satz des Kerns am Geschoss (abl:geschossAnzeige, «Kniestock 1,71 m (höchstens 1,50 m) (§ 275 …)»). */
+function kniestockGrenze(geschosse: ReadonlyArray<{ anzeige?: string }> | undefined): string {
+  const m = (geschosse ?? []).map((g) => /Kniestock [\d,]+ m \(höchstens ([\d,]+) m\) \(([^)]*)\)/.exec(g.anzeige ?? '')).find(Boolean);
+  return m ? ` (höchstens ${m[1]} m, ${m[2]})` : '';
+}
+
 function Punkt({ p }: { p: IvhbPunkt }) {
-  const [offen, setOffen] = useState(false);
+  const [aufgeklappt, setOffen] = useState<boolean | null>(null);
   const gewaehlt = useGewaehlt((z) => z.key === punktKey(p));
+  // David 16.12.: die Raumtabelle steht beim Öffnen der Prüfgrösse gleich offen
+  const offen = aufgeklappt ?? (gewaehlt && p.kontrolle?.art === 'raumhoehen');
   const meldung = useGewaehlt((z) => (z.key === punktKey(p) ? z.meldung : null));
   const hatKontrolle = behaltenIn2D(p);
   return (
@@ -1665,12 +2098,13 @@ function Punkt({ p }: { p: IvhbPunkt }) {
         tabIndex={0}
         aria-pressed={gewaehlt}
         data-testid="punkt-zeile"
+        data-urteil={p.urteil}
         title="Anklicken: im 3D zeigen"
         onClick={(e) => { if (!(e.target as HTMLElement).closest('a, button')) void waehle(p, e.currentTarget); }}
         onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); void waehle(p, e.currentTarget); } }}
         className={`flex cursor-pointer items-start gap-2 px-2 py-1.5 hover:bg-muted/40 ${gewaehlt ? 'bg-primary/10' : ''}`}
       >
-        <Urteilspunkt urteil={p.urteil} />
+        <Urteilspunkt urteil={p.urteil} zustand={p.zustand} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-xs font-medium">{p.titel}</span>
@@ -1683,24 +2117,21 @@ function Punkt({ p }: { p: IvhbPunkt }) {
                   {p.ist}
                 </span>
                 {p.soll && <span className="text-muted-foreground">{/^(min|max) /.test(p.soll) ? ` (${p.soll})` : ` / ${p.soll}`}</span>}
+                {p.soll && herkunftZusatz(p) && <span className="text-muted-foreground"> ({herkunftZusatz(p)})</span>}
               </span>
             )}
           </div>
-          {p.fundstellen && !gleicheFundstelle(p) && (
-            <p className="mt-0.5 text-[11px]" data-testid="punkt-fundstelle" title="Fundstelle des Grundwerts, wie sie das Prüfpaket nennt (ivhb:fundstelle); Zuschläge sind darin nicht genannt. Der Text kann auch eine Annahme oder einen Entscheid nennen.">
-              <span className="text-muted-foreground">Fundstelle (Grundwert): </span>
-              <span className="font-medium">{p.fundstellen.join('; ')}</span>
+          {(p.fundstellen || p.rechtsgrundlagen) && (
+            <p className="mt-0.5 text-[11px]" data-testid="punkt-rechtsgrundlage" title="Rechtsgrundlage des Grundwerts; Zuschläge sind darin nicht genannt.">
+              <span className="text-muted-foreground">Rechtsgrundlage: </span>
+              <RechtsgrundlageText rg={vereinigteRechtsgrundlagen(p)} />
             </p>
           )}
-          {p.rechtsgrundlagen && (
-            <p className="mt-0.5 text-[11px]" data-testid="punkt-rechtsgrundlage" title="Rechtsgrundlage des Grundwerts (ivhb:rechtsgrundlage): Gesetzesstelle mit Link auf die amtliche Quelle, oder eine Begründung, wenn der Wert eine Annahme oder ein Entscheid ist. Zuschläge sind darin nicht genannt.">
-              <span className="text-muted-foreground">{gleicheFundstelle(p) ? 'Fundstelle (Grundwert): ' : 'Rechtsgrundlage (Grundwert): '}</span>
-              <RechtsgrundlageText rg={p.rechtsgrundlagen} />
-            </p>
-          )}
-          {p.text && <p className="mt-0.5 text-[11px] text-muted-foreground">{seitenZeilenFolgen(p) ? textOhneWiederholung(p.nr, p.text) : p.text}</p>}
+          {p.titel === 'Grenzabstand' && <GrenzZeilen p={p} />}
+          {p.titel === 'Grenzabstand' && p.orte?.some(istHwsHinterBaulinie) && <p className="mt-0.5 text-[11px]" data-testid="hws-hinter-baulinie">Hauptwohnseite: liegt hinter der Verkehrsbaulinie, dort gilt kein Grenzabstand (auch nicht der grosse).</p>}
+          {p.text && p.titel !== 'Grenzabstand' && <p className="mt-0.5 text-[11px] text-muted-foreground">{seitenZeilenFolgen(p) ? textOhneWiederholung(p.nr, p.text) : p.text}</p>}
           {/* KOR.4 (David 11.12.): je Seite eine Zeile, ein Klick zeigt ihre Messlinie */}
-          {p.masslinie && ((p.messlinien?.filter((l) => /:seite:\d+$/.test(l.fokus) && !l.zustand).length ?? 0) > 1 || p.grenzAbstandGross) && (
+          {p.titel !== 'Grenzabstand' && p.titel !== 'Gebäudeabstand' && p.masslinie && ((p.messlinien?.filter((l) => /:seite:\d+$/.test(l.fokus) && !l.zustand).length ?? 0) > 1 || p.grenzAbstandGross || p.messlinien?.some((l) => l.zeile)) && (
             <ul className="mt-0.5 space-y-0.5 text-[11px]" data-testid="punkt-seiten">
               {p.grenzAbstandGross && (() => {
                 const g = p.grenzAbstandGross, l = g.seite ? p.messlinien?.find((x) => x.fokus.endsWith(g.seite!) && !x.zustand) : undefined;
@@ -1708,7 +2139,7 @@ function Punkt({ p }: { p: IvhbPunkt }) {
                   <li key="gross">
                     <span className="font-medium">Grosser Grenzabstand{g.seite ? ` (Hauptwohnseite ${fokusName(g.seite)})` : ''}: </span>
                     {l ? (
-                      <button type="button" className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid" style={{ color: l.ok ? FARBE.ok : FARBE.verletzt }}
+                      <button type="button" className="text-left underline underline-offset-2" style={{ color: l.ok ? FARBE.ok : FARBE.verletzt }}
                         title="Messlinie dieser Seite im 3D zeigen (nochmals klicken: aufheben)" onClick={() => void zeigeSeite(p, g.seite!, [])}>
                         {l.laenge.toFixed(2).replace('.', ',')} m{l.soll !== undefined ? `, min ${l.soll.toFixed(2).replace('.', ',')} m` : ''}{l.ok ? '' : ', nicht eingehalten'}
                       </button>
@@ -1719,9 +2150,9 @@ function Punkt({ p }: { p: IvhbPunkt }) {
               {p.grenzAbstandGross && <li key="klein" className="font-medium">Kleiner Grenzabstand (übrige Seiten):</li>}
               {p.messlinien!.filter((l) => /:seite:\d+$/.test(l.fokus) && !l.zustand && !(p.grenzAbstandGross?.seite && l.fokus.endsWith(p.grenzAbstandGross.seite))).map((l, i) => (
                 <li key={`${l.fokus}-${i}`}>
-                  <button type="button" className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid" style={{ color: l.ok ? FARBE.ok : FARBE.verletzt }}
+                  <button type="button" className="text-left underline underline-offset-2" style={{ color: l.ok ? FARBE.ok : FARBE.verletzt }}
                     title="Messlinie dieser Seite im 3D zeigen (nochmals klicken: aufheben)" onClick={() => void zeigeSeite(p, l.fokus.match(/(\d+:seite:\d+)$/)![1], [])}>
-                    {l.ecke ? 'Ecke ' : ''}{fokusName(l.fokus)}: {l.laenge.toFixed(2).replace('.', ',')} m{l.soll !== undefined ? ` (${l.op === 'max' ? 'max' : 'min'} ${l.soll.toFixed(2).replace('.', ',')} m${l.zusammen ? ` = ${l.zusammen}` : ''})` : ''}{l.ok ? '' : ', nicht eingehalten'}
+                    {l.zeile ?? <>{l.ecke ? 'Ecke ' : ''}{fokusName(l.fokus)}: {l.laenge.toFixed(2).replace('.', ',')} m{l.bisBruestung ? ' bis Oberkante Brüstung' : ''}{l.soll !== undefined ? ` (${l.op === 'max' ? 'max' : 'min'} ${l.soll.toFixed(2).replace('.', ',')} m${l.zusammen ? ` = ${l.zusammen}` : ''})` : ''}{l.ok ? '' : ', nicht eingehalten'}</>}
                   </button>
                 </li>
               ))}
@@ -1731,41 +2162,50 @@ function Punkt({ p }: { p: IvhbPunkt }) {
             <ul className="mt-0.5 space-y-0.5 text-[11px] text-blue-700 dark:text-blue-300" data-testid="punkt-hinweise">
               {buendeln(p.hinweise).map((h) => h.vorsprung ? (
                 <li key={h.text}>
-                  <button type="button" className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid" title="Alle vorspringenden Teile im 3D zeigen (nochmals klicken: aufheben)"
+                  <button type="button" className="text-left underline underline-offset-2" title="Alle vorspringenden Teile im 3D zeigen (nochmals klicken: aufheben)"
                     onClick={() => zeigeVorspruenge(h.guids, h.seiten ?? [])}>Hinweis: {h.text}</button>
                 </li>
               ) : h.seite && p.masslinie && p.messlinien?.some((l) => l.fokus.endsWith(h.seite!)) ? (
                 <li key={h.text}>
-                  <button type="button" className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid" title="Messlinie dieser Seite im 3D zeigen (nochmals klicken: aufheben)"
+                  <button type="button" className="text-left underline underline-offset-2" title="Messlinie dieser Seite im 3D zeigen (nochmals klicken: aufheben)"
                     onClick={() => void zeigeSeite(p, h.seite!, h.guids)}>Hinweis: {h.text}</button><SoModellieren hinweis={h.text} />
                 </li>
+              ) : h.elemente?.some((e) => h.text.includes(e.name || 'ohne Namen')) || h.elemente?.some((e) => !e.name) ? (
+                <li key={h.text}>Hinweis: <HinweisText text={h.text} elemente={h.elemente} zeige={zeigeHinweisElemente} /><SoModellieren hinweis={h.text} /></li>
               ) : h.guids.length === 0 ? <li key={h.text}>Hinweis: {h.text}<SoModellieren hinweis={h.text} /></li> : (
                 <li key={h.text}>
-                  <button type="button" className="text-left underline decoration-dotted underline-offset-2 hover:decoration-solid" title="Im 3D hervorheben (nochmals klicken: aufheben)"
-                    onClick={() => zeigeHinweisElemente(h.guids)}>Hinweis: {h.text}</button><SoModellieren hinweis={h.text} />
+                  <button type="button" className="text-left underline underline-offset-2" title="Im 3D hervorheben (nochmals klicken: aufheben)"
+                    onClick={(e) => { const linie = attikaRuecksprung(useKernLauf.getState().lauf?.darstellung, h.guids); if (linie) void waehle(linie, e.currentTarget); else zeigeHinweisElemente(h.guids); }}>Hinweis: {h.text}</button><SoModellieren hinweis={h.text} />
                 </li>
               ))}
             </ul>
           )}
-          {p.kontrolle?.art === 'ziffer' && <ZifferWerte k={p.kontrolle} />}
-          {p.kniestock?.messlinien?.[0] && (
-            <button type="button" className="mt-0.5 block text-left text-[11px] text-primary underline decoration-dotted underline-offset-2 hover:decoration-solid" title="Messlinie des Kniestocks im 3D zeigen"
-              onClick={(e) => { e.stopPropagation(); void waehle(p.kniestock!, e.currentTarget); }}>
-              Kniestock {p.kniestock.messlinien[0].laenge.toFixed(2).replace('.', ',')} m (im 3D zeigen)
+          {p.vorsprungGrau && p.vorsprungGrau.map((t) => <p key={t} className="mt-0.5 text-[11px] text-muted-foreground" data-testid="vorsprung-grau">{t}</p>)}
+          {p.geschossZeilen && (
+            <ul className="mt-1 space-y-1" data-testid="geschoss-zeilen">
+              {p.geschossZeilen.map((g) => (
+                <li key={g.guid} className="flex gap-1.5 text-[11px]">
+                  <Farbfeld farbe={alsCss(geschossFarbe(g.art))} />
+                  <span><span className="font-medium">{g.name}</span> · {g.art}{g.grund && <span className="block text-muted-foreground">{g.grund}</span>}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!p.vgGeschosse && p.begruendung?.map((t) => <p key={t} className="mt-0.5 text-[11px] text-muted-foreground">{t}</p>)}
+          {p.kontrolle?.art === 'ziffer' && !p.text?.includes('÷') && <ZifferWerte k={p.kontrolle} />}
+          {p.ruecksprung?.messlinien?.[0] && (
+            <button type="button" className="mt-0.5 block text-left text-[11px] text-primary underline underline-offset-2" title="Messlinie des Rücksprungs im 3D zeigen"
+              onClick={(e) => { e.stopPropagation(); void waehle(p.ruecksprung!, e.currentTarget); }}>
+              {p.ruecksprung.messlinien[0].text} (im 3D zeigen)
             </button>
           )}
-          {p.soll && (
-            <p className="mt-0.5 text-[11px]">
-              {!p.ist && <span className="font-medium">Grenzwert {/^(min|max) /.test(p.soll) ? p.soll : `= ${p.soll}`} · </span>}
-              <span className="text-muted-foreground">Herkunft: {p.herkunft?.text ?? 'von der Prüfung nicht angegeben'}</span>
-              {p.herkunft?.links.map((l) => (
-                <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline">
-                  <ExternalLink className="h-3 w-3" />
-                  {l.titel}
-                </a>
-              ))}
-            </p>
+          {p.kniestock?.messlinien?.[0] && (
+            <button type="button" className="mt-0.5 block text-left text-[11px] text-primary underline underline-offset-2" title="Messlinie des Kniestocks im 3D zeigen"
+              onClick={(e) => { e.stopPropagation(); void waehle(p.kniestock!, e.currentTarget); }}>
+              Kniestock {p.kniestock.messlinien[0].laenge.toFixed(2).replace('.', ',')} m{kniestockGrenze(useKernLauf.getState().lauf?.darstellung?.geschosse)} (im 3D zeigen)
+            </button>
           )}
+          {p.soll && !p.ist && <p className="mt-0.5 text-[11px] font-medium">Grenzwert {/^(min|max) /.test(p.soll) ? p.soll : `= ${p.soll}`}</p>}
         </div>
         {hatKontrolle && (
           <button
@@ -1781,7 +2221,7 @@ function Punkt({ p }: { p: IvhbPunkt }) {
       </div>
       {offen && hatKontrolle && p.kontrolle && (
         <div className="space-y-2 bg-muted/20 px-3 py-2">
-          <KontrolleAnsicht k={p.kontrolle} />
+          <KontrolleAnsicht p={p} k={p.kontrolle} />
           {p.kontrolle.art === 'raumhoehen' && <RaumhoehenBcfKnopf p={p} mindest={p.kontrolle.mindest} />}
         </div>
       )}
@@ -1796,23 +2236,53 @@ function Punkt({ p }: { p: IvhbPunkt }) {
   );
 }
 
-function Kapitel({ kapitel, offenStart }: { kapitel: IvhbKapitel; offenStart: boolean }) {
+/** David 16.12.: «nicht anwendbar» je Abschnitt am Ende, zugeklappt, grau, ohne Zeichen. */
+function NichtAnwendbarBlock({ zeilen }: { zeilen: readonly NichtAnwendbar[] }) {
+  const [offen, setOffen] = useState(false);
+  const sprung = useSprung((s) => s.n);
+  useEffect(() => { if (useSprung.getState().gruppe === 'nicht anwendbar') setOffen(true); }, [sprung]);
+  if (zeilen.length === 0) return null;
+  return (
+    <div className="border-t px-2 py-1 text-[11px] text-muted-foreground" data-testid="nicht-anwendbar">
+      <button type="button" aria-expanded={offen} onClick={() => setOffen(!offen)} className="flex w-full items-center gap-1.5 text-left hover:bg-muted/40">
+        {offen ? <ChevronDown className="h-3 w-3 shrink-0" /> : <ChevronRight className="h-3 w-3 shrink-0" />}
+        {zeilen.reduce((s, z) => s + z.anzahl, 0)} nicht anwendbar
+      </button>
+      {offen && <ul className="ml-4 space-y-0.5">{zeilen.map((z) => <li key={z.text}>{z.text}</li>)}</ul>}
+    </div>
+  );
+}
+
+function Kapitel({ kapitel, offenStart, na = [] }: { kapitel: IvhbKapitel; offenStart: boolean; na?: readonly NichtAnwendbar[] }) {
   const [offen, setOffen] = useState(offenStart);
   const [ngOffen, setNgOffen] = useState(false);
   const Pfeil = offen ? ChevronDown : ChevronRight;
   // KOR.4 (David 11.12.): unter «Weitere Prüfgrössen» steht, was geprüft wird; was die Zone nicht regelt, ist eingeklappt
   const ng = (p: IvhbPunkt) => kapitel.nr === '9' && p.urteil === 'offen' && (p.zustand ?? '').startsWith('nicht geregelt');
   const sichtbar = kapitel.punkte.filter((p) => !ng(p)), ngPunkte = kapitel.punkte.filter(ng);
+  const sprung = useSprung((s) => s.n);
+  useEffect(() => {
+    if (useSprung.getState().gruppe === 'nicht anwendbar' && na.length) { setOffen(true); rolleZu('[data-testid="nicht-anwendbar"]'); return; }
+    if (useSprung.getState().ziel === 'hinweise' && kapitel.punkte.some((x) => x.hinweise?.length)) { setOffen(true); rolleZu('[data-testid="punkt-hinweise"]'); return; }
+    if (useSprung.getState().ziel !== 'verletzt' || kapitel.urteil !== 'verletzt') return;
+    setOffen(true);
+    rolleZu('[data-testid="punkt-zeile"][data-urteil="verletzt"]');
+  }, [sprung, kapitel.urteil, na.length, kapitel.punkte]);
+  const ziffer = ivhbZiffer(kapitel.nr);
+  const geprueft = kapitel.punkte.filter((p) => p.urteil !== 'offen').length; // David 16.12.: ohne «nicht geregelt» u. ä.
   return (
     <div className="rounded-md border">
-      <button type="button" aria-expanded={offen} onClick={() => setOffen(!offen)} className="flex w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-muted/40">
-        <Pfeil className="h-3.5 w-3.5 shrink-0" />
-        <Urteilspunkt urteil={kapitel.urteil} />
-        <span className="text-xs font-semibold">
-          {kapitel.titel}
-        </span>
-        <span className="ml-auto text-[11px] text-muted-foreground">{kapitel.punkte.length} Punkte</span>
-      </button>
+      <div className="flex flex-wrap items-center gap-1 px-2 py-1.5 hover:bg-muted/40">
+        <button type="button" aria-expanded={offen} onClick={() => setOffen(!offen)} className="flex min-w-0 items-center gap-2 text-left">
+          <Pfeil className="h-3.5 w-3.5 shrink-0" />
+          <Urteilspunkt urteil={kapitel.urteil} />
+          <span className="text-xs font-semibold">
+            {kapitel.titel}
+          </span>
+        </button>
+        {ziffer && <span className="shrink-0 whitespace-nowrap text-[11px]">(<a href={ziffer.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{ziffer.text}</a>)</span>}
+        <button type="button" tabIndex={-1} onClick={() => setOffen(!offen)} className="ml-auto whitespace-nowrap text-[11px] text-muted-foreground">{geprueft} {geprueft === 1 ? 'Punkt' : 'Punkte'}</button>
+      </div>
       {offen && (
         <div className="border-t">
           {sichtbar.map((p, i) => (
@@ -1828,6 +2298,7 @@ function Kapitel({ kapitel, offenStart }: { kapitel: IvhbKapitel; offenStart: bo
               {ngOffen && ngPunkte.map((p, i) => <Punkt key={`ng-${p.nr}-${p.titel}-${i}`} p={p} />)}
             </>
           )}
+          <NichtAnwendbarBlock zeilen={na} />
         </div>
       )}
     </div>
@@ -1861,9 +2332,10 @@ export function useIvhbKapitel(): IvhbKapitel[] {
     const titel = punkte.map((p) => p.titel);
     for (const h of l.ergebnis.hinweise) {
       if (HINWEIS_WEG.test(h.text)) continue;
-      const t = pruefungZuHinweis(h.text, titel);
-      const p = t === undefined ? undefined : punkte.find((x) => x.titel === t);
-      if (!p) continue;
+      // David 16.12.: die Einstufung als Untergeschoss steht bei den Geschosszahlen als Begründung je Geschoss (unten), nicht zweimal
+      if (UG_HINWEIS.test(h.text)) continue;
+      const zu = pruefungZuHinweis(h, titel);
+      for (const p of punkte.filter((x) => zu.includes(x.titel))) {
       // KOR.4 (David 11.12.): «… Das wird nicht geprüft.» nicht dort, wo die Prüfung ein Urteil hat
       if (/wird nicht geprüft\.?$/.test(h.text) && p.urteil && p.urteil !== 'offen') continue;
       const ort = /:seite:\d+$/.test(h.fokus) && !/Näherbaurecht/.test(h.text) ? `${fokusName(h.fokus)}: ` : '';
@@ -1874,19 +2346,32 @@ export function useIvhbKapitel(): IvhbKapitel[] {
         const a = l.darstellung?.attika?.[attGuid];
         const m2 = (v: number) => v.toFixed(2).replace('.', ',');
         const z: string[] = [];
-        if (a?.ruecksprung !== undefined) {
-          const soll = a.hoeheBisDach !== undefined && l.darstellung?.attikaAnteil !== undefined ? a.hoeheBisDach * l.darstellung.attikaAnteil : undefined;
-          z.push(`Rücksprung ${m2(a.ruecksprung)} m${soll !== undefined ? ` (min ${m2(soll)} m)` : ''}${soll !== undefined && a.ruecksprung < soll ? ' – nicht erfüllt' : ''}`);
-        } else z.push('Rücksprung: nicht im Prüfpaket');
+        z.push(a?.ruecksprung !== undefined ? `Rücksprung ${m2(a.ruecksprung)} m` : 'Rücksprung: nicht im Prüfpaket');
         if (a?.flachdach !== undefined) z.push(`Flachdach darunter: ${a.flachdach ? 'ja' : 'nein'}`);
         text += ` ${z.join(' · ')}.`;
       }
       const seite = h.fokus.match(/(\d+:seite:\d+)$/)?.[1];
       // KOR.4: bei Vorsprung-Hinweisen die Elemente der Vorsprünge dieser Seite (abl:vorsprungElement), sonst die im Text genannten
       const vorsprung = seite && /vorsprung|vorsprünge|vorspringend/i.test(h.text) ? Object.entries(l.darstellung?.vorsprung ?? {}).find(([k]) => k.endsWith(seite))?.[1] : undefined;
-      const guids = [...new Set(vorsprung ?? [...h.text.matchAll(/urn:ifc:([0-9A-Za-z_$]{22})/g)].map((m) => m[1]))];
-      if (!(p.hinweise ??= []).some((x) => x.text === text)) p.hinweise.push({ text, guids: attGuid ? [attGuid] : guids, ...(seite ? { seite } : {}) });
+      const imText = [...new Set(vorsprung ?? [...h.text.matchAll(/urn:ifc:([0-9A-Za-z_$]{22})/g)].map((m) => m[1]!))];
+      // ein Hinweis zu einem Raum oder Bauteil (Fokus ist seine Kennung) hebt es hervor
+      const ids = h.elemente?.map((e) => e.id) ?? [];
+      const guids = ids.length ? [...new Set([...ids, ...imText])] : imText.length || !/^[0-9A-Za-z_$]{22}$/.test(h.fokus) ? imText : [h.fokus];
+      if (!(p.hinweise ??= []).some((x) => x.text === text)) p.hinweise.push({ text, guids: attGuid ? [attGuid] : guids, ...(h.elemente ? { elemente: h.elemente } : {}), ...(seite ? { seite } : {}) });
+      }
     }
+    // UGV.1: je Untergeschoss (oder als Vollgeschoss gezähltem) der Satz des Kerns in beiden Geschosszahlen
+    const begruendung = (l.darstellung?.geschosse ?? []).flatMap((g) => (g.anzeige ? [`${g.name ? `Geschoss «${g.name}» · ` : ''}${g.anzeige}`] : []));
+    if (begruendung.length) for (const x of punkte) if (/^(Vollgeschosse|Untergeschosse)/.test(x.titel)) x.begruendung = begruendung;
+    const ga = punkte.find((x) => x.titel === 'Grenzabstand');
+    if (ga) ga.vorsprungGrau = l.darstellung?.vorsprungBegruendung;
+    const vg = punkte.find((x) => /^Vollgeschosse/.test(x.titel) && x.vgGeschosse);
+    if (vg) vg.geschossZeilen = [...vg.vgGeschosse!].reverse().map((g) => {
+      const k0 = l.darstellung?.geschosse.find((k) => k.guid === g.guid);
+      const grund = ([k0?.anzeige, k0?.grund].filter(Boolean).join(' ') || undefined)
+        ?? vg.hinweise?.find((h) => h.guids.includes(g.guid) && !/^Geschossfläche/.test(h.text))?.text;
+      return { guid: g.guid, name: g.name, art: g.art, ...(grund ? { grund } : {}) };
+    });
     // KOR.4 (David 11.12.): Grenzabstand in gross (Hauptwohnseite) und klein (übrige Seiten)
     for (const p of punkte) {
       if (p.titel !== 'Grenzabstand' || !p.messlinien?.length) continue;
@@ -1913,11 +2398,19 @@ export function useIvhbKapitel(): IvhbKapitel[] {
         else kapitel.splice(kapitel.indexOf(neun), 0, { nr: '7', titel: 'Abstände und Abstandsbereiche', urteil: 'offen', punkte: dazu });
       }
     }
+    // David 16.12.: Attika- und Dachgeschosse gehören zu den Geschossen, nicht unter «Weitere»
+    const sechs = kapitel.find((c) => c.nr === '6'), weitere = kapitel.find((c) => c.nr === '9');
+    if (sechs && weitere) {
+      const dazu = weitere.punkte.filter((p) => /^(Attika|Dach)geschosse/.test(p.titel));
+      weitere.punkte = weitere.punkte.filter((p) => !dazu.includes(p));
+      sechs.punkte.push(...dazu);
+    }
     // David 15.12.: liegt keine Baulinie / Abstandslinie an der eigenen Parzelle, ist die Prüfung «nicht relevant» (nur Anzeige, das Urteil bleibt im Prüfpaket)
     const ring = l.parzelle as Array<[number, number]> | undefined;
     if (ring?.length) {
       for (const c of kapitel) c.punkte = c.punkte.map((p) => {
-        if (!/baulinie|waldabstand|gewässerabstand|gewässerraum|strassenabstand/i.test(p.titel)) return p;
+        // TF.3: ein verletztes Urteil wird nie ausgeblendet
+        if (p.urteil === 'verletzt' || !/baulinie|waldabstand|gewässerabstand|gewässerraum|strassenabstand/i.test(p.titel)) return p;
         const liniegen = (p.messlinien ?? []).filter((m) => !m.zustand);
         const keine = /baulinie/i.test(p.titel) && !p.messlinien?.length
           ? !linieBeruehrtParzelle(ring, (l.baulinien ?? []) as Array<Array<[number, number]>>)
@@ -1938,13 +2431,14 @@ export function IvhbRueckmeldung() {
   const lauf = useKernLauf((z) => z.lauf?.ergebnis);
   useEffect(() => { useGewaehlt.setState({ key: null, meldung: null }); }, [lauf]);
   if (kapitel.length === 0) return null;
+  // ein Abschnitt ohne Prüfung gibt seine «nicht anwendbar»-Zeilen an den letzten ab
+  const na = lauf ? nichtAnwendbarZeilen(lauf) : [];
+  const da = new Set(kapitel.map((c) => c.nr));
+  const letzter = kapitel.at(-1)!.nr;
   return (
     <div className="space-y-1.5">
-      <p className="text-[11px] text-muted-foreground">
-        Gegliedert wie die IVHB (Anhang 1, Begriffe und Messweisen); was die IVHB-Kapitel nicht fassen, steht unter «Weitere Prüfgrössen». Kapitel mit einer Verletzung sind offen. Ein Klick auf eine Prüfung zeigt sie im 3D.
-      </p>
       {kapitel.map((c) => (
-        <Kapitel key={c.nr} kapitel={c} offenStart={c.urteil === 'verletzt'} />
+        <Kapitel key={c.nr} kapitel={c} offenStart={c.urteil === 'verletzt'} na={na.filter((z) => (da.has(z.abschnitt) ? z.abschnitt : letzter) === c.nr)} />
       ))}
       <Masslinien3D />
     </div>
@@ -1952,19 +2446,103 @@ export function IvhbRueckmeldung() {
 }
 
 /**
- * Two buttons for the head of the result window: the feedback «Ergebnis nach IVHB» as an HTML page or as a PDF to pass on
- * (`lib/ivhb/rueckmeldungExport.ts`).
+ * PDF.1 (David 16.12.: «Lageplan reicht, den Rest mit Screenshots machen»): je Prüfgrösse mit 3D-Ansicht dieselbe Ansicht wie nach dem
+ * Klick (`zeigeMasslinie`), als Bild in Farbe mit der Farblegende; dazwischen und am Schluss zurückgesetzt. Die Abstände zeigt der Lageplan. Nur Anzeige, der Viewer
+ * misst nichts.
+ */
+async function ansichtenJePunkt(kapitel: readonly IvhbKapitel[], fortschritt: (text: string) => void): Promise<Record<string, string>> {
+  const renderer = getGlobalRenderer(), canvas = getGlobalCanvas();
+  const aus: Record<string, string> = {};
+  if (!renderer || !canvas) return aus;
+  // ohne Grenzwert keine Prüfung, also kein Bild; die Abstände zeigt der Lageplan, die lichte Höhe die Raumtabelle
+  const alle = kapitel.flatMap((c) => c.punkte).filter((p) => p.masslinie && p.masslinie !== 'lichteHoehe' && p.urteil !== 'offen' && !/abstand|baulinie/i.test(p.titel));
+  // Voll-, Unter- und Dachgeschosse zeigen dieselbe Ansicht: ein Bild, unter der letzten dieser Zeilen
+  const punkte = alle.filter((p, i) => !(p.masslinie === 'vollgeschosse' && alle[i + 1]?.masslinie === 'vollgeschosse'));
+  try {
+    for (const [i, p] of punkte.entries()) {
+      fortschritt(`Ansicht ${i + 1} von ${punkte.length} …`);
+      await zeigeMasslinie(p);
+      // die Kamera fährt hin; erst danach aufnehmen
+      await new Promise((r) => setTimeout(r, 1500));
+      const bild = await captureBcfFrame(renderer, canvas, () => null).catch(() => null);
+      // die Masslinien (SVG über dem Canvas, `MasslinienSvg`) kommen dazu, in den Farben des Viewers
+      const overlay = document.querySelector<SVGSVGElement>('svg[class*="z-[35]"]');
+      const legende = (vgLegende?.farben ?? []).map((f) => ({ farbe: f.farbe, text: f.text }));
+      const gut = await nutzbareAnsicht(await ansichtMitLinien(bild?.snapshot, overlay, canvas.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, legende));
+      if (gut) aus[punktSchluessel(p)] = gut;
+      zuruecksetzen();
+    }
+  } finally {
+    zuruecksetzen();
+    useGewaehlt.setState({ key: null, meldung: null });
+  }
+  return aus;
+}
+
+/**
+ * PDF.1 (David 16.12.: «im PDF einfach die Tabelle»): zur lichten Höhe die Räume des Kerns (`masslinieRaeume`, Höhe und Urteil aus dem
+ * Prüfpaket) mit Geschoss und Namen aus dem Modell, nach Geschoss geordnet (von unten nach oben). Nur Anzeige, keine Messung.
+ */
+function raumhoehenJePunkt(kapitel: readonly IvhbKapitel[]): Record<string, RaumhoehenZeile[]> {
+  const store = gatherModelStores(useViewerStore.getState())[0]?.store;
+  const aus: Record<string, RaumhoehenZeile[]> = {};
+  const hierarchie = store?.spatialHierarchy;
+  const idVon = new Map<string, number>();
+  for (const e of store?.getEntitiesByType('IfcSpace') ?? []) idVon.set(store!.entities.getGlobalId(e.expressId), e.expressId);
+  const struktur = raumNamenAusStruktur(hierarchie?.project);
+  for (const p of kapitel.flatMap((c) => c.punkte)) {
+    if (p.masslinie !== 'lichteHoehe' || !p.masslinieRaeume?.length) continue;
+    const mindest = p.kontrolle?.art === 'raumhoehen' ? p.kontrolle.mindest : undefined;
+    const zeilen = p.masslinieRaeume.map((r) => {
+      const id = idVon.get(r.guid), g = id !== undefined ? hierarchie?.elementToStorey.get(id) : undefined;
+      const s = id !== undefined ? struktur.get(id) : undefined;
+      const name = (s ? raumAnzeigeName(s.longName, s.name) : undefined) ?? r.name;
+      return {
+        geschoss: g !== undefined ? store!.entities.getName(g) || 'ohne Geschoss' : 'ohne Geschoss',
+        hoehe: g !== undefined ? hierarchie?.storeyElevations.get(g) ?? 0 : Number.POSITIVE_INFINITY,
+        raum: `${name}${/halben Fläche/.test(r.name) && !/halben Fläche/.test(name) ? ' (über der halben Fläche)' : ''}`,
+        lichteHoehe: r.zustand ? '–' : `${r.hoeheM.toFixed(2).replace('.', ',')} m`,
+        urteil: r.zustand ? r.zustand : `${r.ok ? 'erfüllt' : 'zu niedrig'}${mindest !== undefined ? ` (min ${mindest.toFixed(2).replace('.', ',')} m)` : ''}`,
+        ok: r.zustand ? undefined : r.ok,
+      };
+    });
+    // je Raum einmal (der Kern kann einen Raum mit zwei Massen führen: das erste Urteil zählt), nach Geschoss geordnet
+    const gesehen = new Set<string>();
+    aus[punktSchluessel(p)] = zeilen
+      .filter((z) => (gesehen.has(`${z.geschoss}|${z.raum}`) ? false : (gesehen.add(`${z.geschoss}|${z.raum}`), true)))
+      .sort((a, b) => a.hoehe - b.hoehe || a.geschoss.localeCompare(b.geschoss) || a.raum.localeCompare(b.raum))
+      .map(({ hoehe: _h, ...z }) => z);
+  }
+  return aus;
+}
+
+/**
+ * The button for the head of the result window: the feedback «Ergebnis nach IVHB» as a PDF to pass on
+ * (`lib/ivhb/rueckmeldungExport.ts`; David 16.12.: kein HTML mehr).
  */
 export function RueckmeldungExportKnoepfe({ adresse, zone }: { adresse: string; zone?: string }) {
   const kapitel = useIvhbKapitel();
-  const [laeuft, setLaeuft] = useState(false);
+  const [laeuft, setLaeuft] = useState<string | null>(null);
   if (kapitel.length === 0) return null;
-  const kopf = () => ({
-    adresse,
-    zone,
-    erstellt: new Date().toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' }),
-    ...((d) => (d ? { lageplan: lageplanAlsSvg(d) } : {}))(lageDaten(kapitel, useKernLauf.getState().lauf)),
+  // PDF.1: Kopf mit Datum der Prüfung, Logo, Lageplan aus dem Prüfpaket und den 3D-Ansichten je Prüfgrösse
+  const kopf = async () => ({
+    ...berichtKopf(kapitel, useKernLauf.getState().lauf, adresse, zone),
+    logo: await ladeLogo(),
+    ansichten: await ansichtenJePunkt(kapitel, setLaeuft),
+    raumhoehen: raumhoehenJePunkt(kapitel),
+    // HZU.1: die Hinweise je Prüfgrösse wie im Panel gebündelt, ohne die Bedienhilfe «Klick: …»
+    hinweise: Object.fromEntries(kapitel.flatMap((c) => c.punkte).filter((p) => p.hinweise?.length).map((p) => [punktSchluessel(p), buendeln(p.hinweise!).map((h) => h.text.replace(/\s*Klick: [^.]*\.?$/, '').trim())])),
   });
+  const erstelle = async () => {
+    setLaeuft('Bericht wird erstellt …');
+    try {
+      const k = await kopf();
+      setLaeuft('Bericht wird erstellt …');
+      downloadBlob(await rueckmeldungAlsPdf(kapitel, k), `${name}.pdf`);
+    } finally {
+      setLaeuft(null);
+    }
+  };
   const name = sanitizeFilename(`Baurecht-Rueckmeldung ${adresse}`.slice(0, 80));
   const knopf = 'flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs hover:bg-muted disabled:opacity-50';
   return (
@@ -1972,29 +2550,14 @@ export function RueckmeldungExportKnoepfe({ adresse, zone }: { adresse: string; 
       <button
         type="button"
         className={knopf}
-        title="Rückmeldung als HTML-Seite speichern"
-        onClick={() => downloadBlob(new Blob([rueckmeldungAlsHtml(kapitel, kopf())], { type: 'text/html;charset=utf-8' }), `${name}.html`)}
-      >
-        <Download className="h-3.5 w-3.5" />
-        HTML
-      </button>
-      <button
-        type="button"
-        className={knopf}
         title="Rückmeldung als PDF speichern"
-        disabled={laeuft}
-        onClick={async () => {
-          setLaeuft(true);
-          try {
-            downloadBlob(await rueckmeldungAlsPdf(kapitel, kopf()), `${name}.pdf`);
-          } finally {
-            setLaeuft(false);
-          }
-        }}
+        disabled={laeuft !== null}
+        onClick={() => void erstelle()}
       >
         <Download className="h-3.5 w-3.5" />
         PDF
       </button>
+      {laeuft && <span className="text-xs text-muted-foreground" data-testid="bericht-fortschritt">{laeuft}</span>}
     </>
   );
 }

@@ -44,6 +44,7 @@ import { useViewerStore } from '@/store';
 import { resetLayout } from '@/store/layoutReset';
 import { useTranslation } from '@/i18n';
 import { usePanelControls } from '@/hooks/usePanelControls';
+import { oeffneAtlas } from '../AtlasChatFenster'; // Baurecht fork
 import { WORKSPACE_PANELS, getPanelDef, panelGroupDefinition, panelModelGateMode, type WorkspacePanelId } from '@/lib/panels/registry';
 import { useRailPanelIds } from '@/hooks/useRailPanelIds';
 import { useRenderedPanelIds } from '@/hooks/useRenderedPanelIds';
@@ -162,6 +163,7 @@ export function ActivityBar() {
   );
 
   const onIconClick = (id: WorkspacePanelId) => {
+    if (id === 'atlas') { oeffneAtlas(); return; } // Baurecht fork (David 17.12.): dasselbe Atlas-Fenster wie in der Baurecht-Prüfung
     const region = getPanelDef(id)?.region;
     // The left nav panel (Hierarchy, #1267) lives in its own slot, so just
     // toggle it; it never affects the right-pane sidebar mode.

@@ -82,15 +82,12 @@ describe('Hinweise gegliedert (UI.1)', () => {
 
 describe('KOR.4: Hinweise bei ihrer Prüfung, ohne Kennungen', () => {
   const titel = ['Grenzabstand', 'Gebäudeabstand', 'Dachaufbauten Schrägdach (Anteil Fassadenlänge)', 'Gewerbeanteil Geschossfläche (Anteil)'];
-  it('ordnet zu, was zu einer Prüfung gehört', () => {
-    assert.equal(pruefungZuHinweis('Vorspringender Gebäudeteil zählt ganz zum Gebäude (§ 6c Abs. 1 ABV): 2.501 m tief', titel), 'Grenzabstand');
-    assert.equal(pruefungZuHinweis('Dachaufbauten (§ 292 PBG): gezählt …', titel), 'Dachaufbauten Schrägdach (Anteil Fassadenlänge)');
-    assert.equal(pruefungZuHinweis('Die BZO beschränkt die zulässigen Nutzungen dieser Zone.', titel), 'Gewerbeanteil Geschossfläche (Anteil)');
-    assert.equal(pruefungZuHinweis('Grenzabstand unterschritten (3.2 m statt 4 m): zulässig nur mit Näherbaurecht durch nachbarliche Vereinbarung (§ 270 Abs. 3 PBG)', titel), 'Grenzabstand');
-    assert.equal(pruefungZuHinweis('Gebäudeabstand unterschritten: nur mit Näherbaurecht', titel), 'Gebäudeabstand');
-    assert.equal(pruefungZuHinweis('Für den Lärmschutz gilt Bundesrecht.', titel), undefined);
-    assert.equal(pruefungZuHinweis('Kniestock ab Oberkante Platte gemessen', titel), undefined);
-    assert.equal(pruefungZuHinweis('Name «DG» deutet auf Dachgeschoss, die Geometrie erfüllt die Einstufung nicht', ['Dach- und Attikageschosse']), 'Dach- und Attikageschosse');
+  it('ordnet nach «zu» zu (HZU.1), auch mehreren Prüfungen; ohne zu allgemein', () => {
+    assert.deepEqual(pruefungZuHinweis({ zu: ['grenzAbstand'] }, titel), ['Grenzabstand']);
+    assert.deepEqual(pruefungZuHinweis({ zu: ['gebaeudeAbstandGebaeude', 'grenzAbstand'] }, titel), ['Grenzabstand', 'Gebäudeabstand']);
+    assert.deepEqual(pruefungZuHinweis({ zu: ['dachaufbautenAnteil'] }, titel), ['Dachaufbauten Schrägdach (Anteil Fassadenlänge)']);
+    assert.deepEqual(pruefungZuHinweis({ zu: ['lichteHoehe'] }, titel), []);
+    assert.deepEqual(pruefungZuHinweis({}, titel), []);
   });
   it('entfernt Kennungen', () => {
     assert.equal(ohneKennungen('gezählt Wand A (urn:ifc:13YBh6LIT2JgnFi2JY5cOU), Wand B'), 'gezählt Wand A, Wand B');
@@ -100,4 +97,10 @@ describe('KOR.4: Hinweise bei ihrer Prüfung, ohne Kennungen', () => {
   it('ohne Höhenbezug und ohne die zugeordneten unten', () => {
     assert.ok(HINWEIS_WEG.test('Höhenbezug angenommen LN02 (IFC nennt keinen)'));
   });
+});
+
+it('die Bauteile bleiben auch ohne Kennungen im Text anklickbar', () => {
+  const guid = '3G$1Zc1jPBNB$uLo2CgnGt';
+  const g = gegliederteHinweise({ ...P, hinweise: [{ fokus: '1:seite:1', text: `Dachaufbauten (§ 292 PBG): ausgenommen Technikaufbau (urn:ifc:${guid})` }] }, undefined, []);
+  assert.deepEqual(g.zumModell[0]!.zeilen[0]!.guids, [guid]);
 });

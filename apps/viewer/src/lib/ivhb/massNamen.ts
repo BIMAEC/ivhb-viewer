@@ -61,7 +61,7 @@ const MASS_NAMEN: Record<string, string> = {
   vollgeschossZahl: 'Vollgeschosse (Anzahl)',
   waldAbstand: 'Waldabstand (m)',
   waldabstandslinienAbstand: 'Abstand zur Waldabstandslinie (m)',
-  waldabstandslinienUeberschreitung: 'Überschreitung Waldabstandslinie (m)',
+  waldabstandslinienUeberschreitung: 'Waldabstandslinie (Überschreitung)',
   wandGrundflaeche: 'Wandfläche im Grundriss (m²)',
   wohnanteil: 'Wohnanteil (Anteil)',
   azAnrechenbar: 'Zählt zur AZ (ja/nein)',

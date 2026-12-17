@@ -1,6 +1,6 @@
 {
-  "name": "IFClite Viewer",
-  "short_name": "IFClite",
+  "name": "ivhb-check.ch",
+  "short_name": "ivhb-check.ch",
   "description": "High-performance web viewer for IFC files",
   "start_url": "/",
   "display": "standalone",

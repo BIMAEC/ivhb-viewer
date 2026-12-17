@@ -14,14 +14,15 @@
  * - `PaketFuerTests`: the tools of «Für Tests» (packages of the Prüfdienst, file, colouring, lines on the terrain).
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useViewerStore } from '@/store';
 import { gatherModelStores } from '@/hooks/gatherModelStores';
 import { elementUrteile, lesePaket, seitenLinien, zaehle, zeilen, type Pruefergebnis, type Urteil, type Zustand } from '@/lib/pruefergebnis/pruefergebnis';
-import { gegliederteHinweise, gegliederteR3, type HinweisGruppe } from '@/lib/pruefergebnis/hinweise';
+import { HinweisText } from './HinweisText';
+import { gegliederteHinweise, gegliederteR3, HINWEIS_WEG, pruefungZuHinweis, type HinweisGruppe } from '@/lib/pruefergebnis/hinweise';
 import { RechtsgrundlageText } from './RechtsgrundlageText';
 import { useOntologie } from '@/lib/rdf/ontologieOnline';
 import { massName, raumAnzeigeName, raumNamenAusStruktur } from '@/lib/ivhb/massNamen';
@@ -40,17 +41,21 @@ import { TERRAIN_OVERLAY_EXPRESS_ID } from '@/lib/geo/terrain-mesh';
 import { umgebung3dSetzen } from '@/lib/baurecht-kern/overlay3d';
 import { useKernLauf } from '@/lib/baurecht-kern/paket';
 import { SoModellieren } from './RichtlinieHost';
+import { zeigeHinweisElemente } from './IvhbRueckmeldung';
+import { vereinigteRechtsgrundlagen } from '@/lib/ivhb/rechtsgrundlage';
+import { ZEICHEN, type ZeichenArt } from '@/lib/ivhb/zeichen';
 import { ONTOLOGIE_HINWEIS } from '@/lib/rdf/ontologieOnline';
 
 /** Terrain of DL.1: light grey-green, half transparent, so the model and the lines stay visible. */
 const TERRAIN_FARBE: [number, number, number, number] = [0.62, 0.7, 0.55, 0.55];
 
 /** ZB.2: nicht geregelt and nicht anwendbar are no verdict: neutral grey, so red, green and yellow keep their meaning (ZB.1 point 4). */
-export const FARBE: Record<Zustand, string> = { 'erfüllt': '#16a34a', verletzt: '#dc2626', 'nicht prüfbar': '#a16207', 'nicht geregelt': '#6b7280', 'nicht anwendbar': '#6b7280', 'keine Linie vorhanden': '#6b7280' };
+export const FARBE: Record<Zustand, string> = { 'erfüllt': '#16a34a', verletzt: '#dc2626', 'nicht prüfbar': ZEICHEN.nichtPruefbar.farbe, 'nicht geregelt': '#6b7280', 'nicht anwendbar': '#6b7280', 'keine Linie vorhanden': '#6b7280' };
 /** The states of NZ.1 as table filter (default: all shown). */
-const GRUPPEN = ['geprüft', 'nicht geregelt', 'nicht anwendbar', 'keine Linie vorhanden', 'nicht prüfbar'] as const;   // AL.2: keine Linie vorhanden
+// «nicht anwendbar» steht je Abschnitt unter «Ergebnis nach IVHB» (David 16.12.)
+const GRUPPEN = ['geprüft', 'nicht geregelt', 'keine Linie vorhanden', 'nicht prüfbar'] as const;   // AL.2: keine Linie vorhanden
 type Gruppe = (typeof GRUPPEN)[number];
-const gruppeVon = (z: Zustand): Gruppe => (z === 'erfüllt' || z === 'verletzt' ? 'geprüft' : z);
+const gruppeVon = (z: Zustand): Gruppe => (z === 'erfüllt' || z === 'verletzt' ? 'geprüft' : (z as Gruppe));
 const RGBA: Record<Urteil, [number, number, number, number]> = { 'erfüllt': [0, 1, 0, 0.85], verletzt: [1, 0, 0, 0.85], 'nicht prüfbar': [1, 0.7, 0, 0.85] };
 const zahl = (n?: number) => (n === undefined ? '–' : Number.isInteger(n) ? String(n) : n.toFixed(2));
 
@@ -114,21 +119,52 @@ export function PruefergebnisLader() {
   return null;
 }
 
+/** David 16.12.: die Kacheln oben springen zu ihrem Abschnitt; `n` zählt jeden Klick. */
+export const useSprung = create<{ ziel?: string; gruppe?: string; n: number; springe: (ziel: string, gruppe?: string) => void }>((set) => ({
+  n: 0,
+  springe: (ziel, gruppe) => set((s) => ({ ziel, gruppe, n: s.n + 1 })),
+}));
+/** Nach dem Aufklappen zum Ziel rollen. */
+// nur den Rollbereich des Panels bewegen (scrollIntoView würde die ganze Seite mitverschieben)
+export const rolleZu = (auswahl: string) => setTimeout(() => {
+  const el = document.querySelector<HTMLElement>(auswahl);
+  let box = el?.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  if (el && box) box.scrollTo({ top: box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top, behavior: 'smooth' });
+}, 80);
+
+export function Zeichen({ art, titel, klasse = 'h-4 w-4 text-[10px]' }: { art: ZeichenArt; titel?: string; klasse?: string }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ${klasse}`} style={{ background: ZEICHEN[art].farbe }} title={titel} data-zeichen={art}>
+      {ZEICHEN[art].symbol}
+    </span>
+  );
+}
+
 /** A section with a title that folds its content away; the title is ordinary text size, with the number of entries. */
-export function Abschnitt({ titel, anzahl, offen = true, farbe, testid, children }: {
-  titel: string; anzahl?: number; offen?: boolean; farbe?: string; testid?: string; children: ReactNode;
+export function Abschnitt({ titel, zusatz, anzahl, offen = true, farbe, testid, children }: {
+  titel: string; /** steht neben dem Titel, ausserhalb des Knopfs (z. B. ein Link) */ zusatz?: ReactNode; anzahl?: number; offen?: boolean; farbe?: string; testid?: string; children: ReactNode;
 }) {
   const [auf, setAuf] = useState(offen);
   const Pfeil = auf ? ChevronDown : ChevronRight;
+  const sprung = useSprung((s) => s.n);
+  useEffect(() => {
+    if (!testid || useSprung.getState().ziel !== testid) return;
+    setAuf(true);
+    rolleZu(`[data-testid="${testid}"]`);
+  }, [sprung, testid]);
   return (
     <section className="border-b px-3 py-2" data-testid={testid}>
-      <button type="button" className="flex w-full items-center gap-1.5 text-left text-sm font-semibold hover:text-primary" aria-expanded={auf} onClick={() => setAuf(!auf)}>
+      <div className="flex items-center gap-1 text-sm font-semibold">
+      <button type="button" className={`flex ${zusatz ? '' : 'w-full '}items-center gap-1.5 text-left text-sm font-semibold hover:text-primary`} aria-expanded={auf} onClick={() => setAuf(!auf)}>
         <Pfeil className="h-4 w-4 shrink-0" />
         <span>{titel}</span>
         {anzahl !== undefined && (
           <span className="ml-auto rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: farbe ? `${farbe}1f` : 'hsl(var(--muted))', color: farbe }}>{anzahl}</span>
         )}
       </button>
+      {zusatz}
+      </div>
       {auf && <div className="mt-2">{children}</div>}
     </section>
   );
@@ -151,42 +187,68 @@ export function nameImModell(guid: string): string | undefined {
   return undefined;
 }
 
-const ZEIGE_ZEILEN = 3;
+/** David 16.12.: die Bauteile eines Hinweises mit Namen: «Raum «Empfang» (EG)», namenlos «Raum 2 (EG)», mehrere «3 Räume». */
+function bauteilText(guids: readonly string[]): { text: string; guids: string[] } {
+  const ART: Record<string, string> = { IFCSPACE: 'Raum', IFCBUILDINGSTOREY: 'Geschoss', IFCWALL: 'Wand', IFCWALLSTANDARDCASE: 'Wand', IFCROOF: 'Dach', IFCSLAB: 'Decke', IFCWINDOW: 'Fenster', IFCDOOR: 'Tür' };
+  const treffer: Array<{ guid: string; typ: string; text: string }> = [];
+  for (const { store } of gatherModelStores(useViewerStore.getState())) {
+    const namen = raumNamenAusStruktur(store.spatialHierarchy?.project);
+    for (const g of guids) {
+      const id = store.entities.getExpressIdByGlobalId(g);
+      if (id < 0) continue;
+      const typ = (store.entities.getTypeName(id) ?? '').toUpperCase();
+      if (typ === 'IFCBUILDING' || typ === 'IFCSITE' || typ === 'IFCPROJECT') continue;
+      const sid = store.spatialHierarchy?.elementToStorey.get(id);
+      const geschoss = sid === undefined ? '' : (namen.get(sid)?.name ?? '');
+      let name = typ === 'IFCSPACE' ? raumAnzeigeName(namen.get(id)?.longName, store.entities.getName(id)) : store.entities.getName(id);
+      const art = ART[typ] ?? 'Bauteil';
+      if (typ === 'IFCSPACE' && !name) {
+        const ohne = (store.getEntitiesByType('IfcSpace')).filter((e) => store.spatialHierarchy?.elementToStorey.get(e.expressId) === sid);
+        treffer.push({ guid: g, typ: art, text: `Raum ${ohne.findIndex((e) => e.expressId === id) + 1}${geschoss ? ` (${geschoss})` : ''}` });
+        continue;
+      }
+      name = typ === 'IFCBUILDINGSTOREY' ? (store.entities.getName(id) ?? '') : name;
+      treffer.push({ guid: g, typ: art, text: typ === 'IFCBUILDINGSTOREY' ? `Geschoss ${name}` : `${art}${name ? ` «${name}»` : ''}${geschoss ? ` (${geschoss})` : ''}` });
+    }
+  }
+  const arten = [...new Set(treffer.map((t) => t.typ))];
+  const viele: Record<string, string> = { Raum: 'Räume', Geschoss: 'Geschosse', Wand: 'Wände', Dach: 'Dächer', Decke: 'Decken', Fenster: 'Fenster', Tür: 'Türen', Bauteil: 'Bauteile' };
+  const text = treffer.length === 0 ? '' : treffer.length === 1 ? treffer[0]!.text : `${treffer.length} ${arten.length === 1 ? viele[arten[0]!] : 'Bauteile'}`;
+  return { text, guids: treffer.map((t) => t.guid) };
+}
 
-/** One group of Hinweise or R3 reasons: the topic in bold, then the places (with their numbers), then the text sentence by sentence. */
-function GruppeAnsicht({ g, farbe }: { g: HinweisGruppe; farbe: string }) {
-  const [alle, setAlle] = useState(false);
-  const zeilenSichtbar = alle ? g.zeilen : g.zeilen.slice(0, ZEIGE_ZEILEN);
+/** David 16.12.: ein Hinweis wie eine Prüfzeile (Zeichen, Titel fett, darunter Wert und Satz), ohne Ortsangabe. */
+function GruppeAnsicht({ g, art }: { g: HinweisGruppe; art: ZeichenArt }) {
+  const bauteile = bauteilText([...new Set(g.zeilen.flatMap((z) => z.guids ?? []))]);
+  const guids = bauteile.guids;
+  const elemente = g.zeilen.flatMap((z) => z.elemente ?? []);
+  const details = [...new Set(g.zeilen.flatMap((z) => z.details ?? []))];
+  const werte = [...new Set([g.thema.startsWith(bauteile.text) || elemente.length ? '' : bauteile.text, ...g.zeilen.map((z) => z.detail)].filter(Boolean))];
+  const saetze = [...new Set([...g.zeilen.flatMap((z) => z.saetze), ...g.saetze])];
   return (
-    <li className="min-w-0 rounded-md border border-l-4 bg-background px-2.5 py-2 [overflow-wrap:anywhere]" style={{ borderLeftColor: farbe }}>
-      <div className="text-sm font-medium leading-snug">{g.thema}<SoModellieren hinweis={`${g.thema} ${g.zeilen.map((z) => `${z.detail ?? ''} ${z.saetze.join(' ')}`).join(' ')} ${g.saetze.join(' ')}`} /></div>
-      <ul className="mt-1 space-y-1">
-        {zeilenSichtbar.map((z, i) => (
-          <li key={i} className="text-[13px] leading-snug">
-            <span className="font-medium">{z.orte.join(', ')}</span>
-            {z.detail && <span>: {z.detail}</span>}
-            {z.saetze.map((s, j) => <span key={j} className="block text-foreground/80">{s}</span>)}
-          </li>
-        ))}
-      </ul>
-      {g.zeilen.length > ZEIGE_ZEILEN && (
-        <button type="button" className="mt-1 text-xs font-medium text-primary hover:underline" onClick={() => setAlle(!alle)}>
-          {alle ? 'weniger zeigen' : `${g.zeilen.length - ZEIGE_ZEILEN} weitere zeigen`}
-        </button>
-      )}
-      {g.saetze.length > 0 && (
-        <div className="mt-1 space-y-0.5 text-[13px] leading-snug text-foreground/80">
-          {g.saetze.map((s, j) => <p key={j}>{s}</p>)}
-        </div>
-      )}
+    <li className={`flex min-w-0 items-start gap-2 border-t px-2 py-1.5 [overflow-wrap:anywhere] first:border-t-0 ${guids.length ? 'cursor-pointer hover:bg-muted/40' : ''}`}
+      data-testid="hinweis-zeile" title={guids.length ? 'Anklicken: im 3D hervorheben' : undefined}
+      onClick={(e) => { if (guids.length && !(e.target as HTMLElement).closest('a, button, details')) zeigeHinweisElemente(guids); }}>
+      <Zeichen art={art} />
+      <div className="min-w-0 flex-1">
+        <div className="text-xs font-medium"><HinweisText text={g.thema} elemente={elemente} zeige={zeigeHinweisElemente} /><SoModellieren hinweis={`${g.thema} ${werte.join(' ')} ${saetze.join(' ')}`} /></div>
+        {werte.length > 0 && <div className="text-xs">{werte.join(' · ')}</div>}
+        {saetze.map((s, j) => <p key={j} className="mt-0.5 text-[11px] text-muted-foreground"><HinweisText text={s} elemente={elemente} zeige={zeigeHinweisElemente} /></p>)}
+        {details.length > 0 && (
+          <details className="mt-0.5 text-[11px] text-muted-foreground" data-testid="hinweis-details">
+            <summary className="cursor-pointer underline underline-offset-2" onClick={(e) => e.stopPropagation()}>Einzelheiten</summary>
+            {details.map((d) => <p key={d} className="mt-1">{d}</p>)}
+          </details>
+        )}
+      </div>
     </li>
   );
 }
 
-function GruppenListe({ gruppen, farbe, testid }: { gruppen: HinweisGruppe[]; farbe: string; testid: string }) {
+function GruppenListe({ gruppen, art, testid }: { gruppen: HinweisGruppe[]; art: ZeichenArt; testid: string }) {
   return (
-    <ul className="space-y-2" data-testid={testid}>
-      {gruppen.map((g) => <GruppeAnsicht key={g.thema} g={g} farbe={farbe} />)}
+    <ul className="rounded-md border" data-testid={testid}>
+      {gruppen.map((g) => <GruppeAnsicht key={g.thema} g={g} art={art} />)}
     </ul>
   );
 }
@@ -217,37 +279,41 @@ function SeitenPlan({ p }: { p: Pruefergebnis }) {
 function AlleZeilen({ paket }: { paket: Pruefergebnis }) {
   const [zeige, setZeige] = useState<Set<Gruppe>>(() => new Set(GRUPPEN));
   const z = zaehle(paket);
-  const alle = useMemo(() => zeilen(paket), [paket]);
+  const alle = useMemo(() => zeilen(paket).filter((r) => r.urteil !== 'nicht anwendbar'), [paket]);
   const reihen = useMemo(() => alle.filter((r) => zeige.has(gruppeVon(r.urteil))), [alle, zeige]);
-  const anzahl: Record<Gruppe, number> = { 'geprüft': z.pruefknoten, 'nicht geregelt': z.nichtGeregelt, 'nicht anwendbar': z.nichtAnwendbar, 'keine Linie vorhanden': z.keineLinie, 'nicht prüfbar': z.nichtPruefbar };
+  const anzahl: Record<Gruppe, number> = { 'geprüft': z.pruefknoten, 'nicht geregelt': z.nichtGeregelt, 'keine Linie vorhanden': z.keineLinie, 'nicht prüfbar': z.nichtPruefbar };
+  const sprung = useSprung((s) => s.n);
+  useEffect(() => { const g = useSprung.getState().gruppe as Gruppe | undefined; if (g && GRUPPEN.includes(g)) setZeige(new Set([g])); }, [sprung]);
   const schalte = (g: Gruppe) => setZeige((alt) => { const n = new Set(alt); if (n.has(g)) n.delete(g); else n.add(g); return n; });
   return (
     <div className="text-xs">
       <SeitenPlan p={paket} />
-      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="pruefergebnis-filter">
+      <div className="mb-1 grid grid-cols-3 gap-1.5" data-testid="pruefergebnis-filter">
         {GRUPPEN.map((g) => (
-          <label key={g} className="flex items-center gap-1">
-            <input type="checkbox" checked={zeige.has(g)} onChange={() => schalte(g)} data-testid={`filter-${g.replace(/ /g, '-')}`} />
-            {g} ({anzahl[g]})
+          <label key={g} className={`cursor-pointer rounded-md border px-2 py-1.5 text-center ${zeige.has(g) ? '' : 'opacity-40'}`}>
+            <input type="checkbox" className="sr-only" checked={zeige.has(g)} onChange={() => schalte(g)} data-testid={`filter-${g.replace(/ /g, '-')}`} />
+            <div className="flex items-center justify-center gap-1">
+              {g === 'nicht prüfbar' && <Zeichen art="nichtPruefbar" />}
+              <span className="text-lg font-semibold tabular-nums leading-none">{anzahl[g]}</span>
+            </div>
+            <div className="mt-0.5 text-xs">{g}</div>
           </label>
         ))}
-        <span className="text-muted-foreground">{reihen.length} von {alle.length} Zeilen</span>
       </div>
+      <p className="mb-2 text-muted-foreground">{reihen.length} von {alle.length} Zeilen</p>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-xs" data-testid="baurecht-panel-urteile">
           <thead className="sticky top-0 bg-background">
-            <tr className="border-b text-left"><th className="py-1 pr-2">Prüfgrösse</th><th className="pr-2">Ort</th><th className="pr-2 text-right">Ist</th><th className="pr-2 text-right">Grenze</th><th className="pr-2">Zustand</th><th className="pr-2" title="Fundstelle des Grundwerts (ivhb:fundstelle); Zuschläge sind darin nicht genannt">Fundstelle (Grundwert)</th><th className="pr-2" title="Rechtsgrundlage des Grundwerts (ivhb:rechtsgrundlage): Gesetzesstelle mit Link oder Begründung">Rechtsgrundlage</th><th>Grund</th></tr>
+            <tr className="border-b text-left"><th className="py-1 pr-2">Prüfgrösse</th><th className="pr-2 text-right">Ist</th><th className="pr-2 text-right">Grenze</th><th className="pr-2">Zustand</th><th className="pr-2" title="Rechtsgrundlage des Grundwerts (ivhb:rechtsgrundlage): Gesetzesstelle mit Link oder Begründung">Rechtsgrundlage</th><th>Grund</th></tr>
           </thead>
           <tbody>
             {reihen.map((r, i) => (
               <tr key={`${r.mass}${r.fokus}${i}`} className="border-b align-top">
                 <td className="py-1 pr-2">{r.mass ? massName(r.mass) : '–'}</td>
-                <td className="pr-2" title={r.fokus}>{r.ort}</td>
                 <td className="pr-2 text-right tabular-nums">{zahl(r.ist)}</td>
                 <td className="pr-2 text-right tabular-nums">{zahl(r.grenze)}</td>
                 <td className="pr-2 font-medium" style={{ color: FARBE[r.urteil] }}>{r.urteil}</td>
-                <td className="pr-2" data-testid="zeile-fundstelle">{r.fundstelle ?? ''}</td>
-                <td className="pr-2" data-testid="zeile-rechtsgrundlage">{r.rechtsgrundlage ? <RechtsgrundlageText rg={r.rechtsgrundlage} /> : ''}</td>
+                <td className="pr-2" data-testid="zeile-rechtsgrundlage">{r.fundstelle || r.rechtsgrundlage ? <RechtsgrundlageText rg={vereinigteRechtsgrundlagen({ fundstellen: r.fundstelle ? [r.fundstelle] : [], rechtsgrundlagen: r.rechtsgrundlage })} /> : ''}</td>
                 <td className="text-foreground/80">{r.grund ?? ''}</td>
               </tr>
             ))}
@@ -259,14 +325,22 @@ function AlleZeilen({ paket }: { paket: Pruefergebnis }) {
 }
 
 /** The counts of the package in words, the basis of the limits (ZB.2) and, small, where the package comes from. */
-export function PaketUebersicht({ paket }: { paket: Pruefergebnis }) {
+export function PaketUebersicht({ paket, punktTitel = [] }: { paket: Pruefergebnis; punktTitel?: readonly string[] }) {
   useOntologie();   // HOST.2: die Zeile «Zonengraph …» braucht die Zonendateien aus dem Netz
   const z = zaehle(paket);
-  const zahlFeld = (n: number, text: string, farbe: string, testid: string) => (
-    <div className="rounded-md border px-2 py-1.5 text-center" data-testid={testid}>
-      <div className="text-lg font-semibold tabular-nums leading-none" style={{ color: farbe }}>{n}</div>
-      <div className="mt-0.5 text-xs">{text}</div>
-    </div>
+  const springe = useSprung((s) => s.springe);
+  // HZU.1: die Kachel zählt alle Hinweise; sie springt zu denen bei den Prüfungen, sonst zu den allgemeinen
+  const hinweise = paket.hinweise.filter((h) => !HINWEIS_WEG.test(h.text));
+  const beiPruefung = hinweise.some((h) => pruefungZuHinweis(h, punktTitel).length > 0);
+  const kachel = (n: number, text: string, art: ZeichenArt, testid: string, ziel: () => void) => (
+    <button type="button" disabled={n === 0} onClick={ziel} title={n ? 'Zum Abschnitt springen' : undefined}
+      className="rounded-md border px-2 py-1.5 text-center enabled:hover:bg-muted/40" data-testid={testid}>
+      <div className="flex items-center justify-center gap-1">
+        <Zeichen art={art} />
+        <span className="text-lg font-semibold tabular-nums leading-none" style={{ color: ZEICHEN[art].farbe }}>{n}</span>
+      </div>
+      <div className="mt-0.5 text-xs underline-offset-2">{text}</div>
+    </button>
   );
   // UI.1: one line, the zone and where its limits come from; «durchgesehen» only when every value of the zone file says so (ZB.2).
   const zoneLauf = paket.kopf.zone;   // the zone of the run; only a package without one (Prüfdienst) goes by the model name
@@ -278,17 +352,33 @@ export function PaketUebersicht({ paket }: { paket: Pruefergebnis }) {
   const quelle = paket.kopf.grundlage === 'atlas' ? 'Atlas, unverbindlich'
     : lokal ? LOKALE_ZONE_TEXT
     : !zg ? 'Prüfstand unbekannt' : alleGesehen ? 'Zonendatei, gegen BZO durchgesehen' : 'Zonendatei, Entwurf';
+  const nichtRelevant = [
+    { n: z.nichtGeregelt, text: 'nicht geregelt', testid: 'zahl-nicht-geregelt', ziel: () => springe('abschnitt-alle', 'nicht geregelt') },
+    { n: z.nichtAnwendbar, text: 'nicht anwendbar', testid: 'zahl-nicht-anwendbar', ziel: () => springe('abschnitt-ivhb', 'nicht anwendbar') },
+    { n: z.keineLinie, text: 'keine Linie', testid: 'zahl-keine-linie', ziel: () => springe('abschnitt-alle', 'keine Linie vorhanden') },
+  ].filter((x) => x.n > 0);
   return (
     <div className="space-y-2 px-3 py-2" data-testid="pruefergebnis-kopf">
-      <div className="grid grid-cols-3 gap-1.5">
-        {zahlFeld(z.verletzt, 'verletzt', FARBE.verletzt, 'zahl-verletzt')}
-        {zahlFeld(z.erfuellt, 'erfüllt', FARBE['erfüllt'], 'zahl-erfuellt')}
-        {zahlFeld(z.nichtPruefbar, 'nicht prüfbar', FARBE['nicht prüfbar'], 'zahl-nicht-pruefbar')}
+      <div className="grid grid-cols-4 gap-1.5">
+        {kachel(z.verletzt, 'verletzt', 'verletzt', 'zahl-verletzt', () => springe('verletzt'))}
+        {kachel(z.erfuellt, 'erfüllt', 'ok', 'zahl-erfuellt', () => springe('abschnitt-ivhb'))}
+        {kachel(z.nichtPruefbar, 'nicht prüfbar', 'nichtPruefbar', 'zahl-nicht-pruefbar', () => springe('abschnitt-r3'))}
+        {kachel(hinweise.length, 'Hinweise', 'hinweis', 'zahl-hinweise', () => springe(beiPruefung ? 'hinweise' : 'abschnitt-hinweise'))}
       </div>
-      <p className="text-xs text-foreground/80">
-        {paket.kopf.modell}: {z.pruefknoten} Prüfknoten · {z.nichtGeregelt} nicht geregelt · {z.nichtAnwendbar} nicht anwendbar · {z.keineLinie} keine Linie vorhanden · {z.hinweise} Hinweise
-      </p>
-      <p className="rounded border border-amber-500 px-2 py-1 text-xs" data-testid="pruefergebnis-grundlage">
+      {/* David 16.12.: was kein Urteil trägt, als eine graue Zeile statt drei Kacheln */}
+      {nichtRelevant.length > 0 && (
+        <p className="text-[11px] text-muted-foreground" data-testid="pruefergebnis-nicht-relevant">
+          {nichtRelevant.reduce((s, x) => s + x.n, 0)} nicht relevant (
+          {nichtRelevant.map((x, i) => (
+            <Fragment key={x.text}>
+              {i > 0 && ' · '}
+              <button type="button" className="underline underline-offset-2" title="Zum Abschnitt springen" data-testid={x.testid} onClick={x.ziel}>{x.n} {x.text}</button>
+            </Fragment>
+          ))}
+          )
+        </p>
+      )}
+      <p className="rounded border px-2 py-1 text-xs" data-testid="pruefergebnis-grundlage">
         <span className="font-medium">Prüfgrundlage:</span> Modell {paket.kopf.modell} · Zone {zonenName} · {quelle}{ONTOLOGIE_HINWEIS ? <> · <span className="font-medium">{ONTOLOGIE_HINWEIS}</span></> : null}
       </p>
     </div>
@@ -309,22 +399,22 @@ export function PaketErgebnis({ paket, punktTitel = [] }: { paket: Pruefergebnis
       {r3.length > 0 && (
         <Abschnitt titel="Nicht prüfbar" anzahl={paket.r3.length} farbe={FARBE['nicht prüfbar']} testid="abschnitt-r3">
           <p className="mb-2 text-xs text-foreground/80">Hier fehlt etwas im Modell oder in den Daten; das Mass ist nicht beurteilt.</p>
-          <GruppenListe gruppen={r3} farbe={FARBE['nicht prüfbar']} testid="r3-liste" />
+          <GruppenListe gruppen={r3} art="nichtPruefbar" testid="r3-liste" />
         </Abschnitt>
       )}
       {/* KOR.4 (David 11.12.): die Hinweise einer Prüfung stehen bei ihr; hier nur, was zu keiner Prüfung gehört */}
       {h.zumModell.length + h.nichtGeprueft.length > 0 && (
-        <Abschnitt titel="Allgemeine Hinweise" anzahl={n(h.zumModell) + n(h.nichtGeprueft)} farbe="#2563eb" testid="abschnitt-hinweise">
-          {h.zumModell.length > 0 && <GruppenListe gruppen={h.zumModell} farbe="#2563eb" testid="hinweise-liste" />}
+        <Abschnitt titel="Allgemeine Hinweise" anzahl={n(h.zumModell) + n(h.nichtGeprueft)} farbe={ZEICHEN.hinweis.farbe} testid="abschnitt-hinweise">
+          {h.zumModell.length > 0 && <GruppenListe gruppen={h.zumModell} art="hinweis" testid="hinweise-liste" />}
           {h.nichtGeprueft.length > 0 && (
             <>
               <p className="mb-2 mt-2 text-xs text-foreground/80">Nicht oder nur teilweise geprüft: bitte am Plan oder im Gesuch prüfen.</p>
-              <GruppenListe gruppen={h.nichtGeprueft} farbe="#6b7280" testid="nicht-geprueft-liste" />
+              <GruppenListe gruppen={h.nichtGeprueft} art="nichtPruefbar" testid="nicht-geprueft-liste" />
             </>
           )}
         </Abschnitt>
       )}
-      <Abschnitt titel="Alle Zeilen" anzahl={z.pruefknoten + z.nichtPruefbar + z.nichtGeregelt + z.nichtAnwendbar + z.keineLinie} offen={false} testid="abschnitt-alle">
+      <Abschnitt titel="Alle Zeilen" anzahl={z.pruefknoten + z.nichtPruefbar + z.nichtGeregelt + z.keineLinie} offen={false} testid="abschnitt-alle">
         <AlleZeilen paket={paket} />
       </Abschnitt>
     </>

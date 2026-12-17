@@ -21,9 +21,10 @@ export const PFX: Record<string, string> = {
 
 /** Abfragen ohne PREFIX-Zeilen davor (Namen wie in messwerte_sparql.py) */
 export const ABFRAGEN = {
-  LICHTE: `SELECT ?r ?h ?hh ?hmax ?ud WHERE {
+  LICHTE: `SELECT ?r ?h ?hh ?hmax ?ud ?hu ?hhu WHERE {
   ?r geo3d:deckeTreffer ?pd .
   OPTIONAL { ?r ivhb:lichteHoehe ?h } OPTIONAL { ?r ivhb:lichteHoeheHalbeFlaeche ?hh } OPTIONAL { ?r ivhba:raumUnterDecke ?ud }
+  OPTIONAL { ?r ivhba:lichteHoeheMindestens ?hu } OPTIONAL { ?r ivhba:lichteHoeheHalbeFlaecheMindestens ?hhu }
   ivhb:lichteHoehe ivhba:aufloesung ?a . BIND(1.0e0 / xsd:double(?a) AS ?je)
   BIND(ROUND(geo3d:maxM(?pd) * ?je) / ?je AS ?hmax) }`,
   KOERPER: `PREFIX g3: <https://w3id.org/ivhb/geo3d#>
@@ -75,7 +76,9 @@ SELECT ?k ?fd ?la ?wg ?wl ?ws ?w0 ?w90 ?wh WHERE {
   TEILE: `SELECT ?t ?b ?a ?vt ?ft ?p ?in ?aa WHERE { ?t a ivhba:UeberdeckterTeil ; ivhba:teilVon ?b ; ivhba:umgrenzungsanteil ?a ;
   ivhba:teilVolumen ?vt ; ivhba:teilFlaeche ?ft ; geo:asWKT ?p .
   OPTIONAL { ?t ivhba:imUmriss ?in } OPTIONAL { ?t ivhba:abschlussAussen ?aa } } ORDER BY ?t`,
-  FENSTER: `SELECT ?f ?a ?s ?r ?rl ?rn WHERE { ?f a ivhba:Fenster . OPTIONAL { ?f ivhb:fensterflaeche ?a } OPTIONAL { ?f ivhb:anSeite ?s }
+  // CW.1: dazu die Glasteile einer Vorhangfassade (sie haben eine Fensterfläche, sind aber kein Fenster: ?glas)
+  FENSTER: `SELECT ?f ?a ?s ?r ?rl ?rn ?glas WHERE { { ?f a ivhba:Fenster } UNION { ?f ivhb:fensterflaeche ?a1 . FILTER NOT EXISTS { ?f a ivhba:Fenster } BIND(true AS ?glas) }
+  OPTIONAL { ?f ivhb:fensterflaeche ?a } OPTIONAL { ?f ivhb:anSeite ?s }
   OPTIONAL { ?f ivhba:fensterBegrenztRaum ?r . OPTIONAL { ?r rdfs:label ?rl } OPTIONAL { ?r <https://w3id.org/ivhb/ifcp/ifcLongName> ?rn } } } ORDER BY ?f ?s ?r`,
   RAUM: `SELECT ?st ?r ?f ?an ?rk ?nu WHERE { ?st a bot:Storey ; bot:hasSpace ?r . ?r a ivhba:Nutzungsraum .
   OPTIONAL { ?r ivhba:raumflaeche ?f } OPTIONAL { ?r ivhba:azAnrechenbar ?an }

@@ -7,7 +7,7 @@
  * for the tours of ifc-lite: the fork adds it to the registry (ribbon/BaurechtGruppe.tsx) and starts it from the register.
  */
 
-import { BAURECHT_TAB } from '@/lib/pruefergebnis/pruefmodus';
+import { BAURECHT_TAB, VALIDIEREN_TAB } from '@/lib/pruefergebnis/pruefmodus';
 import { TOUR_ANCHORS, activityAnchor, type TourAnchorId } from '../anchors';
 import type { TourDefinition } from '../types';
 
@@ -62,8 +62,8 @@ export const BAURECHT_TOUR: TourDefinition = {
     {
       id: 'zone', kind: 'passive', anchor: BAURECHT_ANKER.zone, placement: 'bottom',
       title: 'Baurecht validieren',
-      body: 'Hat die Zone einer Parzelle noch keine Zonendatei, fragt dieser Abschnitt Atlas nach den Werten. Sie lesen jeden Punkt gegen die BZO und bestätigen ihn. Das geht auch ohne Modell, mit einer Adresse.',
-      prepare: (store) => store.getState().setRibbonTab(BAURECHT_TAB),
+      body: 'Hat die Zone einer Parzelle noch keine Zonendatei, fragt dieses Register Atlas nach den Werten. Sie lesen jeden Punkt gegen die BZO und bestätigen ihn. Das geht auch ohne Modell, mit einer Adresse.',
+      prepare: (store) => store.getState().setRibbonTab(VALIDIEREN_TAB),
     },
     {
       id: 'ergebnisse', kind: 'passive', anchor: ergebnisse, placement: 'left', panel: 'baurecht',

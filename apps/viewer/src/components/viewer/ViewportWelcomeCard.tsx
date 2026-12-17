@@ -33,6 +33,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/i18n';
 import { toast } from '@/components/ui/toast';
 import { loadDemoProjectVia } from '@/lib/tours/demo-kit';
+import { BaurechtDemos } from './welcome/BaurechtDemos'; // Baurecht fork (David 17.12.)
 import { useViewerStore } from '@/store';
 import type { WebGPUStatus } from '@/hooks/useWebGPU';
 import { getCachedFile, type RecentFileEntry } from '@/lib/recent-files';
@@ -125,7 +126,7 @@ export function ViewportWelcomeCard({ webgpu, onOpenClick, onStartBlank, recentF
 
   // What a host switched off (`lib/features`) is left out, not disabled.
   const local = isFeatureEnabled('files.local');
-  const samples = isFeatureEnabled('files.samples');
+  const samples = false; // Baurecht fork (David 17.12.): statt Demoprojekt die zwei Demo-Modelle (BaurechtDemos)
   const sources = isPanelAvailable('sources');
   const blank = isSurfaceCommandAvailable(surfaceCommand('file:new-blank', 'palette'));
   const hasRecent = local && recentFiles.length > 0;
@@ -136,8 +137,8 @@ export function ViewportWelcomeCard({ webgpu, onOpenClick, onStartBlank, recentF
       {/* The start screen's heading is the viewer's one page title: the
           brand's wide lettering, in capitals. */}
       <h2 className="text-3xl uppercase leading-[1.05] text-foreground [overflow-wrap:anywhere] hyphens-auto font-wide md:text-4xl">
-        {/* Baurecht fork (David 15.12.): the logo instead of the heading «Modell öffnen» */}
-        <img src="/logo/baurechtzhcheck.svg" alt="BaurechtZHCheck – Modell öffnen" className="h-auto w-full max-w-[420px]" draggable={false} />
+        {/* Baurecht fork (David 17.12.): das Logo statt der Überschrift «Modell öffnen» */}
+        <img src="/ivhb-check-logo.svg" alt="ivhb-check.ch – Modell öffnen" className="h-auto w-full max-w-[420px] dark:bg-white" draggable={false} />
       </h2>
       {(local || hostOpens) && <p className={`mt-4 text-base leading-relaxed ${MUTED}`}>
         {hostOpens
@@ -189,6 +190,8 @@ export function ViewportWelcomeCard({ webgpu, onOpenClick, onStartBlank, recentF
       {webgpu.supported && local && <WelcomeFormats />}
 
       {local && <WelcomeRecentFiles files={recentFiles} disabled={actionsDisabled} onOpen={(file) => { void openRecent(file); }} />}
+
+      {isFeatureEnabled('files.samples') && <BaurechtDemos />}
 
       {samples && <section className="mt-8">
         <h3 className={`mb-1 text-xs font-medium ${MUTED}`}>{t('viewportLighting.container.emptyState.noModel.heading')}</h3>

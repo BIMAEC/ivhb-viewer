@@ -7,15 +7,17 @@
  * etc. als prompt der mitgeschickt wird»). Pure: builds the context of a question from the Prüfpaket and the selected elements
  * and fills the prompt template P5-v002 (experiments/prompts/P5-v002.md; v001 until UI.2; placeholders {PARZELLE}, {PRUEFRESULTAT}, {AUSWAHL},
  * {FRAGE}). Atlas keeps no conversation, so every question carries the whole context. The answer changes no verdict.
- */
+ */
+import { fassadenNamen } from '../baurecht-kern/atlasEntscheide';
 import { ortText, rechtsgrundlagenAus, zaehle, type Pruefergebnis } from './pruefergebnis';
 import { gegliederteHinweise, gegliederteR3, type HinweisGruppe } from './hinweise';
+import type { KernDarstellung } from '../baurecht-kern/darstellung';
 
 /** The prompt sent to Atlas, by ID (the template's hash goes with every query). A new version is a new file and a new ID. */
 export const FRAGE_PROMPT_ID = 'P5-v003';
 
 /** The relay takes 12 000 characters, the Atlas chat 10 000; the prompt stays below 9 000 (as the Atlas chat of the viewer). */
-export const MAX_FRAGE_ZEICHEN = 9_000;
+export const MAX_FRAGE_ZEICHEN = 9_800;
 /** Selected elements sent along: at most this many, each at most this many characters. */
 export const MAX_ELEMENTE = 5;
 export const MAX_ELEMENT_ZEICHEN = 1_200;
@@ -26,6 +28,42 @@ export interface FrageKopf {
   egrid?: string;
   /** «Variante A · Zonendatei Elgg W2A». */
   quelle?: string;
+  /** ATL.6: die Angaben des Kerns zur Hauptwohnseite (hauptwohnseiteZeilen); nie gekürzt. */
+  hauptwohnseite?: string[];
+  /** ATL.6: Einstufungen, Gründe, Zonenwerte, Messweisen (KernDarstellung.entscheide); gekürzt von hinten, erst nach den erfüllten Urteilen. */
+  entscheide?: string[];
+  /** ATL.6: Name je Seite («1:seite:4» → «Südfassade»), für die Ortsspalte der Urteile. */
+  fassaden?: ReadonlyMap<string, string>;
+}
+
+const HWS_MERKMAL: Record<string, string> = {
+  MA_Fensterflaeche: 'Fensterfläche der Hauptwohnräume', MA_LaengereSeite: 'längere Seite', MA_Richtung: 'Himmelsrichtung',
+  MA_NurHinweis: 'ein weiteres Merkmal steht nur als Hinweis', MA_NichtAusModell: 'ein Merkmal ist nicht aus dem Modell ablesbar',
+};
+
+/**
+ * ATL.6 (David 16.12.: die Fensterflächen «sollten ihm jeweils mitgeschickt werden»): Merkmal, Rechtsgrundlage, gewählte
+ * Seite und je Seite die Werte des Kerns. Nur weitergereicht: keine Summen, keine Wahl.
+ */
+export function hauptwohnseiteZeilen(d: Pick<KernDarstellung, 'seiten' | 'hws'>): string[] {
+  if (!d.hws && !d.seiten.some((s) => s.hauptwohnseite)) return [];
+  const de = (n: number) => String(n).replace('.', ',');
+  const namen = fassadenNamen(d.seiten);
+  const nr = (fokus: string) => namen.get(fokus) ?? `Seite ${fokus.split(':').at(-1)}`;
+  const seiten = [...d.seiten].sort((a, b) => a.fokus.localeCompare(b.fokus, undefined, { numeric: true }));
+  const gewaehlt = seiten.filter((s) => s.hauptwohnseite).map((s) => nr(s.fokus));
+  return [
+    'Hauptwohnseite (Angaben des Prüfkerns):',
+    ...(d.hws?.merkmale.length ? [`Merkmal: ${d.hws.merkmale.map((m) => HWS_MERKMAL[m] ?? m).join('; ')}${d.hws.fundstellen.length ? ` (${d.hws.fundstellen.join('; ')})` : ''}`] : []),
+    `Gewählt: ${gewaehlt.join(', ') || 'keine'}`,
+    ...seiten.map((s) => [
+      `- ${nr(s.fokus)}${s.hauptwohnseite ? ' (gewählt)' : ''}`,
+      s.azimut !== undefined && `Azimut ${de(s.azimut)}°`,
+      s.laenge !== undefined && `Länge ${de(s.laenge)} m`,
+      s.hausseiteMit?.length && `eine Hausseite mit ${[...s.hausseiteMit].sort().map(nr).join(', ')}`,
+      `Fenster an Hauptwohnräumen (m² je Fenster): ${s.fensterHauptwohnraum?.map(de).join('; ') ?? 'keine'}`,
+    ].filter(Boolean).join(', ')),
+  ];
 }
 
 export interface GewaehltesElement {
@@ -59,16 +97,19 @@ function gruppenZeilen(gruppen: HinweisGruppe[]): Posten[] {
 }
 
 /** The parts of a prompt that can be cut, in the order they are cut (UI.1b): first what is least needed to judge, the verdicts last. */
-export const KUERZ_REIHENFOLGE = ['nichtGeprueft', 'zustaende', 'hinweise', 'auswahl', 'erfuellt', 'r3', 'verletzt'] as const;
+export const KUERZ_REIHENFOLGE = ['nichtGeprueft', 'zustaende', 'hinweise', 'auswahl', 'erfuellt', 'entscheide', 'r3', 'verletzt'] as const;
 export type Kuerzbar = (typeof KUERZ_REIHENFOLGE)[number];
 type Weg = Record<Kuerzbar, number>;
-const KEIN_WEG = (): Weg => ({ nichtGeprueft: 0, zustaende: 0, hinweise: 0, auswahl: 0, erfuellt: 0, r3: 0, verletzt: 0 });
+const KEIN_WEG = (): Weg => ({ nichtGeprueft: 0, zustaende: 0, hinweise: 0, auswahl: 0, erfuellt: 0, entscheide: 0, r3: 0, verletzt: 0 });
 
 /** The Prüfresultat in parts, each a list of lines (one item each that can be left out). */
 interface Bausteine {
   kopf: string[];
   verletzt: string[];
   erfuellt: string[];
+  /** ATL.6: wie viele Urteile in jeder Zeile von erfuellt stehen */
+  erfuelltJe: number[];
+  entscheide: string[];
   r3: Posten[];
   hinweise: Posten[];
   zustaende: Posten[];
@@ -95,12 +136,24 @@ function bausteine(p: Pruefergebnis, kopf: FrageKopf, name?: (guid: string) => s
   const z = zaehle(p);
   const ort = (fokus: string) => {
     const f = p.fokus[fokus];
-    return f?.art === 'element' ? (name?.(f.guid) ?? f.guid) : ortText(p, fokus);
+    return f?.art === 'element' ? (name?.(f.guid) ?? f.guid) : (kopf.fassaden?.get(/\d+:seite:\d+$/.exec(fokus)?.[0] ?? '') ?? ortText(p, fokus));
+  };
+  // ATL.6: gleiche Räume mit gleichem Ist, Grenzwert und Urteil in einer Zeile (Länge)
+  const zusammen = (l: Pruefergebnis['urteile']) => {
+    if (!kopf.entscheide) return { zeilen: l.map(zeile), je: l.map(() => 1) };
+    const je = new Map<string, string[]>();
+    for (const u of l) {
+      const [mass, o, ...rest] = zeile(u).split(' | ');
+      const k = [mass, ...rest].join(' | ');
+      (je.get(k) ?? je.set(k, []).get(k)!).push(o!);
+    }
+    return { zeilen: [...je].map(([k, orte]) => { const [mass, ...rest] = k.split(' | '); return [mass, orte.join(', '), ...rest].join(' | '); }), je: [...je.values()].map((o) => o.length) };
   };
   const zeile = (u: Pruefergebnis['urteile'][number]) => {
     const f = rechtsgrundlageText(u);
     return `${u.mass} | ${ort(u.fokus)} | ${zahl(u.ist)} | ${zahl(u.grenze)} | ${u.verletzt ? 'verletzt' : 'erfüllt'}${f ? ` (Fundstelle: ${f})` : ''}`;
   };
+  const erfuellt = zusammen(p.urteile.filter((u) => !u.verletzt));
   const h = gegliederteHinweise(p, name);
   const zs = p.zustaende ?? [];
   const namen = (art: string) => [...new Set(zs.filter((s) => s.zustand === art).map((s) => s.mass))].join(', ');
@@ -108,10 +161,13 @@ function bausteine(p: Pruefergebnis, kopf: FrageKopf, name?: (guid: string) => s
   return {
     kopf: [
       `Modell: ${p.kopf.modell}${kopf.quelle ? `; Prüfung: ${kopf.quelle}` : ''}; geprüft ${p.kopf.zeit}`,
+      ...(kopf.hauptwohnseite ?? []),
       `Zählung: ${z.pruefknoten} Urteile (${z.verletzt} verletzt, ${z.erfuellt} erfüllt), ${z.nichtPruefbar} nicht prüfbar, ${z.nichtGeregelt} nicht geregelt, ${z.nichtAnwendbar} nicht anwendbar, ${z.hinweise} Hinweise`,
     ],
     verletzt: p.urteile.filter((u) => u.verletzt).map(zeile),
-    erfuellt: p.urteile.filter((u) => !u.verletzt).map(zeile),
+    erfuellt: erfuellt.zeilen,
+    erfuelltJe: erfuellt.je,
+    entscheide: (kopf.entscheide ?? []).map((t) => `- ${t}`),
     r3: gruppenZeilen(gegliederteR3(p, name)),
     hinweise: gruppenZeilen(h.zumModell),
     zustaende: [
@@ -138,9 +194,13 @@ const faelleWeg = (l: Posten[], n: number) => l.slice(l.length - Math.min(n, l.l
  */
 function resultatText(b: Bausteine, weg: Weg): string {
   const zeilen = [...b.kopf, 'Urteile (Mass | Ort | Ist | Grenzwert | Urteil):', ...ohne(b.verletzt, weg.verletzt), ...ohne(b.erfuellt, weg.erfuellt)];
+  const wegErfuellt = weg.erfuellt ? b.erfuelltJe.slice(b.erfuelltJe.length - weg.erfuellt).reduce((a, n) => a + n, 0) : 0;
   if (weg.verletzt + weg.erfuellt > 0) {
-    zeilen.push(`(${weg.verletzt + weg.erfuellt} Urteile wegen der Länge nicht aufgeführt: ${weg.verletzt} verletzt, ${weg.erfuellt} erfüllt; die Zählung oben gilt für alle)`);
+    zeilen.push(`(${weg.verletzt + wegErfuellt} Urteile wegen der Länge nicht aufgeführt: ${weg.verletzt} verletzt, ${wegErfuellt} erfüllt; die Zählung oben gilt für alle)`);
   }
+  const entscheide = ohne(b.entscheide, weg.entscheide);
+  if (entscheide.length > 0) zeilen.push('Einstufungen und Gründe des Prüfkerns:', ...entscheide);
+  if (weg.entscheide > 0) zeilen.push(`(${weg.entscheide} Zeilen Einstufungen wegen der Länge nicht aufgeführt)`);
   if (b.r3.length > 0) {
     zeilen.push('Nicht prüfbar (es fehlt etwas im Modell oder in den Daten):', ...texte(b.r3, weg.r3));
     if (weg.r3 > 0) zeilen.push(`(${faelleWeg(b.r3, weg.r3)} von ${faelleWeg(b.r3, b.r3.length)} Fällen «nicht prüfbar» wegen der Länge nicht aufgeführt)`);
@@ -173,7 +233,7 @@ function kuerzeEins(weg: Weg, anzahl: Record<Kuerzbar, number>, teile: readonly 
  */
 export function kontextPruefresultat(p: Pruefergebnis, kopf: FrageKopf, max: number, name?: (guid: string) => string | undefined): string {
   const b = bausteine(p, kopf, name);
-  const anzahl = { ...KEIN_WEG(), verletzt: b.verletzt.length, erfuellt: b.erfuellt.length, r3: b.r3.length, hinweise: b.hinweise.length, zustaende: b.zustaende.length, nichtGeprueft: b.nichtGeprueft.length };
+  const anzahl = { ...KEIN_WEG(), verletzt: b.verletzt.length, erfuellt: b.erfuellt.length, entscheide: b.entscheide.length, r3: b.r3.length, hinweise: b.hinweise.length, zustaende: b.zustaende.length, nichtGeprueft: b.nichtGeprueft.length };
   const weg = KEIN_WEG();
   let text = resultatText(b, weg);
   while (text.length > max && kuerzeEins(weg, anzahl, KUERZ_REIHENFOLGE.filter((t) => t !== 'auswahl'))) text = resultatText(b, weg);
@@ -223,7 +283,7 @@ export function baueFragePrompt(vorlage: string, e: FrageEingabe, max = MAX_FRAG
   const b = bausteine(e.paket, e.kopf, e.name);
   const bloecke = e.elemente.slice(0, MAX_ELEMENTE).map(elementText);
   const gesamt = e.elemente.length === 0 ? 0 : (e.gewaehltGesamt ?? e.elemente.length);
-  const anzahl: Record<Kuerzbar, number> = { verletzt: b.verletzt.length, erfuellt: b.erfuellt.length, r3: b.r3.length, hinweise: b.hinweise.length, zustaende: b.zustaende.length, nichtGeprueft: b.nichtGeprueft.length, auswahl: bloecke.length };
+  const anzahl: Record<Kuerzbar, number> = { verletzt: b.verletzt.length, erfuellt: b.erfuellt.length, entscheide: b.entscheide.length, r3: b.r3.length, hinweise: b.hinweise.length, zustaende: b.zustaende.length, nichtGeprueft: b.nichtGeprueft.length, auswahl: bloecke.length };
   const weg = KEIN_WEG();
   const fuelle = () => vorlage
     .replace('{PARZELLE}', () => parzelle)

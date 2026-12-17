@@ -242,18 +242,17 @@ describe('Prüferpunkte TS.V10b: nur Werte des Prüfpakets, keine eigene Zuordnu
     assert.deepEqual(p('7.1')?.messlinien, [{ fokus: '1:seite:1', von: v2, nach: n2, laenge: 5.752, soll: 4, ok: true }]);
     assert.doesNotMatch(p('7.1')?.text ?? '', /Messlinien im Plan/);
   });
-  it('verwirft die Anzeige eine Linie (Länge nicht der Istwert), sagt der Knopf genau das', () => {
+  it('David 16.12.: eine verworfene Linie (Länge nicht der Istwert) steht ohne Satz', () => {
     const verworfen = { mass: 'grenzAbstand', fokus: '1:seite:1', laenge: 5.761, ist: 5.752 };
-    const GRUND = 'Nicht gezeichnet, weil die Länge der Linie nicht der Istwert ist: Linie 5,76 m, Istwert 5,75 m';
-    const punkt71 = (us: typeof urteile, linien: typeof LINIEN) =>
-      baueIvhbAusPaket(paketWerteAus(us, { ...darstellung, messlinien: linien, linienVerworfen: [verworfen] })).flatMap((c) => c.punkte).find((x) => x.nr === '7.1');
-    const keine = punkt71(urteile, []);
-    assert.deepEqual([keine?.masslinie, keine?.masslinieFehlt], [undefined, `Messlinie im 3D: ${GRUND}.`]);
-    assert.doesNotMatch(keine?.text ?? '', /Messlinien im Plan: nicht im Prüfpaket/);
-    // eine zweite Seite mit Linie: der Knopf zeichnet sie und nennt den Grund für die andere
-    const zweite = { mass: 'grenzAbstand', fokus: '1:seite:2', ist: 6, grenze: 4, verletzt: false };
-    const teils = punkt71([...urteile, zweite], [{ mass: 'grenzAbstand', fokus: '1:seite:2', von: [0, 0], nach: [0, 6] }]);
-    assert.deepEqual([teils?.masslinie, teils?.messlinien?.length, teils?.masslinieVerworfen, teils?.masslinieFehlt], ['grenzabstand', 1, GRUND, undefined]);
+    const punkte = baueIvhbAusPaket(paketWerteAus(urteile, { ...darstellung, messlinien: [], linienVerworfen: [verworfen] })).flatMap((c) => c.punkte);
+    assert.doesNotMatch(JSON.stringify(punkte), /Nicht gezeichnet/);
+  });
+  it('TF.5 N10: das 3D-Etikett einer Überschreitung sagt «überschreitet die Baulinie um x m»', () => {
+    const von = [0, 0] as [number, number], nach = [0, 1.2] as [number, number];
+    const punkte = baueIvhbAusPaket(paketWerteAus([{ mass: 'baulinienUeberschreitung', fokus: 'HAUS', ist: 1.2, grenze: 0, verletzt: true }], {
+      geschosse: [], raeume: [], seiten: [], messlinien: [{ mass: 'baulinienUeberschreitung', fokus: 'HAUS', von, nach }],
+    })).flatMap((c) => c.punkte);
+    assert.equal(punkte.find((x) => x.nr === '7.3')!.messlinien?.[0]?.text, 'überschreitet die Baulinie um 1,20 m');
   });
   it('DAR.1: Linie, Fläche, Bauteil, Seite, Räume und Geschosse je Mass, mit dem Urteil', () => {
     const u = (mass: string, fokus: string, ist: number, verletzt = false) => ({ mass, fokus, ist, grenze: 1, verletzt });
@@ -274,7 +273,7 @@ describe('Prüferpunkte TS.V10b: nur Werte des Prüfpakets, keine eigene Zuordnu
     })).flatMap((c) => c.punkte);
     const p = (titel: string) => alle.find((x) => x.titel === titel)!;
     const linie = p('Baulinien (Überschreitung)');
-    assert.deepEqual([linie.nr, linie.masslinie, linie.messlinien], ['7.3', 'messlinie', [{ fokus: 'HAUS', von, nach, laenge: 5, ok: true, text: 'Überschreitung 0, Abstand 5,00 m' }]]);
+    assert.deepEqual([linie.nr, linie.masslinie, linie.messlinien], ['7.3', 'messlinie', [{ fokus: 'HAUS', von, nach, laenge: 5, ok: true, text: '5,00 m bis Baulinie (eingehalten)' }]]);
     const ga = alle.find((x) => x.nr === '7.2')!;
     assert.deepEqual([ga.masslinie, ga.messlinien?.[0].ok], ['messlinie', false]);
     assert.deepEqual([p('Überbauungsziffer').masslinie, p('Überbauungsziffer').flaechen], ['flaeche', [{ mass: 'ueberbauungsziffer', fokus: 'P', ringe, wert: 0.5, einheit: 'm²', ok: false }]]);

@@ -26,7 +26,7 @@ describe('baueIvhbAusPaket', () => {
   it('Kapitel 7, 5, 6, 8 aus den IVHB-Massen, Kapitel 9 für den Rest; Urteil je Kapitel', () => {
     assert.deepEqual(kapitel.map((c) => [c.nr, c.urteil]), [['5', 'ok'], ['6', 'ok'], ['7', 'verletzt'], ['8', 'ok'], ['9', 'ok']]);
     // DAR.1: 7.3 is the Überschreitung (baulinienAbstand has no Urteil)
-    assert.deepEqual(kapitel.find((c) => c.nr === '7')!.punkte.map((p) => [p.nr, p.titel, p.urteil, p.ist, p.soll]).at(-1), ['7.3', 'Baulinien (Überschreitung)', 'verletzt', '1,96 m', '0,00 m']);
+    assert.deepEqual(kapitel.find((c) => c.nr === '7')!.punkte.map((p) => [p.nr, p.titel, p.urteil, p.ist, p.soll]).at(-1), ['7.3', 'Baulinien (Überschreitung)', 'verletzt', 'überschreitet die Baulinie um 1,96 m (nicht zulässig)', undefined]);
     const neun = kapitel.find((c) => c.nr === '9')!;
     assert.deepEqual(neun.punkte.map((p) => [p.nr, p.titel, p.urteil, p.ist]), [
       ['9.1', 'Dachaufbauten Schrägdach (Anteil Fassadenlänge)', 'ok', '20 %'],
@@ -110,5 +110,22 @@ describe('REC.1: Rechtsgrundlage je Punkt aus dem Prüfpaket', () => {
     assert.deepEqual(p.rechtsgrundlagen, [{ art: 'begruendung', text: 'Entscheid David (D45)' }]);
     const nurGleich = baueIvhbAusPaket(paketWerteAus([b[0]])).flatMap((c) => c.punkte).find((x) => x.nr === '7.1')!;
     assert.equal(nurGleich.rechtsgrundlagen, undefined);
+  });
+});
+
+describe('UI.5: Grenzabstand 0 über der Grenze', () => {
+  const ga = [
+    { mass: 'grenzAbstand', fokus: '4:seite:2', ist: '0', grenze: '3.5', verletzt: true },
+    { mass: 'grenzAbstand', fokus: '4:seite:3', ist: '0', grenze: '3.5', verletzt: true },
+    { mass: 'grenzAbstand', fokus: '1:seite:2', ist: '7.305', grenze: '4', verletzt: false },
+  ];
+  const p71 = (d?: object) => baueIvhbAusPaket(paketWerteAus(ga, d as never)).flatMap((c) => c.punkte).find((x) => x.nr === '7.1')!;
+  it('mit abl:grenzUeberschreitung des Kerns: «überschreitet die Grenze um y m» (grösste der Seiten mit 0), ohne «min»', () => {
+    const p = p71({ grenzUeberschreitung: { 'baukoerper:4:seite:2': 4.406, 'baukoerper:4:seite:3': 5.018, 'baukoerper:2:seite:1': 5.123 } });
+    assert.deepEqual([p.ist, p.soll], ['überschreitet die Grenze um 5,02 m', undefined]);
+  });
+  it('ohne Überschreitung im Kern: Wert und Grenze wie bisher', () => {
+    const p = p71();
+    assert.deepEqual([p.ist, p.soll], ['0,00 m', '3,50 m / 4,00 m']);
   });
 });

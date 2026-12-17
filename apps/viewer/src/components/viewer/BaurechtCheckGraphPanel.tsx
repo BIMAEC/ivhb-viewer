@@ -24,14 +24,25 @@ import { bcfAusPaketJeFall } from '@/lib/baurecht-kern/bcf';
 import { boxVonGuidAus } from '@/lib/baurecht-kern/bcfBoxen';
 import { listBuildings } from '@/hooks/baurechtBuildings';
 import { gatherModelStores } from '@/hooks/gatherModelStores';
-import { KernPruefungBlock, useEinKlick } from './KernPruefung';
+import { IVHB_URL } from '@/lib/ivhb/ivhbGliederung';
+import { KernPruefungBlock, PruefenKnoepfe, useEinKlick } from './KernPruefung';
 import { baurechtZuruecksetzen, IvhbRueckmeldung, RueckmeldungExportKnoepfe, useIvhbKapitel, ZuruecksetzenKnopf } from './IvhbRueckmeldung';
 import { Abschnitt, oeffnePruefergebnis, PaketErgebnis, PaketFuerTests, PaketUebersicht, usePaketAnzeige } from './PruefergebnisAnsicht';
 import { oeffneAtlas } from './AtlasChatFenster';
 import { Button } from '@/components/ui/button';
 
+const FINGER = '[&_button:not(:disabled)]:cursor-pointer [&_a]:cursor-pointer [&_summary]:cursor-pointer [&_label]:cursor-pointer [&_input[type=checkbox]]:cursor-pointer [&_[role=button]]:cursor-pointer';
+
 export function BaurechtCheckGraphPanel({ eingebettet = false, onClose }: { eingebettet?: boolean; onClose?: () => void } = {}) {
   const lauf = useKernLauf((s) => s.lauf);
+  const atlasOffen = useViewerStore((s) => s.sidebarActivePanel === 'atlas' || s.sidebarSecondaryPanel === 'atlas');
+  // David 16.12.: Atlas ist beim Öffnen der Prüfung unten schon offen, klein; schliessen lässt er sich
+  useEffect(() => {
+    const st = useViewerStore.getState();
+    if (st.sidebarActivePanel !== 'baurecht' || st.sidebarSecondaryPanel) return;
+    st.setSidebarSplitRatio(0.65);
+    st.setSidebarSecondaryPanel('atlas');
+  }, []);
   const vorlauf = useEinKlick((s) => s.vorlauf);
   const { paket, fehler } = usePaketAnzeige();
   // KOR.4: die Titel der Prüfungen; ihre Hinweise stehen bei ihnen, nicht unten
@@ -78,7 +89,7 @@ export function BaurechtCheckGraphPanel({ eingebettet = false, onClose }: { eing
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground" data-testid="baurecht-panel">
+    <div className={`flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground ${FINGER}`} data-testid="baurecht-panel">
       <div className="border-b px-3 py-2">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
@@ -95,8 +106,9 @@ export function BaurechtCheckGraphPanel({ eingebettet = false, onClose }: { eing
             <X className="h-4 w-4" />
           </button>
         </div>
-        {paket && (
-          <div className="mt-2 flex flex-wrap items-center gap-1" data-testid="baurecht-export">
+        <div className="mt-2 flex flex-wrap items-center gap-1" data-testid="baurecht-export">
+          <PruefenKnoepfe />
+          {paket && (<>
             {vomKern && <ZuruecksetzenKnopf />}
             {vomKern && <RueckmeldungExportKnoepfe adresse={adresse} zone={zone} />}
             <button
@@ -110,8 +122,8 @@ export function BaurechtCheckGraphPanel({ eingebettet = false, onClose }: { eing
               <Download className="h-3.5 w-3.5" />
               BCF
             </button>
-          </div>
-        )}
+          </>)}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -119,13 +131,14 @@ export function BaurechtCheckGraphPanel({ eingebettet = false, onClose }: { eing
           <KernPruefungBlock fuerTests={<PaketFuerTests />} />
           {fehler && <p className="mt-1 text-xs text-red-600" data-testid="pruefergebnis-fehler">Fehler: {fehler}</p>}
         </div>
-        {paket && <PaketUebersicht paket={paket} />}
+        {paket && <PaketUebersicht paket={paket} punktTitel={punktTitel} />}
         {paket && vomKern && (
-          <Abschnitt titel="Ergebnis nach IVHB" testid="abschnitt-ivhb">
+          <Abschnitt titel="Ergebnis nach" testid="abschnitt-ivhb"
+            zusatz={<a href={IVHB_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" title="Interkantonale Vereinbarung über die Harmonisierung der Baubegriffe (PDF)">IVHB</a>}>
             <IvhbRueckmeldung />
           </Abschnitt>
         )}
-        {paket && (
+        {paket && !atlasOffen && (
           <div className="border-b px-3 py-2">
             <Button type="button" size="sm" variant="outline" className="h-7 px-3 text-xs" onClick={oeffneAtlas} data-testid="panel-atlas">
               Atlas fragen

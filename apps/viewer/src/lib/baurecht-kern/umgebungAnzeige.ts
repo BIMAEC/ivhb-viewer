@@ -50,6 +50,8 @@ export interface UmgebungDaten {
   ersetzt?: ReadonlyArray<readonly Pt[]>;
   /** Abstandslinien der Geodienste des Laufs, je Art */
   abstandslinien?: Partial<Record<LinienArt, ReadonlyArray<{ wkt: string }>>>;
+  /** Sperrflächen des Kerns (LV95-Ringe) je Linienart: die Seite, die schraffiert wird */
+  sperrflaechen?: Partial<Record<LinienArt, ReadonlyArray<readonly Pt[]>>>;
 }
 
 /** Baulinien und Abstandslinien, je Art eine Farbe (RGB 0–1); die eigene Parzelle und die Nachbarn haben ihre Farbe in overlay3d.ts. */
@@ -231,6 +233,77 @@ export function baender(linien: readonly number[], breite = BAND_M): Float32Arra
   }));
 }
 
+/** Wie weit die Schraffur über die eigene Parzelle hinausgeht, und wie weit höchstens von der Linie weg, m. */
+const PUFFER_M = 2.5, TIEF_M = 20;
+
+/**
+ * David 16./17.12.: die Seite einer Linie, auf der nicht gebaut werden darf, grob schraffiert. Die Seite kommt aus der Sperrfläche des
+ * Kerns, wo es eine gibt; sonst ist es die vom Gebäude (`bezug`) abgewandte: was man von dort nur über die Linie erreicht. Gezeichnet
+ * wird auf der eigenen Parzelle und ${PUFFER_M} m darüber hinaus. Schräge Streifen, je Linienart einmal, ohne Überlappung. Reine Anzeige.
+ */
+export function schraffiert(
+  linien: readonly number[], parzelle: readonly number[], bezug?: readonly [number, number], sperr: ReadonlyArray<readonly Pt[]> = [],
+  abstand = 1.3, breite = 0.4,
+): Float32Array {
+  const lin = kantenVon(linien), par = kantenVon(parzelle);
+  if (lin.length === 0 || par.length === 0) return new Float32Array();
+  const [mx, mz] = bezug ?? [par.reduce((s, k) => s + k[0]!, 0) / par.length, par.reduce((s, k) => s + k[2]!, 0) / par.length];
+  const abstandZu = (x: number, z: number, k: readonly number[]) => {
+    const dx = k[3]! - k[0]!, dz = k[5]! - k[2]!, s = Math.max(0, Math.min(1, ((x - k[0]!) * dx + (z - k[2]!) * dz) / (dx * dx + dz * dz || 1)));
+    return { d: Math.hypot(x - k[0]! - dx * s, z - k[2]! - dz * s), y: k[1]! + (k[4]! - k[1]!) * s };
+  };
+  const inParzelle = (x: number, z: number) => par.filter((k) => (k[2]! > z) !== (k[5]! > z) && x < k[0]! + ((k[3]! - k[0]!) * (z - k[2]!)) / (k[5]! - k[2]!)).length % 2 === 1;
+  const jenseits = (x: number, z: number) => lin.some((k) => {
+    const rx = mx - x, rz = mz - z, sx = k[3]! - k[0]!, sz = k[5]! - k[2]!, n = rx * sz - rz * sx;
+    if (Math.abs(n) < 1e-9) return false;
+    const u = ((k[0]! - x) * sz - (k[2]! - z) * sx) / n, v = ((k[0]! - x) * rz - (k[2]! - z) * rx) / n;
+    return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+  });
+  /** Höhe, wenn der Punkt schraffiert wird, sonst undefined. */
+  const hier = (x: number, z: number): number | undefined => {
+    if (!inParzelle(x, z) && !par.some((k) => abstandZu(x, z, k).d <= PUFFER_M)) return undefined;
+    let nah = { d: Infinity, y: 0 };
+    for (const k of lin) { const a = abstandZu(x, z, k); if (a.d < nah.d) nah = a; }
+    if (nah.d > TIEF_M) return undefined;
+    // mit Sperrfläche des Kerns genau diese (David 17.12.: nichts darüber hinaus)
+    const gesperrt = sperr.length ? sperr.some((r) => imRing([x, z], r)) : jenseits(x, z);
+    return gesperrt ? nah.y + 0.6 : undefined;
+  };
+  // Streifen 45° schräg zur längsten Strecke (sonst sähen sie wie weitere Linien aus)
+  let lang = 0, w = 0;
+  for (const k of lin) { const l = Math.hypot(k[3]! - k[0]!, k[5]! - k[2]!); if (l > lang) { lang = l; w = Math.atan2(k[5]! - k[2]!, k[3]! - k[0]!); } }
+  const tx = Math.cos(w + Math.PI / 4), tz = Math.sin(w + Math.PI / 4), nx = -tz, nz = tx;
+  const ecken = par.map((k) => [k[0]!, k[2]!] as const);
+  const bereich = (f: (p: readonly [number, number]) => number) => [Math.min(...ecken.map(f)) - PUFFER_M, Math.max(...ecken.map(f)) + PUFFER_M] as const;
+  const [qa, qb] = bereich(([x, z]) => x * nx + z * nz), [la, lb] = bereich(([x, z]) => x * tx + z * tz);
+  // David 17.12.: kein Strich über den Rand: jeder Strich in vier Bahnen, die Enden auf 1 cm an den Rand herangesucht
+  const aus: number[] = [], S = 0.2, STUECK = 5, BAHNEN = 4, bahn = breite / BAHNEN;
+  for (let q = Math.ceil(qa / abstand) * abstand; q <= qb; q += abstand) {
+    for (let j = 0; j < BAHNEN; j++) {
+      const ort = (s: number, seite: number) => [nx * (q + seite) + tx * s, nz * (q + seite) + tz * s] as const;
+      const bei = (s: number) => { const [x, z] = ort(s, (j + 0.5) * bahn); return hier(x, z); };
+      const rand = (drin: number, draussen: number) => { for (let k = 0; k < 5; k++) { const m = (drin + draussen) / 2; if (bei(m) === undefined) draussen = m; else drin = m; } return drin; };
+      let von: { s: number; y: number } | undefined, letzte = { s: la, y: 0 }, schritte = 0;
+      const zeichne = () => {
+        if (!von || letzte.s <= von.s) return;
+        const p = ort(von.s, j * bahn), r = ort(letzte.s, j * bahn), u = ort(letzte.s, (j + 1) * bahn), v = ort(von.s, (j + 1) * bahn);
+        for (const [[x, z], y] of [[p, von.y], [r, letzte.y], [u, letzte.y], [p, von.y], [u, letzte.y], [v, von.y]] as const) aus.push(x, y, z);
+      };
+      for (let s = la; s <= lb + S; s += S) {
+        const y = s <= lb ? bei(s) : undefined;
+        if (y === undefined) {
+          if (von) { const ende = rand(letzte.s, s); letzte = { s: ende, y: letzte.y }; zeichne(); von = undefined; }
+          continue;
+        }
+        if (!von) { const anfang = s > la ? rand(s, s - S) : s; von = { s: anfang, y }; schritte = 0; letzte = { s, y }; continue; }
+        letzte = { s, y };
+        if (++schritte === STUECK) { zeichne(); von = { s, y }; schritte = 0; }
+      }
+    }
+  }
+  return new Float32Array(aus);
+}
+
 /** Linien (Punktpaare, Höhe y) aus LINESTRING-Texten; LV95 → Viewer. */
 async function linienAusWkt(g: ReadonlyArray<{ wkt: string }>, ab: Abbildung, y: number): Promise<number[]> {
   const aus: number[] = [];
@@ -405,6 +478,17 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
     const eigene = lege(eigeneFlach), nachbarn = lege(nachbarnFlach, { weg: !!(alle?.length && weit) });
     if (alle?.length) gruende.push(`Anzeige: ${nachbarRinge.length} Parzellen um die eigene aus dem ganzen Feld des Geländes${weit ? ', nur auf dem Gelände' : ''}`);
 
+    // die Mitte des Gebäudes im Modell: von hier aus zählt «die andere Seite» einer Linie
+    const bau = (useViewerStore.getState().models.get(modelId)?.geometryResult?.meshes ?? []).filter((m) => !/IfcSite|IfcSpace|IfcAnnotation|IfcOpening/i.test(m.ifcType ?? ''));
+    let bx0 = Infinity, bx1 = -Infinity, bz0 = Infinity, bz1 = -Infinity;
+    for (const m of bau) {
+      const o = m.origin ?? [0, 0, 0];
+      for (let i = 0; i + 2 < m.positions.length; i += 3) {
+        const x = m.positions[i]! + o[0], z = m.positions[i + 2]! + o[2];
+        if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (z < bz0) bz0 = z; if (z > bz1) bz1 = z;
+      }
+    }
+    const bezug: [number, number] | undefined = bau.length && bx0 <= bx1 ? [(bx0 + bx1) / 2, (bz0 + bz1) / 2] : undefined;
     const legende: LegendenEintrag[] = [];
     for (const [art, { name, farbe }] of Object.entries(LINIEN_ARTEN) as Array<[LinienArt, (typeof LINIEN_ARTEN)[LinienArt]]>) {
       const lauf = d.abstandslinien?.[art] ?? [], dazu = gross?.linien?.abstandslinien?.[art] ?? [];
@@ -413,6 +497,16 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
       const p = lege(flach, { weg: !!weit });   // eine Baulinie reicht oft weit über das Gelände hinaus: nur der Teil darauf
       const positions = baender(p.linien);
       if (positions.length) netze.push(netzAus(positions, [...farbe, 1], true));
+      // die Baulinie grau, die Abstandslinien in ihrer Farbe
+      const sperr = await Promise.all((d.sperrflaechen?.[art] ?? []).map(async (r) => { const l = await ringLinien(r, ab, bodenY); return Array.from({ length: l.length / 6 }, (_, i): Pt => [l[i * 6]!, l[i * 6 + 2]!]); }));
+      const striche = schraffiert(p.linien, eigeneFlach, bezug, sperr);
+      // am Hang auf das Gelände legen (TIN, wo höher das Gelände des Modells), sonst verschwinden Striche darin
+      for (let i = 0; tin && i + 2 < striche.length; i += 3) {
+        const x = striche[i]!, z = striche[i + 2]!;
+        const h = [tin, modell].flatMap((g) => (g ? drapeSegment([x, z, 0, x + 1e-3, z, 0], g).map((s) => s.z0) : []));
+        if (h.length) striche[i + 1] = Math.max(...h) + 0.25;
+      }
+      if (striche.length) netze.push(netzAus(striche, art === 'verkehrsbaulinien' ? [0.85, 0.85, 0.88, 0.8] : [...farbe, 0.75], true));
       legende.push({ farbe, text: name });
       gruende.push(`Anzeige: ${name} (${lauf.length}${dazu.length ? `, im ganzen Feld ${dazu.length}` : ''}): ${tin ? `${teil(p)} auf dem Gelände` : 'flach auf ±0.00'}`);
     }

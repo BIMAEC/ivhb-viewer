@@ -84,7 +84,7 @@ describe('DAR.7 Panel: graue Bilder ohne Urteil', () => {
     assert.equal(mit.urteil, 'ok');
     assert.equal(mit.zustand, undefined);
     assert.deepEqual(mit.masslinieRaeume?.map((r) => [r.guid, r.zustand ?? 'Urteil']), [['R3', 'Urteil'], ['R2', 'nicht anwendbar']]);
-    assert.match(mit.text ?? '', /In 1 Räumen nicht anwendbar \(im 3D grau\)/);
+    assert.match(mit.text ?? '', /In 1 Raum nicht anwendbar/);
   });
   it('5.4 mit Urteil: «halbe Fläche: nicht anwendbar» desselben Raums im Schild der Linie, nur dort', () => {
     const mit = baueIvhbAusPaket(paketWerteAus([...urteile, { mass: 'lichteHoehe', fokus: 'R3', ist: '2.5', grenze: '2.4', verletzt: false }], darstellung, { zustaende }))
@@ -125,9 +125,10 @@ describe('DAR.7 Panel: graue Bilder ohne Urteil', () => {
     const ohneLinie = baueIvhbAusPaket(paketWerteAus([], darstellung, { zustaende: [{ zustand: 'nichtAnwendbar', fokus: '1:seite:3', mass: 'grenzAbstand' }] }));
     assert.equal(ohneLinie.flatMap((c) => c.punkte).some((p) => p.nr === '7.1'), false);
   });
-  it('Dachaufbauten mit Ist 0: Schild «keine Dachaufbauten (max 0,50)»', () => {
+  it('Dachaufbauten mit Ist 0: nichts im 3D, im Panel «Keine Dachaufbauten erkannt»', () => {
     const d = punkte.find((p) => p.titel === 'Dachaufbauten Schrägdach (Anteil Fassadenlänge)')!;
-    assert.deepEqual(d.orte?.map((o) => o.text), ['keine Dachaufbauten (max 0,50)']);
+    assert.deepEqual([d.masslinie, d.orte], [undefined, undefined]);
+    assert.match(d.text ?? '', /Keine Dachaufbauten erkannt\./);
   });
 });
 

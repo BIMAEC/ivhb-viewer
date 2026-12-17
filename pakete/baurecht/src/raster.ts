@@ -247,6 +247,15 @@ export class Suchgitter {
     if (i < 0 || j < 0 || i >= this.gx || j >= this.gy) return new Int32Array(0);
     return this.zellen[j * this.gx + i];
   }
+  /** DK.2: alle Dreiecke aus den Zellen, die das Quadrat ±tol um den Punkt berühren (ohne Doppel). */
+  trefferUm(e: number, n: number, tol: number): number[] {
+    if (!this.zellen.length) return [];
+    const i0 = Math.max(0, Math.floor((e - tol - this.e0) / this.w)), i1 = Math.min(this.gx - 1, Math.floor((e + tol - this.e0) / this.w));
+    const j0 = Math.max(0, Math.floor((n - tol - this.n0) / this.w)), j1 = Math.min(this.gy - 1, Math.floor((n + tol - this.n0) / this.w));
+    const s = new Set<number>();
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const t of this.zellen[j * this.gx + i]) s.add(t);
+    return [...s];
+  }
   /** Höhen aller getroffenen Dreiecke (wie _baryz: in Dreiecksfolge). */
   hoehen(e: number, n: number): number[] {
     const out: number[] = [];

@@ -125,10 +125,11 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
       && st.getObjects(b, nn(BOT + 'hasElement'), null).length === 1 && !st.getQuads(b, nn(IVHB + 'gebaeudeLaenge'), null, null).length) ?? g;
     for (const p of ['huellvolumen', 'volumenUmriss', 'volumenUmrissKoerper']) for (const q of st.getQuads(h, nn(IVHBA + p), null, null)) daten.push(quad(g, q.predicate, q.object));   // volumenUmriss; volumenUmrissKoerper (nur Darstellung)
     for (const t of st.getSubjects(nn(IVHBA + 'teilVon'), h, null))
-      for (const p of [IVHBA + 'teilVon', IVHBA + 'umgrenzungsanteil', IVHBA + 'teilVolumen', IVHBA + 'teilFlaeche', WKT, IVHBA + 'imUmriss', IVHBA + 'abschlussAussen'])
+      for (const p of [IVHBA + 'teilVon', IVHBA + 'umgrenzungsanteil', IVHBA + 'teilVolumen', IVHBA + 'teilFlaeche', WKT, IVHBA + 'imUmriss', IVHBA + 'abschlussAussen', IVHBA + 'teilVorSeite'])
         for (const q of st.getQuads(t, nn(p), null, null)) daten.push(p === IVHBA + 'teilVon' ? quad(t, q.predicate, g) : q);   // WKT: Darstellung
     uebernehmen(g, eigenschaften.gebaeude);
     daten.push(...st.getQuads(g, nn(IVHBA + 'hinweis'), null, null));   // Hinweis der Messung am Baukörper (Dachregel ohne LoadBearing)
+    for (const n of st.getSubjects(nn(IVHBA + 'hinweisFokus'), g, null)) daten.push(...st.getQuads(n, null, null, null));   // HZU.1: seine Zuordnung
   };
   for (const g of st.getSubjects(nn(IVHB + 'gebaeudeLaenge'), null, null)) gebaeudeDazu(g);
   for (const q of st.getQuads(null, nn(IVHB + 'anrechenbareGebaeudeflaeche'), null, null))
@@ -192,7 +193,7 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
       for (const r of st.getSubjects(nn(BOT + 'adjacentElement'), e, null)) daten.push(quad(r, nn(BOT + 'adjacentElement'), e));
     }
   // Wände der Dachaufbauten an den Seiten, mit Name (Hinweis_DachaufbautenWaende)
-  for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen', IVHBA + 'vorsprungElement'])   // dazu die Elemente der Vorsprünge (Hinweis «zählt ganz»)
+  for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen', IVHBA + 'dachaufbauPruefen', IVHBA + 'vorsprungElement'])   // dazu die Elemente der Vorsprünge (Hinweis «zählt ganz»)
     for (const q of st.getQuads(null, nn(p), null, null))
       if (frei.has(q.subject.value)) daten.push(q, ...st.getQuads(q.object, nn(LABEL), null, null));
   // Geländer und Brüstungen mit Name und Ganzem (das Geschoss nennt sie über bot:containsElement): Hinweis_UnterirdischeBauteAusgenommen
@@ -207,8 +208,9 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
 }
 
 /** fundstelle: ivhb:fundstelle des Grenzwerts, auf dem die Prüfung steht (ivhb:grundwert), mehrere sortiert mit «; »; fehlt, wenn
- *  er keine hat. Nur der Grundwert, nicht die Zuschläge; der Text kann auch eine Annahme oder einen Entscheid nennen. */
-export interface Urteil { mass: string; fokus: string; ist: string; grenze: string | undefined; verletzt: boolean; fundstelle?: string; rechtsgrundlage?: Rechtsgrundlage[] }
+ *  er keine hat. Hat die Grenze einen Zuschlag (ivhb:zuschlagSumme > 0), folgen die Fundstellen der Zuschläge, die am Fokus für dieses
+ *  Mass gelten (z. B. § 280 Abs. 2 PBG zum Attikazuschlag); der Text kann auch eine Annahme oder einen Entscheid nennen. */
+export interface Urteil { mass: string; fokus: string; ist: string; grenze: string | undefined; operator?: 'min' | 'max'; verletzt: boolean; fundstelle?: string; rechtsgrundlage?: Rechtsgrundlage[] }
 /** Rechtsgrundlage des Grundwerts, aus ivhb:rechtsgrundlage (Gesetzesstelle) und ivhb:begruendung am Grenzwert.
  *  Stelle: IRI, label, link und stand aus ontologie/erlasse.ttl (Kontext.erlasse, nicht im Regelgraphen); ohne erlasse.ttl ist
  *  label der lokale Name der IRI. link: rdfs:seeAlso der Stelle, sonst des Erlasses (dct:isPartOf). stand: dct:date der Stelle.
@@ -219,7 +221,8 @@ export type Rechtsgrundlage =
   | { art: 'begruendung'; text: string };
 /** mass: nur bei R3 des Kerns (Geodienst lieferte keine Bodenbedeckung, K1b); die Regeln nennen das Mass im Grund */
 export interface R3 { fokus: string; grund: string; mass?: string }
-export interface Hinweis { fokus: string; text: string }
+/** zu (HZU.1): die Prüfgrössen, bei denen die Anzeige den Hinweis zeigt (ivhba:hinweisZu); ohne zu: allgemeine Liste. */
+export interface Hinweis { fokus: string; text: string; zu?: string[]; elemente?: { id: string; name: string }[]; details?: string[] }
 
 /** Prüfer 03.12.: erlasse.ttl lesen. Ist der Text kein gültiges Turtle, bricht die Prüfung nicht ab: es gibt keinen Store
  *  (die Stellen tragen dann als Label den lokalen Namen, ohne Link und Stand) und einen Hinweis fürs Paket. Die Urteile bleiben gleich. */
@@ -276,9 +279,22 @@ export function lesePaket(df: Fabrik, store: MusterStore, verletzteFokusse: Iter
       if (ist === undefined) continue;
       const gw = store.getObjects(m, nn(IVHB + 'grundwert'), null)[0];
       // Durchsicht: mehrere ivhb:fundstelle am Grundwert alle, sortiert und je einmal, mit «; » (nicht still die erste)
-      const fundstelle = gw ? [...new Set(store.getObjects(gw, nn(IVHB + 'fundstelle'), null).map((o) => o.value))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).join('; ') || undefined : undefined;
-      const rg = gw ? rechtsgrundlage(gw) : [];
-      urteile.push({ mass, fokus: kurz(w('fokus') ?? ''), ist, grenze: w('grenze'), verletzt: verletzt.has(m.value), ...(fundstelle ? { fundstelle } : {}),
+      const fundstellen = (n: { value: string; termType: string }) => [...new Set(store.getObjects(n as never, nn(IVHB + 'fundstelle'), null).map((o) => o.value))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+      // TXT1 (F2): die Zuschläge, die am Fokus für dieses Mass gelten, wenn die Grenze einen Zuschlag enthält (ohne Anrechnung: sie ändert den Istwert);
+      //   Fundstelle und Rechtsgrundlage des Zuschlags, sonst die seiner Vorlage (Zuschlag der Zone nach § 280 PBG)
+      const fokusKnoten = store.getObjects(m, nn(IVHB + 'fokus'), null)[0];
+      const zuschlaege = fokusKnoten && Number(w('zuschlagSumme') ?? 0) > 0
+        ? store.getObjects(fokusKnoten, nn(IVHB + 'gilt'), null).filter((z) => store.has(quad(z as never, nn(RDF_TYPE), nn(IVHB + 'Zuschlag')))
+            && store.has(quad(z as never, nn(IVHB + 'fuerMass'), nn(IVHB + mass))) && !store.has(quad(z as never, nn(IVHB + 'betragsart'), nn(IVHB + 'Anrechnung')))
+            && store.getObjects(z, nn(IVHB + 'entfaellt'), null).every((o) => o.value !== 'true')).sort((a, b) => (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
+        : [];
+      const zuschlagQuellen = zuschlaege.flatMap((z) => [z, ...store.getObjects(z, nn(IVHB + 'vorlage'), null)]);
+      const fundstelle = [...new Set([...(gw ? fundstellen(gw) : []), ...zuschlagQuellen.flatMap(fundstellen)])].join('; ') || undefined;
+      const rg = [...new Map([...(gw ? rechtsgrundlage(gw) : []), ...zuschlagQuellen.flatMap(rechtsgrundlage)]
+        .map((r): [string, Rechtsgrundlage] => [r.art === 'stelle' ? r.stelle : 'b:' + r.text, r])).values()];
+      // TF.3: Richtung der Grenze dieser Prüfung (z. B. Mindestdichte «min» bei einer Ziffer, die sonst «max» ist)
+      const op = w('operator'), operator = op === IVHB + 'Mindestens' ? 'min' as const : op === IVHB + 'Hoechstens' ? 'max' as const : undefined;
+      urteile.push({ mass, fokus: kurz(w('fokus') ?? ''), ist, grenze: w('grenze'), ...(operator ? { operator } : {}), verletzt: verletzt.has(m.value), ...(fundstelle ? { fundstelle } : {}),
         ...(rg.length ? { rechtsgrundlage: rg } : {}) });
     }
   }
@@ -293,8 +309,27 @@ export function lesePaket(df: Fabrik, store: MusterStore, verletzteFokusse: Iter
     for (const q of store.getQuads(null, nn(IVHB + z), null, null))
       zustaende.push({ zustand: z, fokus: kurz(q.subject.value), mass: q.object.value.replace(IVHB, ''),
         grund: (gruende.get(q.subject.value + '|' + q.object.value)?.t ?? []).sort().join('; ') || undefined });
-  for (const q of store.getQuads(null, nn(IVHBA + 'hinweis'), null, null).filter((x) => x.object.termType === 'Literal' && x.subject.value.startsWith('urn:')))
-    hinweise.push({ fokus: kurz(q.subject.value), text: q.object.value });
+  // HZU.1: je Fokus und Text aus den Knoten ivhba:hinweisFokus / hinweisText: Zuordnung (hinweisZu), Bauteile (hinweisElement, mit Namen
+  // für den Link der Anzeige) und Einzelheiten (hinweisDetail)
+  const je = new Map<string, { zu: Set<string>; el: Map<string, string>; de: Set<string> }>();
+  const name = (e: Term) => {
+    const l = store.getObjects(e, nn(IVHB + 'raumName'), null)[0]?.value ?? store.getObjects(e, nn(LABEL), null)[0]?.value ?? '';
+    return l.includes(':') ? l.slice(0, l.indexOf(':')) : l;
+  };
+  for (const n of store.getSubjects(nn(IVHBA + 'hinweisFokus'), null, null)) {
+    const f = store.getObjects(n, nn(IVHBA + 'hinweisFokus'), null)[0]?.value, t = store.getObjects(n, nn(IVHBA + 'hinweisText'), null)[0]?.value;
+    if (f === undefined || t === undefined) continue;
+    const k = f + '\u0000' + t, x = je.get(k) ?? je.set(k, { zu: new Set(), el: new Map(), de: new Set() }).get(k)!;
+    for (const o of store.getObjects(n, nn(IVHBA + 'hinweisZu'), null)) x.zu.add(o.value.replace(IVHB, ''));
+    for (const o of store.getObjects(n, nn(IVHBA + 'hinweisElement'), null)) x.el.set(kurz(o.value), name(o));
+    for (const o of store.getObjects(n, nn(IVHBA + 'hinweisDetail'), null)) x.de.add(o.value);
+  }
+  for (const q of store.getQuads(null, nn(IVHBA + 'hinweis'), null, null).filter((x) => x.object.termType === 'Literal' && x.subject.value.startsWith('urn:'))) {
+    const x = je.get(q.subject.value + '\u0000' + q.object.value);
+    const zu = [...(x?.zu ?? [])].sort(), details = [...(x?.de ?? [])].sort();
+    const elemente = [...(x?.el ?? [])].map(([id, n]) => ({ id, name: n })).sort((a, b) => a.name.localeCompare(b.name, 'de') || a.id.localeCompare(b.id));
+    hinweise.push({ fokus: kurz(q.subject.value), text: q.object.value, ...(zu.length ? { zu } : {}), ...(elemente.length ? { elemente } : {}), ...(details.length ? { details } : {}) });
+  }
   const sortiert = <T>(a: T[]) => a.sort((x, y) => JSON.stringify(x).localeCompare(JSON.stringify(y), 'de', { numeric: true }));
   return { urteile: sortiert(urteile), r3: sortiert(r3), hinweise: sortiert(hinweise), zustaende: sortiert(zustaende) };
 }

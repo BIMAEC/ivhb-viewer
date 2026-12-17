@@ -96,12 +96,7 @@ async function tokenAnfrage(body: Record<string, string>): Promise<Response> {
   });
 }
 
-/** Starts the login: state and verifier into sessionStorage, then to Kinde. */
-export async function anmelden(): Promise<void> {
-  const state = zufall(32);
-  const verifier = zufall(48);
-  sessionStorage.setItem(K_STATE, state);
-  sessionStorage.setItem(K_VERIFIER, verifier);
+async function anmeldeAdresse(state: string, verifier: string): Promise<string> {
   const q = new URLSearchParams({
     client_id: CLIENT_ID,
     redirect_uri: callbackUrl(),
@@ -112,7 +107,65 @@ export async function anmelden(): Promise<void> {
     code_challenge: await pkceChallenge(verifier),
     code_challenge_method: 'S256',
   });
-  window.location.assign(`${KINDE}/oauth2/auth?${q}`);
+  return `${KINDE}/oauth2/auth?${q}`;
+}
+
+/** BroadcastChannel between the login window and the viewer (COOP cuts window.opener once the window was on Kinde). */
+export const LOGIN_KANAL = 'atlas-login';
+let fensterAbbrechen: (() => void) | null = null;
+
+/**
+ * ATL.3: the same login in a window of its own, so the loaded model stays. State and verifier stay in this page; the window's
+ * `/callback` sends its query back over `LOGIN_KANAL`. Call directly in the click (popup blocker). Resolves once logged in;
+ * with a blocked popup it falls back to the redirect. A newer call replaces an older one that is still waiting.
+ */
+export function anmeldenImFenster(): Promise<void> {
+  const fenster = window.open('', 'atlas-anmeldung', 'popup,width=520,height=720');
+  if (!fenster) return anmelden();
+  fensterAbbrechen?.();
+  const state = zufall(32);
+  const verifier = zufall(48);
+  return new Promise<void>((fertig, fehler) => {
+    const kanal = new BroadcastChannel(LOGIN_KANAL);
+    fensterAbbrechen = () => kanal.close();
+    kanal.onmessage = (e: MessageEvent<{ art?: string; suche?: string }>) => {
+      const p = new URLSearchParams(e.data?.suche ?? '');
+      if (e.data?.art !== 'callback' || p.get('state') !== state) return;
+      kanal.postMessage({ art: 'angenommen' });
+      kanal.close();
+      fensterAbbrechen = null;
+      const code = p.get('code');
+      if (!code) fehler(new AtlasLoginError('Anmeldung fehlgeschlagen.'));
+      else tausche(code, verifier).then(fertig, fehler);
+    };
+    anmeldeAdresse(state, verifier).then((url) => fenster.location.assign(url), fehler);
+  });
+}
+
+async function tausche(code: string, verifier: string): Promise<void> {
+  const r = await tokenAnfrage({ grant_type: 'authorization_code', code, redirect_uri: callbackUrl(), code_verifier: verifier });
+  if (!r.ok) throw new AtlasLoginError('Anmeldung fehlgeschlagen.');
+  speichere(alsTokens(await r.json(), ''));
+}
+
+/** `/callback` in the login window: hands the query to the viewer. False if no viewer takes it (then: the normal redirect flow). */
+export function uebergibAnViewer(suche: string, warteMs = 1500): Promise<boolean> {
+  return new Promise((fertig) => {
+    const kanal = new BroadcastChannel(LOGIN_KANAL);
+    const ende = (ok: boolean) => { kanal.close(); fertig(ok); };
+    const frist = setTimeout(() => ende(false), warteMs);
+    kanal.onmessage = (e: MessageEvent<{ art?: string }>) => { if (e.data?.art === 'angenommen') { clearTimeout(frist); ende(true); } };
+    kanal.postMessage({ art: 'callback', suche });
+  });
+}
+
+/** Starts the login: state and verifier into sessionStorage, then to Kinde. */
+export async function anmelden(): Promise<void> {
+  const state = zufall(32);
+  const verifier = zufall(48);
+  sessionStorage.setItem(K_STATE, state);
+  sessionStorage.setItem(K_VERIFIER, verifier);
+  window.location.assign(await anmeldeAdresse(state, verifier));
 }
 
 /** The route `/callback`: checks state, exchanges the code, then back to the viewer. */
@@ -124,9 +177,7 @@ export async function verarbeiteCallback(): Promise<void> {
   sessionStorage.removeItem(K_VERIFIER);
   const code = p.get('code');
   if (!code || !state || !verifier || p.get('state') !== state) throw new AtlasLoginError('Anmeldung fehlgeschlagen (state stimmt nicht).');
-  const r = await tokenAnfrage({ grant_type: 'authorization_code', code, redirect_uri: callbackUrl(), code_verifier: verifier });
-  if (!r.ok) throw new AtlasLoginError('Anmeldung fehlgeschlagen.');
-  speichere(alsTokens(await r.json(), ''));
+  await tausche(code, verifier);
 }
 
 let laufenderRefresh: Promise<string> | null = null;

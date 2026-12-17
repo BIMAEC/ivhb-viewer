@@ -146,6 +146,33 @@ export function fakten(lite: Lite, store: Store): Fakten {
     }
   }
 
+  // CW.1: Material des Elements (IfcRelAssociatesMaterial, die letzte gewinnt; sonst das seines Typs): Name und Kategorie jedes
+  //   IfcMaterial, auch in Schichten, Bestandteilen und Listen. Für die Glasteile einer Vorhangfassade (Fensterfläche).
+  let matZu: Map<number, number> | undefined;
+  function materialNamen(id: number): string[] {
+    if (!matZu) {
+      matZu = new Map();
+      for (const rel of [...(store.entityIndex.byType.get('IFCRELASSOCIATESMATERIAL') ?? [])].sort((a, b) => a - b)) {
+        const a = roh(rel) as unknown[], objekte = a[4], mat = a[5];
+        if (Array.isArray(objekte) && typeof mat === 'number') for (const o of objekte) if (typeof o === 'number') matZu.set(o, mat);
+      }
+    }
+    const aus: string[] = [];
+    const lies = (m: unknown, tiefe: number): void => {
+      if (typeof m !== 'number' || tiefe > 8) return;
+      const t = E.getTypeName(m).toUpperCase(), a = roh(m) as unknown[];
+      if (t === 'IFCMATERIAL') { for (const v of [a[0], a[2]]) if (typeof v === 'string' && v.trim()) aus.push(v.trim()); }
+      else if (t === 'IFCMATERIALLAYERSETUSAGE' || t === 'IFCMATERIALLAYER') lies(a[0], tiefe + 1);
+      else if (t === 'IFCMATERIALLAYERSET' || t === 'IFCMATERIALLIST') { if (Array.isArray(a[0])) for (const x of a[0]) lies(x, tiefe + 1); }
+      else if (t === 'IFCMATERIALCONSTITUENTSET' || t === 'IFCMATERIALPROFILESET') { if (Array.isArray(a[2])) for (const x of a[2]) lies(x, tiefe + 1); }
+      else if (t === 'IFCMATERIALCONSTITUENT' || t === 'IFCMATERIALPROFILE') lies(a[2], tiefe + 1);
+      else if (t === 'IFCMATERIALPROFILESETUSAGE') lies(a[0], tiefe + 1);
+    };
+    const typ = erstes(id, T.DefinesByType);
+    lies(matZu.get(id) ?? (typ === undefined ? undefined : matZu.get(typ)), 0);
+    return [...new Set(aus)];
+  }
+
   // ue.get_container: direkt enthalten, sonst über den Elternteil (Aggregat, Öffnung, die es füllt, Bauteil, das die Öffnung
   // schneidet) weiter nach oben. IfcRelNests (get_nest) kennt ifc-lite nicht als Beziehung [O: in den 30 Modellen 0 Mal].
   function container(id: number, tiefe = 0): number | undefined {
@@ -211,6 +238,7 @@ export function fakten(lite: Lite, store: Store): Fakten {
     normKlasse: (id, s, _a, ab) => add(s, ab.praedikat![0], text(normKlasse(E.getTypeName(id)))),            // :87
     merkmale: (id, s) => merkmale(id, s),                                                                        // :80
     klassifikationen: (id, s) => klassifikationen(id, s),                                                        // :99
+    material: (id, s, _a, ab) => { for (const n of materialNamen(id)) for (const p of ab.praedikat!) add(s, p, text(n)); },   // CW.1
     welthoehe: (id, s, _a, ab) => { const z = welthoehe(id); if (z !== undefined) add(s, ab.praedikat![0], dbl(z)); },   // :62
     // ue.get_aggregate or ue.get_container (:127), nur wenn das Ganze von der Klasse der Abbildung ist
     aggregatOderContainer: (id, s, _a, ab) => {

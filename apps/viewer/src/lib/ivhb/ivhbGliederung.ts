@@ -44,13 +44,19 @@ export type MasslinieArt = 'laenge' | 'breite' | 'gesamthoehe' | 'fassadenhoehe'
 /** A line of the kern with the Urteil it belongs to: value, limit and whether it is kept (LV95; heights LN02). */
 /** KOR.4: Zahl mit zwei Stellen und Komma */
 const zahl2 = (v: number) => v.toFixed(2).replace('.', ',');
-export interface PunktMesslinie { /** UI.4: die Linie der Ecke (grenzAbstandEcke), nicht einer Seite */ ecke?: true; /** KOR.4: Zusammensetzung der Grenze, z. B. «4,00 + 3,50» */ zusammen?: string; fokus: string; von: LinienPunkt; nach: LinienPunkt; laenge: number; soll?: number; /** KOR.4: max oder min vor dem Grenzwert */ op?: 'max' | 'min'; ok: boolean; text?: string; /** DAR.8: no Urteil (grey), e.g. «nicht geregelt» */ zustand?: string; /** UI.26: die lotrechte Messung der Seite (Grenzabstand), für den Fall, dass die Linie des Urteils mit der einer anderen zusammenfällt */ lotrecht?: { von: LinienPunkt; nach: LinienPunkt; laenge: number } }
+export interface PunktMesslinie { /** David 17.12.: Fassadenhöhe bis Oberkante Brüstung: der Kern liefert Wert und Seite, keine Linie */ bisBruestung?: true; /** David 16.12.: nur beim Klick auf die Zeile zeichnen, nicht in der Übersicht */ nurListe?: true; /** David 16.12.: eigene Beschriftung der Zeile im Panel (Kleinbauten) */ zeile?: string; /** UI.4: die Linie der Ecke (grenzAbstandEcke), nicht einer Seite */ ecke?: true; /** KOR.4: Zusammensetzung der Grenze, z. B. «4,00 + 3,50» */ zusammen?: string; fokus: string; von: LinienPunkt; nach: LinienPunkt; laenge: number; soll?: number; /** KOR.4: max oder min vor dem Grenzwert */ op?: 'max' | 'min'; ok: boolean; text?: string; /** DAR.8: no Urteil (grey), e.g. «nicht geregelt» */ zustand?: string; /** UI.26: die lotrechte Messung der Seite (Grenzabstand), für den Fall, dass die Linie des Urteils mit der einer anderen zusammenfällt */ lotrecht?: { von: LinienPunkt; nach: LinienPunkt; laenge: number } }
 
 export interface IvhbPunkt {
+  /** abl:vorsprungBegruendung des Kerns, grau unter den Hinweisen */
+  vorsprungGrau?: string[];
   /** KOR.4 (David 12.12.): bei 6.3 der Kniestock mit seiner Messlinie aus dem Kern (eigene 3D-Ansicht) */
   kniestock?: IvhbPunkt;
+  /** ATT.1: die Messlinie des Rücksprungs je Attikageschoss, als eigene Ansicht an 6.3 */
+  ruecksprung?: IvhbPunkt;
+  /** UGV.1: Sätze des Kerns unter der Zeile (Einstufung als Untergeschoss). */
+  begruendung?: string[];
   /** KOR.4 (David 11.12.): die Hinweise des Prüfpakets zu dieser Prüfung, ohne Kennungen, mit dem Ort davor. */
-  hinweise?: Array<{ text: string; /** die Elemente, die der Hinweis nennt (GUIDs, nicht angezeigt) */ guids: string[]; /** KOR.4: die Seite (z. B. 1:seite:4) */ seite?: string }>;
+  hinweise?: Array<{ text: string; /** die Elemente, die der Hinweis nennt (GUIDs, nicht angezeigt) */ guids: string[]; elemente?: { id: string; name: string }[]; /** KOR.4: die Seite (z. B. 1:seite:4) */ seite?: string }>;
   /** IVHB number, e.g. «5.2». */
   nr: string;
   titel: string;
@@ -80,7 +86,7 @@ export interface IvhbPunkt {
   /** KOR.4: je Seite mit Dachaufbauten: Wände (GUIDs), Breite, Anteil, Grenze; im 3D die Wände gefärbt und die Breite an der Traufe */
   /** KOR.4: Zwischenfeld, wird an den Text gehängt */
   textDazu?: string;
-  dachaufbauten?: Array<{ fokus: string; guids: string[]; breite: number; laenge?: number; seite?: [LinienPunkt, LinienPunkt]; anteil: number; grenze?: number; op?: 'max' | 'min'; ok: boolean }>;
+  dachaufbauten?: Array<{ fokus: string; guids: string[]; breite?: number; laenge?: number; seite?: [LinienPunkt, LinienPunkt]; anteil: number; grenze?: number; op?: 'max' | 'min'; ok: boolean }>;
   bauteile?: Array<{ guid: string; ok: boolean; zustand?: string }>;
   /** DAR.7: `zustand`: a Seite without Urteil (e.g. «nicht anwendbar»), drawn grey with the Zustand as its label. */
   orte?: Array<KernOrt & { ok: boolean; text: string; zustand?: string }>;
@@ -106,6 +112,8 @@ export interface IvhbPunkt {
   /** REC.1: the Rechtsgrundlagen of these limits (Stelle with label and link, or reason), each once in the order of the Urteile. */
   rechtsgrundlagen?: PaketRechtsgrundlage[];
   /** Geschosszahlen (6.1 to 6.3 and the others): the storeys with their kind, whether they count, the reason and their height (to sort them). */
+  /** S2 (David 16.12.): je Geschoss eine Zeile im Panel (Name, Art, Begründung des Kerns), von oben nach unten */
+  geschossZeilen?: Array<{ guid: string; name: string; art: string; grund?: string }>;
   vgGeschosse?: Array<{ guid: string; name: string; art: string; zaehlt: boolean; grund: string; hoehe: number; /** KOR.4 (David 11.12.): Geschoss dieser Art, das ohne anrechenbaren Raum nicht mitzählt */ nichtAnrechenbar?: true }>;
   /** All rooms with a measured lichte Höhe (5.4), the deciding one first: each gets its own line. */
   masslinieRaeume?: Array<{ guid: string; name: string; hoeheM: number; ok: boolean; zustand?: string; zusatz?: string }>;
@@ -176,6 +184,8 @@ export interface PaketUrteil {
   fokus: string;
   ist: number;
   grenze?: number;
+  /** TF.3: Richtung dieser Grenze aus dem Urteil des Kerns; eine Grösse kann min und max haben. */
+  operator?: 'min' | 'max';
   verletzt: boolean;
   /** UI.2: ivhb:fundstelle of the limit the Urteil stands on, as the Prüfpaket has it. */
   fundstelle?: string;
@@ -206,7 +216,7 @@ const R3_MASS: ReadonlyArray<[RegExp, string]> = [
   [/^Hauptwohnseite:/, 'grenzAbstand'],
   [/^Kleinbaute:/, 'gebaeudeAbstandKleinbaute'],
 ];
-export const R3_TEXT = 'nicht prüfbar (R3)';
+export const R3_TEXT = 'nicht prüfbar';
 
 /** DAR.7: the Zustände and the R3 of a Prüfpaket, with the Mass they are about; R3 without a known Mass are left out. */
 export function ohneUrteilAus(
@@ -227,7 +237,7 @@ export function ohneUrteilAus(
 
 /** The Urteile of a Prüfpaket with a numeric `ist`, for `baueIvhbGliederung`; DAR.7: with its Zustände and R3 (`ohneUrteilAus`). */
 export function paketWerteAus(
-  urteile: ReadonlyArray<{ mass?: unknown; fokus?: unknown; ist?: unknown; grenze?: unknown; verletzt?: unknown; fundstelle?: unknown; rechtsgrundlage?: unknown }> | undefined,
+  urteile: ReadonlyArray<{ mass?: unknown; fokus?: unknown; ist?: unknown; grenze?: unknown; operator?: unknown; verletzt?: unknown; fundstelle?: unknown; rechtsgrundlage?: unknown }> | undefined,
   darstellung?: KernDarstellung,
   ohne?: { zustaende?: Parameters<typeof ohneUrteilAus>[0]; r3?: Parameters<typeof ohneUrteilAus>[1] },
 ): PaketWerte {
@@ -241,6 +251,7 @@ export function paketWerteAus(
         fokus: String(u.fokus ?? ''),
         ist: Number(u.ist),
         ...(Number.isFinite(Number(u.grenze)) && u.grenze !== undefined && u.grenze !== null ? { grenze: Number(u.grenze) } : {}),
+        ...(u.operator === 'min' || u.operator === 'max' ? { operator: u.operator } : {}),
         verletzt: u.verletzt === true,
         ...(typeof u.fundstelle === 'string' && u.fundstelle.trim() ? { fundstelle: u.fundstelle.trim() } : {}),
         ...((r) => (r.length ? { rechtsgrundlage: r } : {}))(rechtsgrundlagenAus(u.rechtsgrundlage)),
@@ -259,7 +270,7 @@ const seiteVon = (fokus: string): number | undefined => {
 
 /** The deciding Urteil: a violated one first, then the one nearest to its limit (`obergrenze`: the limit is a maximum). */
 function massgebend(us: readonly PaketUrteil[], obergrenze: boolean): PaketUrteil | undefined {
-  const marge = (u: PaketUrteil) => (u.grenze === undefined ? Infinity : obergrenze ? u.grenze - u.ist : u.ist - u.grenze);
+  const marge = (u: PaketUrteil) => (u.grenze === undefined ? Infinity : (u.operator ? u.operator === 'max' : obergrenze) ? u.grenze - u.ist : u.ist - u.grenze);
   return [...us].sort((a, b) => Number(b.verletzt) - Number(a.verletzt) || marge(a) - marge(b))[0];
 }
 
@@ -281,10 +292,28 @@ const urteilAus = (us: readonly PaketUrteil[]): Urteil => (us.length === 0 ? 'of
 /** The limits of several Urteile, each once, small to large. */
 /** KOR.4 (David 11.12.): «min» oder «max» vor jedem Grenzwert, nie «verlangt» oder «erlaubt»; aus ivhb:operator des Kerns. */
 let OPS: Readonly<Record<string, string>> | undefined;
-const opVor = (m: string | undefined) => { const o = m ? OPS?.[m] : undefined; return o === 'min' || o === 'max' ? `${o} ` : ''; };
+/** TF.3: die Richtung des Urteils; ohne sie die der Prüfgrösse. */
+const opDes = (u: Pick<PaketUrteil, 'mass' | 'operator'>): 'min' | 'max' | undefined => {
+  const o = u.operator ?? OPS?.[u.mass];
+  return o === 'min' || o === 'max' ? o : undefined;
+};
+const opVor = (u: Pick<PaketUrteil, 'mass' | 'operator'> | undefined) => { const o = u ? opDes(u) : undefined; return o ? `${o} ` : ''; };
 const grenzenText = (us: readonly PaketUrteil[], einheit: string, stellen = 2): string | undefined => {
-  const g = [...new Set(us.map((u) => u.grenze).filter((x): x is number => x !== undefined))].sort((a, b) => a - b);
-  return g.length > 0 ? `${opVor(us[0]?.mass)}${g.map((x) => mass(x, einheit, stellen)).join(' / ')}` : undefined;
+  const jeOp = new Map<string, number[]>();
+  for (const u of us) {
+    if (u.grenze === undefined) continue;
+    const g = jeOp.get(opVor(u)) ?? (jeOp.set(opVor(u), []), jeOp.get(opVor(u))!);
+    if (!g.includes(u.grenze)) g.push(u.grenze);
+  }
+  return jeOp.size === 0 ? undefined : [...jeOp].sort(([a], [b]) => b.localeCompare(a)).map(([o, g]) => `${o}${g.sort((a, b) => a - b).map((x) => mass(x, einheit, stellen)).join(' / ')}`).join(', ');
+};
+/** TF.3: zwei Grenzen einer Grösse (Ziffer mit Höchstmass und Mindestdichte): je Grenze eine Zeile mit Fundstelle. */
+const zweiGrenzen = (us: readonly PaketUrteil[], einheit: string): string[] | undefined => {
+  if (new Set(us.filter((u) => u.grenze !== undefined).map((u) => `${opVor(u)}${u.grenze}`)).size < 2) return undefined;
+  return [...new Set(us.filter((u) => u.grenze !== undefined).map((u) => {
+    const dazu = [opDes(u) === 'min' ? 'Mindestdichte' : '', u.fundstelle ?? ''].filter(Boolean).join(', ');
+    return `${opVor(u)}${mass(u.grenze!, einheit)}${dazu ? ` (${dazu})` : ''}${u.verletzt ? ': nicht eingehalten' : ''}`;
+  }))];
 };
 
 /**
@@ -310,12 +339,35 @@ export function nullGrenzeText(us: readonly PaketUrteil[], einheit: string, stel
   return { ist: `${satz?.mit(x) ?? `${x} über der Grenze`} (nicht zulässig${stelle ? `, ${stelle}` : ''})`, urteilVerletzt: true };
 }
 
+/** Überschreitung einer Abstandslinie (Bau-, Wald-, Gewässerabstandslinie), Grenze 0. */
+const ABSTANDSLINIE = /(baulinien|abstandslinien)Ueberschreitung$/;
+const linienName = (m: string) => (m.startsWith('wald') ? 'Waldabstandslinie' : m.startsWith('gewaesser') ? 'Gewässerabstandslinie' : 'Baulinie');
+
+/** David 16.12.: je Abstandslinie nur EINE Messlinie: die grösste Überschreitung, ohne Überschreitung der kleinste Abstand. */
+function eineJeAbstandslinie(us: readonly PaketUrteil[], linien: PunktMesslinie[]): PunktMesslinie[] {
+  // David 16.12.: beim Waldabstand (min) ebenso: die kürzeste, eine verletzte zuerst
+  if (linien.length > 1 && us.every((u) => u.mass === 'waldAbstand')) {
+    const zuNah = linien.filter((l) => !l.ok);
+    return [(zuNah.length ? zuNah : linien).reduce((a, b) => (b.laenge < a.laenge ? b : a))];
+  }
+  if (linien.length < 2 || !us.every((u) => ABSTANDSLINIE.test(u.mass))) return linien;
+  const zuViel = linien.filter((l) => !l.ok);
+  return [zuViel.length ? zuViel.reduce((a, b) => (b.laenge > a.laenge ? b : a)) : linien.reduce((a, b) => (b.laenge < a.laenge ? b : a))];
+}
+
+/** Ohne Überschreitung sagt der Kopf auch, wie nah: «… nicht (0,45 m bis Baulinie)». */
+function mitAbstand(n: { ist: string; urteilVerletzt: boolean }, p: Partial<IvhbPunkt>): string {
+  const l = p.messlinien?.length === 1 ? p.messlinien[0] : undefined;
+  const bis = !n.urteilVerletzt && l?.text ? /^(.*? bis \S+)/.exec(l.text)?.[1] : undefined;
+  return bis ? `${n.ist} (${bis})` : n.ist;
+}
+
 /** UI.1: «zwei» for 2, as in «an zwei Fassaden». */
 const anzahlWort = (n: number) => ['einer', 'zwei', 'drei', 'vier', 'fünf', 'sechs'][n - 1] ?? String(n);
 
 /** UI.1: the reason of a «nicht anwendbar» that the reader needs (§ 264 Abs. 1 PBG: towards a Verkehrsbaulinie the line counts). */
 const kurzGrund = (z: PaketOhneUrteil): string | undefined => (/Verkehrsbaulinie vor der Seite/.test(z.grund ?? '')
-  ? 'Verkehrsbaulinie davor, dort gilt die Baulinie und nicht der Grenzabstand (§ 264 Abs. 1 PBG)' : undefined);
+  ? 'Seite hinter Verkehrsbaulinie: Strassenabstand/Baulinie massgebend, kein Grenzabstand (§ 264 PBG)' : undefined);
 
 /** UI.1: the Fassaden of a point summed up, without side numbers: «an zwei Fassaden verletzt: 10,25 m und 9,71 m, zulässig 8,10 m». */
 function jeSeite(us: readonly PaketUrteil[], einheit: string, wort = 'zulässig', nomen: [string, string] = ['Fassade', 'Fassaden']): string {
@@ -327,7 +379,7 @@ function jeSeite(us: readonly PaketUrteil[], einheit: string, wort = 'zulässig'
   const satz = [...gruppen.values()].sort((a, b) => Number(b[0].verletzt) - Number(a[0].verletzt)).map((g) => {
     const werte = g.map((u) => mass(u.ist, einheit) ?? '–');
     const liste = werte.length > 1 ? `${werte.slice(0, -1).join(', ')} und ${werte.at(-1)}` : werte[0];
-    return `an ${anzahlWort(g.length)} ${g.length === 1 ? nomen[0] : nomen[1]} ${g[0].verletzt ? 'verletzt' : 'eingehalten'}: ${liste}${g[0].grenze !== undefined ? `, ${opVor(g[0].mass).trim() || wort} ${mass(g[0].grenze, einheit)}` : ''}`;
+    return `an ${anzahlWort(g.length)} ${g.length === 1 ? nomen[0] : nomen[1]} ${g[0].verletzt ? 'verletzt' : 'eingehalten'}: ${liste}${g[0].grenze !== undefined ? `, ${opVor(g[0]).trim() || wort} ${mass(g[0].grenze, einheit)}` : ''}`;
   }).join('; ');
   return satz.charAt(0).toUpperCase() + satz.slice(1);
 }
@@ -366,16 +418,23 @@ function kapitelAusPaket(
   const zustandOrte = (zs: readonly PaketOhneUrteil[]): NonNullable<IvhbPunkt['orte']> =>
     zs.flatMap((z) => {
       const s = seiten.find((x) => x.fokus === z.fokus);
-      return s?.von && s.nach ? [{ mass: z.mass, fokus: z.fokus, seite: z.fokus, von: s.von, nach: s.nach, ok: true, text: kurzGrund(z) ? 'Baulinie statt Grenzabstand' : z.zustand, zustand: z.zustand }] : [];
+      return s?.von && s.nach ? [{ mass: z.mass, fokus: z.fokus, seite: z.fokus, von: s.von, nach: s.nach, ok: true, text: kurzGrund(z) ? 'hinter Verkehrsbaulinie' : z.zustand, zustand: z.zustand }] : [];
     });
   /** DAR.7: «Einzelne Seiten: nicht anwendbar.» (UI.1: no side numbers on the Abstände, the 3D view shows them) */
-  const zustandSeitenText = (zs: readonly PaketOhneUrteil[]) =>
-    [...new Set(zs.map((z) => `${z.zustand}|${kurzGrund(z) ?? ''}`))].map((k) => {
+  const zustandSeitenText = (alle: readonly PaketOhneUrteil[]) => {
+    // David 15.12.: «nicht prüfbar» je Prüfgrösse höchstens eine Zeile: n Stellen und der Grund
+    const r3 = alle.filter((z) => z.zustand === R3_TEXT);
+    const zs = alle.filter((z) => z.zustand !== R3_TEXT);
+    const gruende = [...new Set(r3.flatMap((z) => (z.grund ? [z.grund.replace(/\.$/, '')] : [])))];
+    const nR3 = new Set(r3.map((z) => z.fokus)).size;
+    const r3Zeile = r3.length ? `${nR3} ${nR3 === 1 ? 'Stelle' : 'Stellen'} nicht prüfbar${gruende.length ? `: ${gruende.join('; ')}` : ''}.` : '';
+    return [...new Set(zs.map((z) => `${z.zustand}|${kurzGrund(z) ?? ''}`))].map((k) => {
       const [t, grund] = k.split('|');
       if (!grund) return `Einzelne Fassaden: ${t}.`;
       const n = new Set(zs.filter((z) => z.zustand === t && kurzGrund(z) === grund).map((z) => z.fokus)).size;
       return `An ${anzahlWort(n)} ${n === 1 ? 'Fassade' : 'Fassaden'} ${t}: ${grund}.`;
-    }).join(' ');
+    }).concat(r3Zeile ? [r3Zeile] : []).join(' ');
+  };
   /** DAR.8: an R3 at a building (Hauptwohnseite, Kleinbaute) as one per Seite of the building (ivhb:seiteVon), with its reason. */
   const r3Seiten = (m: string): PaketOhneUrteil[] =>
     ohne(m).filter((z) => z.zustand === R3_TEXT).flatMap((z) => seiten.filter((s) => s.gebaeude === z.fokus).map((s) => ({ ...z, fokus: s.fokus })));
@@ -384,26 +443,32 @@ function kapitelAusPaket(
     const zo = zustandOrte(zs);
     if (zo.length === 0) return;
     // DAR.8: the reasons of the R3, each once
-    const gruende = [...new Set(zs.flatMap((z) => (z.zustand === R3_TEXT && z.grund ? [z.grund] : [])))].map((g) => ` ${g}.`).join('');
     const i = k7.findIndex((p) => p.nr === nr);
     const mitGrund = zs.filter((z) => kurzGrund(z));
     const ohneLinie = mitGrund.length > 0 ? { ohneLinie: zustandSeitenText(mitGrund) } : {};
     if (i < 0) {
-      k7.push({ nr, titel, urteil: 'offen', zustand: zustandText(zs), ist: zustandText(zs), text: `${zustandSeitenText(zs)}${gruende}`, masslinie: 'seite', orte: zo, ...ohneLinie });
+      k7.push({ nr, titel, urteil: 'offen', zustand: zustandText(zs), ist: zustandText(zs), text: zustandSeitenText(zs), masslinie: 'seite', orte: zo, ...ohneLinie });
       return;
     }
     const { masslinieFehlt: _fehlt, ...p } = k7[i];
-    k7[i] = { ...p, text: `${zustandSeitenText(zs)}${gruende} ${p.text ?? ''}`.trim(), orte: [...(p.orte ?? []), ...zo], masslinie: p.masslinie ?? 'seite', ...ohneLinie };
+    k7[i] = { ...p, text: `${zustandSeitenText(zs)} ${p.text ?? ''}`.trim(), orte: [...(p.orte ?? []), ...zo], masslinie: p.masslinie ?? 'seite', ...ohneLinie };
   };
   // LIN.1: the lines of the Urteile come only from the Prüfpaket; nothing is placed or measured here (D42).
-  const linien = (us: readonly PaketUrteil[]): PunktMesslinie[] =>
+  const linien = (us: readonly PaketUrteil[]): PunktMesslinie[] => eineJeAbstandslinie(us, alleLinienVon(us));
+  const alleLinienVon = (us: readonly PaketUrteil[]): PunktMesslinie[] =>
     us.flatMap((u): PunktMesslinie[] => {
       const l = d?.messlinien?.find((x) => x.mass === u.mass && x.fokus === u.fokus);
+      const s = !l && u.mass === 'fassadenHoehe' ? seiten.find((x) => x.fokus === u.fokus && x.bruestung === true) : undefined;
+      if (s?.von && s.nach) {
+        const opB = opDes(u);
+        return [{ fokus: u.fokus, von: s.von, nach: s.nach, laenge: u.ist, ...(u.grenze !== undefined ? { soll: u.grenze } : {}), ...(opB ? { op: opB } : {}), ok: !u.verletzt, bisBruestung: true, text: `${mass(u.ist, 'm')} bis Oberkante Brüstung${u.grenze !== undefined ? ` (${opB ?? 'max'} ${mass(u.grenze, 'm')})` : ''}` }];
+      }
       if (!l) return [];
       // an Überschreitung of 0 has no line of its own: the Abstand of the nearest Seite, said so
-      if (l.abstand !== undefined) return [{ fokus: u.fokus, von: l.von, nach: l.nach, laenge: l.abstand, ok: !u.verletzt, text: `Überschreitung 0, Abstand ${mass(l.abstand, 'm')}` }];
+      if (l.abstand !== undefined) return [{ fokus: u.fokus, von: l.von, nach: l.nach, laenge: l.abstand, ok: !u.verletzt, text: `${mass(l.abstand, 'm')} bis ${linienName(u.mass)} (${u.verletzt ? 'nicht eingehalten' : 'eingehalten'})` }];
+      if (ABSTANDSLINIE.test(u.mass) && u.ist > 0) return [{ fokus: u.fokus, von: l.von, nach: l.nach, laenge: u.ist, ok: !u.verletzt, text: `überschreitet die ${linienName(u.mass)} um ${mass(u.ist, 'm')}` }];   // TF.5 N10 (David 16.12.): der Satz wie im Panel statt «Abstand»
       // KOR.4 (David 11.12.): je Seite nur die Linie des Urteils; die lotrechte Messung ohne Urteil wird nicht gezeichnet
-      const op = d?.operator?.[u.mass];
+      const op = opDes(u);
       const zs = d?.zusammensetzung?.[`${u.mass} ${u.fokus}`];
       return [{ ...(zs ? { zusammen: `${zahl2(zs.zuschlag)} + ${zahl2(zs.basis)}` } : {}), fokus: u.fokus, von: l.von, nach: l.nach, laenge: u.ist, ...(u.grenze !== undefined ? { soll: u.grenze } : {}), ...(op ? { op } : {}), ok: !u.verletzt, ...(u.mass === 'grenzAbstandEcke' ? { ecke: true as const } : {}), ...(l.lotrecht ? { lotrecht: l.lotrecht } : {}) }];
     });
@@ -411,28 +476,24 @@ function kapitelAusPaket(
   const orte = (us: readonly PaketUrteil[]): IvhbPunkt['orte'] =>
     us.flatMap((u) => {
       if (d?.messlinien?.some((x) => x.mass === u.mass && x.fokus === u.fokus)) return [];
-      // DAR.7: Dachaufbauten with Ist 0: there are none, so there is nothing to measure at the Seite; the label says so
-      const keine = u.mass === 'dachaufbautenAnteil' && u.ist === 0;
+      if (u.mass === 'fassadenHoehe' && seiten.some((x) => x.fokus === u.fokus && x.bruestung === true && x.von && x.nach)) return [];
+      // David 16.12.: Seiten ohne Dachaufbauten (Anteil 0) zeigen im 3D nichts
+      if (/(dachaufbautenAnteil|flachdachAufbautenAnteil)$/.test(u.mass) && u.ist === 0) return [];
       return (d?.orte ?? []).filter((x) => x.mass === u.mass && x.fokus === u.fokus)
-        .map((x) => ({ ...x, ok: !u.verletzt, text: `${keine ? 'keine Dachaufbauten' : zahl(u.ist)}${u.grenze !== undefined ? ` (${d?.operator?.[u.mass] === 'min' ? 'min' : 'max'} ${zahl(u.grenze)})` : ''}` }));
+        // David 16.12.: bei den Abstandslinien nur der Wert als Etikett, nicht «(max 0)»; die Fläche zeigt, wo nicht gebaut werden darf
+        .map((x) => ({ ...x, ok: !u.verletzt, text: u.grenze === 0 && ABSTANDSLINIE.test(u.mass) ? (u.verletzt ? `überschreitet um ${zahl(u.ist)} m` : '') : `${zahl(u.ist)}${u.grenze !== undefined ? ` (${opDes(u) ?? 'max'} ${zahl(u.grenze)})` : ''}` }));
     });
-  /** The lines whose length is not the Istwert (darstellung.ts): not drawn, with the reason. */
-  const verworfenText = (us: readonly PaketUrteil[]): string | undefined => {
-    const v = us.flatMap((u) => d?.linienVerworfen?.find((x) => x.mass === u.mass && x.fokus === u.fokus) ?? []);
-    if (v.length === 0) return undefined;
-    return `Nicht gezeichnet, weil die Länge der Linie nicht der Istwert ist: ${v.map((x) => `Linie ${zahl(x.laenge, 3)} m, Istwert ${zahl(x.ist, 3)} m`).join('; ')}`;
-  };
   /** The button with its lines, or greyed with the reason. */
   const mitLinie = (art: MasslinieArt, us: readonly PaketUrteil[]): Partial<IvhbPunkt> => {
     const l = linien(us);
-    const verworfen = verworfenText(us);
     const ort = orte(us) ?? [];
-    const bruestung = (x: { mass: string; fokus: string }) => x.mass === 'fassadenHoehe' && seiten.find((s) => s.fokus === x.fokus)?.bruestung === true;
+    const bruestung = (x: { mass: string; fokus: string }) => x.mass === 'fassadenHoehe' && seiten.some((s) => s.fokus === x.fokus && s.bruestung === true && !(s.von && s.nach));
     const ABSTURZ = 'Massgebend ist eine Absturzsicherung, dafür liefert der Kern keine Linie';
-    const warum = verworfen ?? (ort.some(bruestung) ? ABSTURZ : undefined);
+    // David 16.12.: eine vom Kern verworfene Linie (Länge ≠ Istwert) wird ohne Satz weggelassen
+    const warum = ort.some(bruestung) ? ABSTURZ : undefined;
     if (l.length > 0) return { masslinie: art, messlinien: l, ...(ort.length > 0 ? { orte: ort } : {}), ...(warum ? { masslinieVerworfen: warum } : {}) };
     if (ort.length > 0) return { masslinie: 'seite', orte: ort, ...(warum ? { masslinieVerworfen: warum } : {}) };
-    const grund = verworfen ?? (us.every(bruestung) ? ABSTURZ : NICHT_IM_PAKET);
+    const grund = us.every(bruestung) ? ABSTURZ : NICHT_IM_PAKET;
     return { masslinieFehlt: `Messlinie im 3D: ${grund}.` };
   };
   /** DAR.1: what the kern gives for a Mass without an own view: the lines, else the areas, the elements, or the Seiten. */
@@ -443,16 +504,16 @@ function kapitelAusPaket(
       return (liste ?? []).flatMap((x) => { const v = verletzt.get(`${x.mass}|${x.fokus}`); return v === undefined ? [] : [{ ...x, ok: !v }]; });
     };
     // KOR.4 (David 11.12.): Dachaufbauten: nur die Seiten mit Aufbauten, ihre Wände und die Breite; keine Seite «keine Dachaufbauten»
-    if (d?.dachaufbau && us.length > 0 && us.every((u) => /(dachaufbautenAnteil|flachdachAufbautenAnteil)$/.test(u.mass))) {
+    if (us.length > 0 && us.every((u) => /(dachaufbautenAnteil|flachdachAufbautenAnteil)$/.test(u.mass)) && (d?.dachaufbau || us.every((u) => u.ist === 0))) {
       const mit = us.filter((u) => u.ist > 0);
       const prozent = (v: number) => `${Math.round(v * 100)} %`;
-      const opText = (m: string) => (d?.operator?.[m] === 'min' ? 'min' : 'max');
-      const satz = mit.length === 0 ? 'Keine Dachaufbauten.' : mit.map((u) => `Dachaufbauten auf der ${u.mass === 'flachdachAufbautenAnteil' ? 'Seite' : 'Traufseite'} ${seitenRichtung(u.fokus)}: ${prozent(u.ist)} der Fassadenlänge${u.grenze !== undefined ? `, ${opText(u.mass)} ${prozent(u.grenze)}` : ''}.`).join(' ');
-      // die Breite aus dem Kern (abl:dachaufbautenBreite), sonst Anteil × Länge der Seite
-      const seitenLaenge = (f: string) => { const x = seiten.find((q) => q.fokus === f); return x?.von && x.nach ? Math.hypot(x.nach[0] - x.von[0], x.nach[1] - x.von[1]) : undefined; };
-      const dachaufbauten = mit.flatMap((u) => { const a = d?.dachaufbau?.[u.fokus]; const L = seitenLaenge(u.fokus); const breite = a?.breite || (L ? u.ist * L : 0); const sx = seiten.find((q) => q.fokus === u.fokus); return a && breite ? [{ fokus: u.fokus, guids: a.waende, breite, ...(L ? { laenge: L } : {}), ...(sx?.von && sx.nach ? { seite: [sx.von, sx.nach] as [LinienPunkt, LinienPunkt] } : {}), anteil: u.ist, ...(u.grenze !== undefined ? { grenze: u.grenze } : {}), ...(d?.operator?.[u.mass] ? { op: d.operator[u.mass] } : {}), ok: !u.verletzt }] : []; });
+      const opText = (u: PaketUrteil) => opDes(u) ?? 'max';
+      const satz = mit.length === 0 ? 'Keine Dachaufbauten erkannt.' : mit.map((u) => `Dachaufbauten auf der ${u.mass === 'flachdachAufbautenAnteil' ? 'Seite' : 'Traufseite'} ${seitenRichtung(u.fokus)}: ${prozent(u.ist)} der Fassadenlänge${u.grenze !== undefined ? `, ${opText(u)} ${prozent(u.grenze)}` : ''}.`).join(' ');
+      // Breite und Fassadenlänge nur aus dem Kern (David 15.12.: der Viewer rechnet nicht)
+      const dachaufbauten = mit.flatMap((u) => { const a = d?.dachaufbau?.[u.fokus]; const L = a?.fassadenLaenge; const breite = a?.breite; const sx = seiten.find((q) => q.fokus === u.fokus); return a && (a.waende.length || breite) ? [{ fokus: u.fokus, guids: a.waende, ...(breite ? { breite } : {}), ...(L ? { laenge: L } : {}), ...(sx?.von && sx.nach ? { seite: [sx.von, sx.nach] as [LinienPunkt, LinienPunkt] } : {}), anteil: u.ist, ...(u.grenze !== undefined ? { grenze: u.grenze } : {}), ...(d?.operator?.[u.mass] ? { op: d.operator[u.mass] } : {}), ok: !u.verletzt }] : []; });
       const fl = zu(d?.flaechen).filter((f) => mit.some((u) => u.fokus === f.fokus));
-      if (dachaufbauten.length === 0) return { textDazu: satz, masslinieFehlt: 'Messlinie im 3D: keine Dachaufbauten.' };
+      if (mit.length === 0) return { textDazu: satz };
+      if (dachaufbauten.length === 0) return { textDazu: satz, masslinieFehlt: 'Breite der Dachaufbauten: nicht im Prüfpaket.' };
       return { textDazu: satz, masslinie: 'flaeche', flaechen: fl, dachaufbauten };
     }
     if (linien(us).length > 0) return mitLinie('messlinie', us);
@@ -481,12 +542,12 @@ function kapitelAusPaket(
     const gruende = [...new Set(zs.flatMap((z) => (z.zustand === R3_TEXT && z.grund ? [z.grund] : [])))];
     return {
       nr, titel, urteil: 'offen', zustand: zustandText(zs), ist: zustandText(zs),
-      text: `${titel}: ${zustandText(zs)}.${gruende.map((g) => ` ${g.replace(/\.?$/, '.')}`).join('')} Im 3D: die Geschosse nach Art in Farbe.`,
+      text: gruende.map((g) => g.replace(/\.?$/, '.')).join(' '),
       ziele, ...g,
     };
   };
   const nichtDa = (nr: string, titel: string, kap: string, extra: Partial<IvhbPunkt> = {}) =>
-    k(kap).push({ nr, titel, urteil: 'offen', ist: NICHT_IM_PAKET, text: `${titel}: ${NICHT_IM_PAKET}.`, ...extra });
+    k(kap).push({ nr, titel, urteil: 'offen', ist: NICHT_IM_PAKET, ...extra });
   /**
    * DAR.8 (David 04.12.): a Mass «nicht geregelt» without Urteil, with the Istwert the kern wrote at its fokus (darstellung.ts):
    * taken as Urteile without Grenzwert only to find its geometry here; they never go into the Prüfpaket or an Urteil.
@@ -496,13 +557,18 @@ function kapitelAusPaket(
     paket.urteile.some((u) => u.mass === m) || !ohne(m).some((z) => z.zustand === NG) ? []
       : (d?.nichtGeregelt ?? []).filter((x) => x.mass === m && ohne(m).some((z) => z.fokus === x.fokus && z.zustand === NG)).map((x) => ({ mass: x.mass, fokus: x.fokus, ist: x.ist, verletzt: false }));
   /** DAR.8: its point: grey, the Zustand and the Istwert in the label («nicht geregelt, Ist 10,47 m»), no Grenzwert; undefined without geometry. */
+  // ATT.1 (David 16.12.): Rücksprung nur bei Attikageschossen (andere Geschosse haben auch eine Linie)
+  const ruecksprungPunkt = (): Partial<IvhbPunkt> => {
+    const p = attikaRuecksprung(d, kernGeschosse.filter((g) => g.art === 'Attikageschoss').map((g) => g.guid));
+    return p ? { ruecksprung: p } : {};
+  };
   // KOR.4 (David 12.12.): der Kniestock (Wert und Linie aus dem Kern) als eigene Ansicht an 6.3
   const kniestockPunkt = (): Partial<IvhbPunkt> => {
     const kn = d?.kniestock;
     if (!kn) return {};
     const text = `Kniestock ${mass(kn.ist, 'm')}`;
     return { kniestock: { nr: '6.3', titel: 'Kniestock', urteil: 'offen', masslinie: 'messlinie', messlinien: [{ fokus: kn.fokus, von: kn.von, nach: kn.nach, laenge: kn.ist, ok: true, text }],
-      text: `${text}: lotrecht von der Oberkante der Geschossplatte bis zur Oberkante der Dachkonstruktion in der Fassadenflucht (Wert und Linie aus dem Kern).` } };
+      text: `${text}: lotrecht von der Oberkante der Geschossplatte bis zur Oberkante der Dachkonstruktion in der Fassadenflucht.` } };
   };
   const ngPunkt = (nr: string, titel: string, m: string, einheit: string, bild: (us: readonly PaketUrteil[]) => Partial<IvhbPunkt>, extra: Partial<IvhbPunkt> = {}): IvhbPunkt | undefined => {
     const us = ngAls(m);
@@ -514,7 +580,7 @@ function kapitelAusPaket(
     return {
       nr, titel, urteil: 'offen', zustand: NG,
       ist: `${NG}, Ist ${werte.join('; ')}`,
-      text: `${titel}: ${NG} (kein Grenzwert, kein Urteil). Im 3D grau, mit dem Istwert des Kerns.`,
+      text: `Kein Grenzwert in der Zone.${titel === 'Gesamthöhe' ? ' Linie am höchsten Punkt des Dachs.' : ''}`,
       ...extra,
       ...g,
       ...(g.messlinien ? { messlinien: g.messlinien.map((l) => ({ ...l, ok: true, zustand: NG, text: ist(l.laenge, 'm') })) } : {}),
@@ -530,7 +596,7 @@ function kapitelAusPaket(
     ['4.2', 'Gebäudebreite', 'Breite des Gebäudes.', alle('gebaeudeBreite'), 'breite'],
   ] as const;
   const laengeDa = laengen.some(([, , , us]) => us.length > 0);
-  for (const [nr, titel, was, us, art] of laengen) {
+  for (const [nr, titel, , us, art] of laengen) {
     const m = massgebend(us, true);
     if (!m) {
       const p = ngPunkt(nr, titel, art === 'laenge' ? 'gebaeudeLaenge' : 'gebaeudeBreite', 'm', (x) => mitLinie(art, x), { ziele: gebaeudeZiele }); // DAR.8
@@ -543,8 +609,8 @@ function kapitelAusPaket(
       titel,
       urteil: urteilAus(us), ...fundstellenVon(us),
       ist: mass(m.ist, 'm'),
-      soll: m.grenze !== undefined ? `${opVor(m.mass)}${mass(m.grenze, 'm')}` : undefined,
-      text: `${was}`,
+      soll: m.grenze !== undefined ? `${opVor(m)}${mass(m.grenze, 'm')}` : undefined,
+      text: '',
       ziele: gebaeudeZiele,
       ...mitLinie(art, us),
       masslinieWert: m.ist,
@@ -560,7 +626,7 @@ function kapitelAusPaket(
       titel: 'Gesamthöhe',
       urteil: urteilAus(gh), ...fundstellenVon(gh),
       ist: mass(mgh.ist, 'm'),
-      soll: mgh.grenze !== undefined ? `${opVor(mgh.mass)}${mass(mgh.grenze, 'm')}` : undefined,
+      soll: mgh.grenze !== undefined ? `${opVor(mgh)}${mass(mgh.grenze, 'm')}` : undefined,
       text: `Höchster Punkt über dem Terrain.`,
       ziele: gebaeudeZiele,
       ...mitLinie('gesamthoehe', gh),
@@ -588,7 +654,7 @@ function kapitelAusPaket(
         titel,
         urteil: urteilAus(us), ...fundstellenVon(us),
         ist: mass(m.ist, 'm'),
-        soll: m.grenze !== undefined ? `${opVor(m.mass)}${mass(m.grenze, 'm')}` : undefined,
+        soll: m.grenze !== undefined ? `${opVor(m)}${mass(m.grenze, 'm')}` : undefined,
         text: `${jeSeite(us, 'm')}.${art ? '' : ` Ob trauf- oder giebelseitig: ${NICHT_IM_PAKET}.`}`,
         ziele: gebaeudeZiele,
         ...(art ? { ...mitLinie(art, us), masslinieWert: m.ist } : {}),
@@ -617,7 +683,7 @@ function kapitelAusPaket(
       urteil: 'offen',
       zustand: ZUSTAND_TEXT.nichtAnwendbar,
       ist: `${graueRaeume.length} Räume: ${ZUSTAND_TEXT.nichtAnwendbar}`,
-      text: `Lichte Höhe in ${graueRaeume.length} Räumen ${ZUSTAND_TEXT.nichtAnwendbar} (im 3D grau).`,
+      text: `In ${graueRaeume.length} ${graueRaeume.length === 1 ? 'Raum' : 'Räumen'} ${ZUSTAND_TEXT.nichtAnwendbar}.`,
       ziele: graueRaeume.map((x) => ({ guid: x.guid, typ: 'IfcSpace' as const, label: x.name, urteil: 'offen' as const })),
       masslinie: 'lichteHoehe',
       masslinieRaum: graueRaeume[0].guid,
@@ -647,7 +713,7 @@ function kapitelAusPaket(
       urteil: urteilAus(lh), ...fundstellenVon(lh),
       ist: `${lh.length - zuTief} von ${lh.length} Räumen ≥ Mindestmass`,
       soll: grenzenText(lh, 'm'),
-      text: `${zuTief} Räume zu niedrig.${graueRaeume.length > 0 ? ` In ${graueRaeume.length} Räumen ${ZUSTAND_TEXT.nichtAnwendbar} (im 3D grau).` : ''} Urteile aus dem Prüfpaket.`,
+      text: `${zuTief ? `${zuTief} Räume zu niedrig.` : ''}${graueRaeume.length > 0 ? ` In ${graueRaeume.length} ${graueRaeume.length === 1 ? 'Raum' : 'Räumen'} ${ZUSTAND_TEXT.nichtAnwendbar}.` : ''}`,
       ...(mindest !== undefined ? { kontrolle: { art: 'raumhoehen' as const, mindest, raeume: raeume.map((x) => ({ name: x.name, hoeheM: x.hoeheM, ok: x.ok })) } } : {}),
       ziele: raeume.map((x) => ({ guid: x.guid, typ: 'IfcSpace' as const, label: x.name, urteil: x.ok ? ('ok' as const) : ('verletzt' as const) })),
       masslinie: 'lichteHoehe',
@@ -684,30 +750,31 @@ function kapitelAusPaket(
       titel,
       urteil: urteilAus(us), ...fundstellenVon(us),
       ist: String(u.ist),
-      soll: u.grenze !== undefined ? `${opVor(u.mass)}${u.grenze}` : undefined,
+      soll: u.grenze !== undefined ? `${opVor(u)}${u.grenze}` : undefined,
       ziele: geschossZiele(art),
       // The 3D view colours the rooms of each storey: green where the Mass counts it.
       ...mitGeschossen(m),
-      ...(nr === '6.3' ? kniestockPunkt() : {}),
+      ...(nr === '6.3' ? { ...kniestockPunkt(), ...ruecksprungPunkt() } : {}),
     });
   }
 
   // 7 Abstände: per Seite of the Prüfpaket.
-  // UI.4 (David 15.12.): die Urteile an Ecken (grenzAbstandEcke) gehören zum Grenzabstand: weitere Zeilen unter 7.1, kein eigener Eintrag
-  const ga = alle('grenzAbstand', 'grenzAbstandEcke');
+  // David 16.12.: Grenzabstand nur aus dem lotrechten Urteil (grenzAbstand); die Ecken (grenzAbstandEcke) werden hier nicht gezeigt
+  const ga = alle('grenzAbstand');
   const mg = massgebend(ga, false);
   if (mg) {
     // Since ALT.1 there is no site plan (its parcel and outline came from the viewer's own check): the lines are drawn in 3D
     // only, and without a line from the kern the 3D button stays greyed.
     const mitLinien = linien(ga).length > 0;
+    // UI.5 (David 16.12.): Abstand 0 und der Kern liefert die Überschreitung (abl:grenzUeberschreitung): «überschreitet die Grenze um y m» statt «0,00 m (min x)»
+    const ueber = mg.ist < 0.005 ? Math.max(0, ...ga.filter((u) => u.ist < 0.005).flatMap((u) => Object.entries(d?.grenzUeberschreitung ?? {}).filter(([s]) => s === u.fokus || s.endsWith(`:${u.fokus}`)).map(([, v]) => v))) : 0;
     k('7').push({
       nr: '7.1',
       titel: 'Grenzabstand',
       urteil: urteilAus(ga), ...fundstellenVon(ga),
-      ist: mass(mg.ist, 'm'),
-      soll: grenzenText(ga, 'm'),
-      // UI.4: die Ecken (grenzAbstandEcke) für sich gezählt, nicht als Fassaden
-      text: `${jeSeite(ga.filter((u) => u.mass !== 'grenzAbstandEcke'), 'm', 'min')}.${ga.some((u) => u.mass === 'grenzAbstandEcke') ? ` ${jeSeite(ga.filter((u) => u.mass === 'grenzAbstandEcke'), 'm', 'min', ['Ecke', 'Ecken'])}.` : ''}${mitLinien ? '' : ` Messlinien im Plan: ${verworfenText(ga) ?? NICHT_IM_PAKET}.`}`,
+      ist: ueber > 0 ? `überschreitet die Grenze um ${mass(ueber, 'm')}` : mass(mg.ist, 'm'),
+      ...(ueber > 0 ? {} : { soll: grenzenText(ga, 'm') }),
+      text: `${jeSeite(ga, 'm', 'min')}.${mitLinien ? '' : ` Messlinien im Plan: ${NICHT_IM_PAKET}.`}`,
       ziele: gebaeudeZiele,
       ...mitLinie('grenzabstand', ga),
     });
@@ -716,10 +783,12 @@ function kapitelAusPaket(
   // DAR.8: and the Seiten of a building whose Hauptwohnseite is not determinable (R3)
   mitZustandSeiten(k('7'), '7.1', 'Grenzabstand', [...ohne('grenzAbstand').filter((z) => z.zustand === ZUSTAND_TEXT.nichtAnwendbar), ...r3Seiten('grenzAbstand')]);
   const gabAlle = alle('gebaeudeAbstandGebaeude');
-  // KOR.4 (David 11.12.): je Nachbargebäude nur der kürzeste Abstand (Linie und Satz); das Urteil aus allen
-  const nachbarVon = (u: PaketUrteil) => d?.abstandZu?.[u.fokus];
+  // S4 (David 16.12.): je Gebäudepaar (eigener Baukörper und Ziel) nur der kürzeste Abstand (Linie und Satz); das Urteil aus allen
+  const nachbarVon = (u: PaketUrteil) => d?.messlinien?.find((x) => x.mass === u.mass && x.fokus === u.fokus)?.ziel ?? d?.abstandZu?.[u.fokus];
+  const paarVon = (u: PaketUrteil) => `${u.fokus.split(':')[0]}|${nachbarVon(u) ?? u.fokus}`;
+  const nachbarName = (u: PaketUrteil) => { const n = nachbarVon(u); return n?.startsWith('EGID') ? `Nachbar ${n}` : 'Gebäude im Modell'; };
   const kuerzeste = new Map<string, PaketUrteil>();
-  for (const u of gabAlle) { const n = nachbarVon(u) ?? u.fokus; const x = kuerzeste.get(n); if (!x || u.ist < x.ist) kuerzeste.set(n, u); }
+  for (const u of gabAlle) { const n = paarVon(u); const x = kuerzeste.get(n); if (!x || u.ist < x.ist) kuerzeste.set(n, u); }
   const gab = d?.abstandZu ? [...kuerzeste.values()] : gabAlle;
   const mgab = massgebend(gab, false);
   if (mgab) {
@@ -729,13 +798,14 @@ function kapitelAusPaket(
       urteil: urteilAus(gabAlle), ...fundstellenVon(gab),
       ist: mass(mgab.ist, 'm'),
       soll: grenzenText(gab, 'm'),
-      text: d?.abstandZu ? [...kuerzeste].map(([n, u]) => `Zum Gebäude ${n}: ${mass(u.ist, 'm')}${u.grenze !== undefined ? `, min ${mass(u.grenze, 'm')}${(() => { const zs = d?.zusammensetzung?.[`${u.mass} ${u.fokus}`]; return zs ? ` = ${zahl2(zs.zuschlag)} + ${zahl2(zs.basis)} (eigener Grenzabstand + Anteil Nachbar, § 271, § 274 Abs. 1 PBG)` : ''; })()}` : ''}${u.verletzt ? ', nicht eingehalten' : ''}.`).join(' ') : `${jeSeite(gab, 'm', 'verlangt')}.`,
+      text: d?.abstandZu ? `${gab.map((u) => `${nachbarName(u)}: ${mass(u.ist, 'm')}${u.verletzt ? ' (nicht eingehalten)' : ''}`).join('; ')}.` : `${jeSeite(gab, 'm', 'verlangt')}.`,
       kontrolle: mgab.grenze !== undefined ? { art: 'abstand', ist: mgab.ist, soll: mgab.grenze, nachbar: 'nächstes Gebäude' } : undefined,
       ziele: gebaeudeZiele,
       ...mitBild(gab),
     });
   }
-  mitZustandSeiten(k('7'), '7.2', 'Gebäudeabstand', ohne('gebaeudeAbstandGebaeude').filter((z) => z.zustand === ZUSTAND_TEXT.nichtAnwendbar));
+  // David 15.12.: beim Gebäudeabstand keine Baulinien (weder Satz noch Schild)
+  mitZustandSeiten(k('7'), '7.2', 'Gebäudeabstand', ohne('gebaeudeAbstandGebaeude').filter((z) => z.zustand === ZUSTAND_TEXT.nichtAnwendbar && !kurzGrund(z)));
   // 7.3: baulinienAbstand is no Prüfgrösse (its point never showed); the Urteil is the Überschreitung (DAR.1)
   const bl = alle('baulinienUeberschreitung');
   const mbl = massgebend(bl, true);
@@ -744,7 +814,7 @@ function kapitelAusPaket(
       nr: '7.3',
       titel: 'Baulinien (Überschreitung)',
       urteil: urteilAus(bl), ...fundstellenVon(bl),
-      ...(nullGrenzeText(bl, 'm') ? { ist: nullGrenzeText(bl, 'm')!.ist } : { ist: mass(mbl.ist, 'm'), soll: grenzenText(bl, 'm') }),
+      ...(nullGrenzeText(bl, 'm') ? { ist: mitAbstand(nullGrenzeText(bl, 'm')!, mitBild(bl)) } : { ist: mass(mbl.ist, 'm'), soll: grenzenText(bl, 'm') }),
       text: `${bl.length > 1 ? `${bl.length} Urteile, ${bl.filter((u) => u.verletzt).length} verletzt. ` : ''}`,
       ...mitBild(bl),
     });
@@ -761,7 +831,10 @@ function kapitelAusPaket(
       urteil: urteilAus(gw), ...fundstellenVon(gw),
       ...(satz ? { ist: satz.ist } : { ist: mass(mgw.ist, 'm²'), soll: grenzenText(gw, 'm²') }),
       text: '',
-      ...mitBild(gw),
+      ...((bild) => {
+        const fl = (d?.flaechen ?? []).filter((f) => f.mass === 'gewaesserraumUeberschneidung').map((f) => ({ ...f, ok: !gw.some((u) => u.verletzt) }));
+        return fl.length ? { ...bild, masslinie: bild.masslinie ?? ('flaeche' as const), masslinieFehlt: undefined, flaechen: fl } : bild;
+      })(mitBild(gw)),
     });
   }
 
@@ -777,9 +850,10 @@ function kapitelAusPaket(
       titel: 'Ausnützungs-/Geschossflächenziffer',
       urteil: az.verletzt ? 'verletzt' : 'ok', ...fundstellenVon(alle('ausnuetzungsziffer')),
       ist: zahl(az.ist),
-      soll: az.grenze !== undefined ? `${opVor('ausnuetzungsziffer')}${zahl(az.grenze)}` : undefined,
+      ...(zweiGrenzen(alle('ausnuetzungsziffer'), '') ? { begruendung: zweiGrenzen(alle('ausnuetzungsziffer'), '') } : {}),
+      soll: zweiGrenzen(alle('ausnuetzungsziffer'), '') ? grenzenText(alle('ausnuetzungsziffer'), '') : az.grenze !== undefined ? `${opVor(alle('ausnuetzungsziffer').find((u) => u.grenze === az.grenze) ?? { mass: 'ausnuetzungsziffer' })}${zahl(az.grenze)}` : undefined,
       text: flaeche !== undefined && grundstueck !== undefined
-        ? `AZ = ${mass(flaeche, 'm²', 1)} ÷ ${mass(grundstueck, 'm²', 2)} = ${zahl(az.ist)}${az.grenze !== undefined ? ` (${opVor('ausnuetzungsziffer')}${zahl(az.grenze)})` : ''}`
+        ? `AZ = ${mass(flaeche, 'm²', 1)} ÷ ${mass(grundstueck, 'm²', 2)} = ${zahl(az.ist)}${az.grenze !== undefined ? ` (${opVor(alle('ausnuetzungsziffer').find((u) => u.grenze === az.grenze) ?? { mass: 'ausnuetzungsziffer' })}${zahl(az.grenze)})` : ''}`
         : `${flaeche !== undefined ? `Anrechenbare Geschossfläche ${mass(flaeche, 'm²', 1)}` : `Anrechenbare Geschossfläche (${NICHT_IM_PAKET})`} geteilt durch die Grundstücksfläche${grundstueck !== undefined ? ` ${mass(grundstueck, 'm²', 2)}` : ''}.`,
       kontrolle: {
         art: 'ziffer', name: 'Ausnützungsziffer', ist: az.ist, soll: az.grenze, einheit: '',
@@ -796,7 +870,7 @@ function kapitelAusPaket(
   if (!az && azOhne.length > 0 && (d?.raeume.length ?? 0) > 0) {
     k('8').push({
       nr: '8.2', titel: 'Ausnützungs-/Geschossflächenziffer', urteil: 'offen', zustand: zustandText(azOhne), ist: zustandText(azOhne),
-      text: `Ausnützungsziffer: ${zustandText(azOhne)}. Im 3D grau: die Räume.`,
+      text: '',
       masslinie: 'ausnuetzung', azGeschosse: kernGeschosse.map((g) => ({ guid: g.guid, name: g.name ?? g.guid, art: g.art! })),
     });
   }
@@ -809,8 +883,9 @@ function kapitelAusPaket(
       ist: `${zahl(mb.ist)} m³/m²`,
       soll: grenzenText(bmz, 'm³/m²'),
       // DAR.9: the Baumasse R1n4 divides, as the kern gives it (ivhb:bauvolumenUeberTerrainGrundstueck); nothing summed here
-      text: `${d?.baumasseM3 !== undefined ? `Baumasse über dem Terrain ${mass(d.baumasseM3, 'm³', 1)}` : `Baumasse über dem Terrain (${NICHT_IM_PAKET})`} geteilt durch die Grundstücksfläche${d?.grundstueckM2 !== undefined ? ` ${mass(d.grundstueckM2, 'm²', 2)}` : ''}.${bmz.length > 1 ? ` ${bmz.length} Grenzwerte im Prüfpaket, ${bmz.filter((u) => u.verletzt).length} verletzt.` : ''}`,
-      kontrolle: { art: 'ziffer', name: 'Baumassenziffer', ist: mb.ist, soll: mb.grenze, einheit: 'm³/m²',
+      text: `${d?.baumasseM3 !== undefined ? `Baumasse über dem Terrain ${mass(d.baumasseM3, 'm³', 1)}` : `Baumasse über dem Terrain (${NICHT_IM_PAKET})`} geteilt durch die Grundstücksfläche${d?.grundstueckM2 !== undefined ? ` ${mass(d.grundstueckM2, 'm²', 2)}` : ''}.`,
+      ...(zweiGrenzen(bmz, 'm³/m²') ? { begruendung: zweiGrenzen(bmz, 'm³/m²') } : {}),
+      kontrolle: zweiGrenzen(bmz, 'm³/m²') ? undefined : { art: 'ziffer', name: 'Baumassenziffer', ist: mb.ist, soll: mb.grenze, einheit: 'm³/m²',
         erklaerung: d?.baumasseM3 !== undefined && d?.grundstueckM2 !== undefined ? `${zahl(d.baumasseM3, 1)} m³ ÷ ${zahl(d.grundstueckM2, 2)} m²` : NICHT_IM_PAKET },
       ziele: gebaeudeZiele,
       ...mitBild(bmz),
@@ -820,23 +895,54 @@ function kapitelAusPaket(
     if (p) k('8').push(p);
   }
 
+  /** Je Kleinbaute (Ziel der Linie des Kerns) das Urteil mit dem kleinsten Abstand; benannt nach Länge × Breite, sonst nummeriert. */
+  const jeKleinbaute = (us: readonly PaketUrteil[]) => {
+    const zielVon = (u: PaketUrteil) => d?.messlinien?.find((x) => x.mass === u.mass && x.fokus === u.fokus)?.ziel ?? d?.abstandZu?.[u.fokus] ?? u.fokus;
+    const beste = new Map<string, PaketUrteil>();
+    for (const u of us) { const z = zielVon(u), alt = beste.get(z); if (!alt || Number(u.verletzt) > Number(alt.verletzt) || (u.verletzt === alt.verletzt && u.ist < alt.ist)) beste.set(z, u); }
+    const wert = (m: string, z: string) => paket.urteile.find((u) => u.mass === m && u.fokus === z)?.ist ?? d?.nichtGeregelt?.find((x) => x.mass === m && x.fokus === z)?.ist;
+    return [...beste].sort(([a], [b]) => a.localeCompare(b, 'de', { numeric: true })).map(([z, u], n) => {
+      const l = wert('gebaeudeLaenge', z), b = wert('gebaeudeBreite', z);
+      const name = z.startsWith('EGID') ? `Kleinbaute ${z}` : l !== undefined && b !== undefined ? `Kleinbaute ${zahl(l, 1)} × ${zahl(b, 1)} m` : beste.size > 1 ? `Kleinbaute ${n + 1}` : 'Kleinbaute';
+      return { u, name, ziel: z, eigen: seiten.find((s) => s.fokus === u.fokus)?.gebaeude };
+    });
+  };
   // 9 every other Urteil of the Prüfpaket, with what the kern gives to show it (DAR.1)
   const weitere = new Map<string, PaketUrteil[]>();
   for (const u of paket.urteile) if (!IVHB_MASSE.has(u.mass)) weitere.set(u.mass, [...(weitere.get(u.mass) ?? []), u]);
   let i = 0;
-  for (const [m, us] of weitere) {
-    const g = massgebend(us, true);
+  for (const [m, alleUs] of weitere) {
+    // David 16.12.: je Kleinbaute nur der kleinste Abstand (verletzt zuerst)
+    const je = m === 'gebaeudeAbstandKleinbaute' ? jeKleinbaute(alleUs) : undefined;
+    const us = je ? je.map((x) => x.u) : alleUs;
+    // der Kopf zeigt das massgebende Urteil: bei min das kleinste, bei max das grösste
+    const g = massgebend(us, d?.operator?.[m] !== 'min');
     k('9').push({
       nr: `9.${++i}`,
       titel: massName(m),
       urteil: urteilAus(us), ...fundstellenVon(us),
       // KOR.4 (David 11.12.): Anteile der Dachaufbauten in Prozent, die Grenze mit max oder min
       ...(/achaufbautenAnteil$|achAufbautenAnteil$/.test(m) && g
-        ? { ist: `${Math.round(g.ist * 100)} %`, soll: g.grenze !== undefined ? `${d?.operator?.[m] === 'min' ? 'min' : 'max'} ${Math.round(g.grenze * 100)} %` : undefined }
+        ? { ist: `${Math.round(g.ist * 100)} %`, soll: g.grenze !== undefined ? `${opDes(g) ?? 'max'} ${Math.round(g.grenze * 100)} %` : undefined }
         : { ist: g ? zahl(g.ist) : undefined, soll: grenzenText(us, '') }),
-      text: `${us.length > 1 ? `${us.length} Urteile, ${us.filter((u) => u.verletzt).length} verletzt. ` : ''}`,
+      text: `${!je && us.length > 1 ? `${us.length} Urteile, ${us.filter((u) => u.verletzt).length} verletzt. ` : ''}`,
       ...(RAUM_MASSE.has(m) ? { masslinie: 'raeume' as const } : d?.zaehlt?.[m] ? mitGeschossen(m) : mitBild(us)),
     });
+    const neu = k('9').at(-1) as IvhbPunkt;
+    if (je && neu.messlinien) {
+      // David 16.12.: im 3D hat eine Kleinbaute EINE Linie: eine eingehaltene entfällt, wenn eines ihrer Enden schon eine kürzere hat (Zeile bleibt)
+      const kleinbauten = new Set(je.map((x) => x.ziel)), verbunden = new Set<string>(), imBild = new Set<string>();
+      for (const x of [...je].sort((a, b) => Number(b.u.verletzt) - Number(a.u.verletzt) || a.u.ist - b.u.ist)) {
+        const enden = [x.ziel, x.eigen].filter((e): e is string => !!e && kleinbauten.has(e));
+        if (!x.u.verletzt && enden.some((e) => verbunden.has(e))) continue;
+        enden.forEach((e) => verbunden.add(e)); imBild.add(x.u.fokus);
+      }
+      neu.messlinien = neu.messlinien.map((l) => {
+        const x = je.find((y) => y.u.fokus === l.fokus);
+        return x ? { ...l, ...(imBild.has(l.fokus) ? {} : { nurListe: true as const }), zeile: `${x.name}: ${mass(x.u.ist, 'm')}${x.u.grenze !== undefined ? ` (min ${mass(x.u.grenze, 'm')})` : ''}${x.u.verletzt ? ', nicht eingehalten' : ''}` } : l;
+      });
+    }
+    if (ABSTANDSLINIE.test(m)) { const n = nullGrenzeText(us, 'm'); if (n) Object.assign(neu, { ist: mitAbstand(n, neu), soll: undefined }); }
     // KOR.4: der Satz je Traufseite (Dachaufbauten) hinter dem Zähler
     const zuletzt = k('9').at(-1) as IvhbPunkt & { textDazu?: string };
     if (zuletzt.textDazu) { zuletzt.text = `${zuletzt.text ?? ''}${zuletzt.textDazu}`; delete zuletzt.textDazu; }
@@ -853,7 +959,7 @@ function kapitelAusPaket(
   for (const [m, zs] of ohneUrteil) {
     if (RAUM_MASSE.has(m)) {
       if ((d?.raeume.length ?? 0) === 0) continue;
-      k('9').push({ nr: `9.${++i}`, titel: massName(m), urteil: 'offen', zustand: zustandText(zs), ist: zustandText(zs), text: `${massName(m)}: ${zustandText(zs)}. Im 3D grau: die Räume.`, masslinie: 'raeume' });
+      k('9').push({ nr: `9.${++i}`, titel: massName(m), urteil: 'offen', zustand: zustandText(zs), ist: zustandText(zs), masslinie: 'raeume' });
       continue;
     }
     const g = mitGeschossen(m);
@@ -881,6 +987,32 @@ const IVHB_MASSE = new Set([
   'vollgeschossZahl', 'untergeschossZahl', 'dachUndAttikageschossZahl', 'grenzAbstand', 'grenzAbstandEcke', 'gebaeudeAbstandGebaeude',
   'baulinienUeberschreitung', 'gewaesserraumUeberschneidung', 'ausnuetzungsziffer', 'baumassenziffer',
 ]);
+
+/** ATT.1: die Linien des Kerns zum Rücksprung dieser Geschosse; Zahl aus dem Paket, kein eigenes min. undefined ohne Linie. */
+export function attikaRuecksprung(d: { attika?: Record<string, { ruecksprung?: number; verlangt?: number; linie?: { von: PunktMesslinie['von']; nach: PunktMesslinie['nach'] } }> } | undefined, guids: readonly string[]): IvhbPunkt | undefined {
+  const messlinien = guids.flatMap((guid) => {
+    const a = d?.attika?.[guid];
+    return a?.linie && a.ruecksprung !== undefined ? [{ fokus: guid, ...a.linie, laenge: a.ruecksprung, ok: true, text: `Rücksprung ${a.ruecksprung.toFixed(2).replace('.', ',')} m${a.verlangt !== undefined ? ` (min ${a.verlangt.toFixed(2).replace('.', ',')} m)` : ''}` }] : [];
+  });
+  return messlinien.length ? { nr: '6.3', titel: 'Rücksprung', urteil: 'offen', masslinie: 'messlinie', messlinien, text: '' } : undefined;
+}
+
+/** David 15.12.: die Herkunft steht oben im Panel (Zone); nur ein Wert, der NICHT aus der Zonendatei kommt, sagt es beim Wert. */
+export function herkunftZusatz(p: Pick<IvhbPunkt, 'herkunft' | 'fundstellen'>): string | undefined {
+  if (/atlas/i.test(p.herkunft?.text ?? '')) return 'Atlas-Vorschlag, nicht geprüft';
+  const f = p.fundstellen ?? [];
+  return f.length && !f.some((x) => /BZO/i.test(x)) && f.some((x) => /PBG|ABV|§/.test(x)) ? 'Kanton' : undefined;
+}
+
+/** David 16.12.: die IVHB (BPUK), wie in der Ontologie `erl:IVHB rdfs:seeAlso`. */
+export const IVHB_URL = 'https://www.bpuk.ch/fileadmin/Dokumente/bpuk/public/de/konkordate/ivhb/Interkantonale_Vereinbarung_ueber_die_Harmonisierung_der_Baubegriffe.pdf';
+/** Seite im PDF, auf der die Ziffer von Anhang 1 beginnt (nachgesehen in der BPUK-Fassung). */
+const IVHB_SEITE: Readonly<Record<string, number>> = { '4': 4, '5': 5, '6': 5, '7': 6, '8': 7 };
+/** Ziffer und Link zu einem Kapitel; «Weitere Prüfgrössen» (9) hat keine. */
+export function ivhbZiffer(nr: string): { text: string; url: string } | undefined {
+  const seite = IVHB_SEITE[nr];
+  return seite ? { text: `IVHB Ziff. ${nr}`, url: `${IVHB_URL}#page=${seite}` } : undefined;
+}
 
 /**
  * ALT.1/D42 (David 1.12.: «alle fenster und panel umstellen auf unseren prüfweg»): the feedback «Ergebnis nach IVHB» from the

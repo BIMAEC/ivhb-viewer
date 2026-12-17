@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Camera } from '@ifc-lite/renderer/core';
-import { beide, beschriftungsStelle, entflechte, entflechteBeschriftungen, imRahmen, schildBreite, schildVon, stelleImBild, stuecke, verdeckerAus, verdeckt } from './masslinienBild';
+import { neben, beide, beschriftungsStelle, entflechte, entflechteBeschriftungen, imRahmen, schildBreite, schildVon, stelleImBild, stuecke, verdeckerAus, verdeckt } from './masslinienBild';
 
 /** A wall: the square x = 0, y 0..10, z -5..5 (two triangles), seen from x = -20. */
 const wand = { ifcType: 'IfcWall', positions: [0, 0, -5, 0, 10, -5, 0, 10, 5, 0, 0, 5], indices: [0, 1, 2, 0, 2, 3] };
@@ -66,6 +66,11 @@ describe('DAR.3 Masslinien: labels apart', () => {
     const s = [0, 1, 2].map(() => ({ x: 50, y: 100, b: 100, h: 20 }));
     const ys = entflechte(s).map((p) => p.y).sort((p, q) => p - q);
     assert.deepEqual(ys, [78, 100, 122]);
+  });
+
+  it('David 16.12.: many labels on one spot stay at their lines instead of a long column', () => {
+    const s = Array.from({ length: 14 }, () => ({ x: 50, y: 100, b: 100, h: 20 }));
+    assert.ok(entflechte(s).every((p) => Math.abs(p.y - 100) <= 44));
   });
 });
 
@@ -199,4 +204,11 @@ describe('TST.6 imRahmen: Annahme hinter der Abkürzung «beide Enden im Bild»'
     assert.ok(beideDa > 100, `genug Strecken mit beiden Enden (${beideDa})`);
     assert.ok(einEndeNull > 100, `genug Strecken durch die Ebene der Kamera (${einEndeNull})`);
   });
+});
+
+it('neben: waagrechte Linie → Etikett darüber, senkrechte → rechts daneben, Linie bleibt frei', () => {
+  assert.deepEqual(neben(100, 0, 'ab'), { x: 0, y: -16 });
+  assert.deepEqual(neben(0, 100, 'ab'), { x: 19, y: 0 });
+  assert.deepEqual(neben(20, 12, '0,45 m bis Baulinie (eingehalten)'), { x: 0, y: -22 });
+  assert.deepEqual(neben(10, 0, ''), { x: 0, y: 0 });
 });

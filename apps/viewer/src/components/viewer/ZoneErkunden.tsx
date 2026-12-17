@@ -101,6 +101,33 @@ function ZeileAnsicht({ z, v, b, setze, offen, umschalten }: {
   );
 }
 
+/**
+ * David 17.12.: wie weit die Validierung ist. Nur echte Schritte und Zählungen (Fragen an Atlas aus der Statuszeile, bestätigte Punkte), keine Prozente.
+ */
+export function ValidierFortschritt({ stand, gelesen, bestaetigt, punkte, erzeugt }: { stand: string; gelesen: boolean; bestaetigt: number; punkte: number; erzeugt: boolean }) {
+  const frage = /^Lauf (\d+) von (\d+), Teil (\d+) von (\d+)/.exec(stand)?.slice(1).map(Number);
+  const nr = erzeugt ? 5 : gelesen ? 3 : frage ? 2 : 1;
+  const balken = nr === 2 && frage ? { wert: (frage[0] - 1) * frage[3] + frage[2] - 1, von: frage[1] * frage[3], text: `Frage ${(frage[0] - 1) * frage[3] + frage[2]} von ${frage[1] * frage[3]} läuft` }
+    : nr === 3 ? { wert: bestaetigt, von: punkte, text: `${bestaetigt} von ${punkte} Punkten bestätigt` } : null;
+  return (
+    <div className="space-y-1" data-testid="zone-fortschritt">
+      <ol className="flex flex-wrap gap-x-4 gap-y-1">
+        {['Zone ermitteln', 'Atlas fragen', 'Werte an der BZO bestätigen', 'Zonendatei erzeugen'].map((s, i) => (
+          <li key={s} aria-current={i + 1 === nr ? 'step' : undefined} className={i + 1 === nr ? 'font-medium' : 'text-muted-foreground'}>
+            {i + 1 < nr ? '✓' : `${i + 1}.`} {s}
+          </li>
+        ))}
+      </ol>
+      {balken && (
+        <div className="flex items-center gap-2">
+          <progress className="h-2 w-64 accent-primary" value={balken.wert} max={Math.max(balken.von, 1)} aria-label={balken.text} />
+          <span>{balken.text}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ZoneErkundenPanel() {
   const hatModell = useViewerStore((s) => s.models.size > 0);
   const [adresse, setAdresse] = useState('');
@@ -204,6 +231,7 @@ function ZoneErkundenPanel() {
         {laeuft && abbruch.current && <button type="button" className="rounded border px-2 py-1 hover:bg-muted" onClick={() => abbruch.current?.abort()}>Abbrechen</button>}
         <span className="text-muted-foreground" data-testid="zone-stand">{stand}</span>
       </div>
+      {!zone?.hatDatei && <ValidierFortschritt stand={stand} gelesen={laeufe.length > 0} bestaetigt={bestaetigt} punkte={z.punkte} erzeugt={!!ergebnis} />}
       <div className="flex flex-wrap items-center gap-2" data-testid="zone-lokal">
         <label className="cursor-pointer rounded border px-2 py-1 hover:bg-muted">Zonendatei laden (.ttl)
           <input type="file" accept=".ttl" className="hidden" data-testid="zone-datei" onChange={(e) => { void ladeDatei(e.target.files?.[0]); e.target.value = ''; }} />
@@ -278,6 +306,19 @@ function ZoneErkundenPanel() {
 
 /** Der Knopf im Register «Baurechtsprüfung» (Vorprüfung); öffnet das Fenster. */
 export function ZoneErkundenPanelOeffentlich() { return <ZoneErkundenPanel />; }
+
+/** VAL.1 (David 16.12.: «eine eigene erklärung, dass es gedacht ist, um weitere zonen menschenvalidiert hinzuzufügen»);
+ *  im Register «Baurecht validieren» und auf der Seite /zone. */
+export const BEITRAGEN_LINK = 'https://github.com/BIMAEC/IVHB-IFC-Checker#neue-zone-beitragen';
+export function ValidierenErklaerung({ className = '' }: { className?: string }) {
+  return (
+    <p className={`text-muted-foreground ${className}`} data-validieren-erklaerung="">
+      Hier kommen weitere Zonen dazu, für die es noch keine verifizierte Zonendatei gibt. Atlas schlägt die Werte aus der BZO der
+      Gemeinde vor. Ein Mensch prüft jeden Wert an der BZO (Fundstelle) und bestätigt oder korrigiert ihn. Bis dahin sind die Werte ein
+      Vorschlag, kein Urteil; erst geprüfte Zonen gelten als verifiziert und können beigetragen werden: <a className="font-medium text-primary underline-offset-2 hover:underline" href={BEITRAGEN_LINK} target="_blank" rel="noopener noreferrer">Neue Zone beitragen</a>.
+    </p>
+  );
+}
 
 export function ZoneErkundenKnopf() {
   const [offen, setOffen] = useState(false);

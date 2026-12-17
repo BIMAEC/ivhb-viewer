@@ -28,7 +28,7 @@ import { availableRibbonTabs } from './ribbon-tabs';
 import { isFeatureEnabled } from '@/lib/features';
 import { TOUR_ANCHORS, tourAnchor } from '@/lib/tours/anchors';
 import { ThemeSwitch } from '../ThemeSwitch';
-import { BrandWordmark } from '../BrandMark';
+import { BaurechtName } from '../BaurechtName';
 import { SearchInline } from '../SearchInline';
 import { ExportChangesButtonHost } from '../ExportChangesButtonHost';
 import { DeferredExtensionToolbarSlot } from '@/components/extensions/DeferredExtensionSlots';
@@ -94,7 +94,7 @@ export function RibbonToolbar({ onShowShortcuts }: RibbonToolbarProps = {} as Ri
 
       {/* ── Tab strip ── */}
       <div className="flex h-8 items-center gap-0.5 px-2">
-        <BrandWordmark className="mr-2 shrink-0 border-r border-divider pr-3" />
+        <BaurechtName className="mr-2 shrink-0 border-r border-divider pr-3" />
         <TabsList
           aria-label={t('ribbon.tabsAriaLabel')}
           className="flex h-full items-end justify-start gap-0.5 rounded-none bg-transparent p-0"

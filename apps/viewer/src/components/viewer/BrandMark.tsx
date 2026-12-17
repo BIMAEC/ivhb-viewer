@@ -24,24 +24,14 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-/**
- * Baurecht fork (UI.3, David 12.12.2026): the header carries the fork's own name, the Scale icon plus «Baurechtsprüfung», black and
- * white, and the attribution the MPL-2.0 fork owes (basiert auf ifc-lite, with the links to the repository and the website).
- */
+/** The mark plus the name in the brand's wide lettering. Never uppercased.
+ *  The mark is 24 px tall: smaller, its red roof shrinks below 5 px and the
+ *  view loses its one red. */
 export function BrandWordmark({ className }: { className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 leading-none text-foreground', className)}>
-      {/* UI.4 (David 15.12.): Logo BaurechtZHCheck; Liane 15.12.: ein Klick führt zur Startseite (neues Laden ohne Modell) */}
-      <span className="flex select-none flex-col gap-0.5">
-        <a href="/" className="self-start hover:opacity-70" title="Zur Startseite (ein geladenes Modell wird geschlossen)" data-testid="brand-startseite">
-          <img src="/logo/baurechtzhcheck.svg" alt="BaurechtZHCheck – zur Startseite" className="h-7 w-auto" draggable={false} />
-        </a>        <span className="text-[9px] text-muted-foreground">
-          basiert auf{' '}
-          <a href="https://github.com/LTplus-AG/ifc-lite" target="_blank" rel="noopener noreferrer" className="underline">ifc-lite</a>
-          {' · '}
-          <a href="https://ifclite.dev" target="_blank" rel="noopener noreferrer" className="underline">ifclite.dev</a>
-        </span>
-      </span>
+    <span className={cn('inline-flex select-none items-center gap-1.5 text-sm leading-none text-foreground font-wide', className)}>
+      <BrandMark className="h-6 w-auto" />
+      {NAME}
     </span>
   );
 }

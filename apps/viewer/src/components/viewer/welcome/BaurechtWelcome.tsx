@@ -9,7 +9,7 @@
  */
 import { startTour } from '@/lib/tours/controller';
 import { RICHTLINIE_SEITE } from '@/lib/richtlinie/richtlinie';
-import { BAURECHT_TAB } from '@/lib/pruefergebnis/pruefmodus';
+import { BAURECHT_TAB, VALIDIEREN_TAB } from '@/lib/pruefergebnis/pruefmodus';
 import { useViewerStore } from '@/store';
 import { ladeIdsHerunter } from '../IdsFuerPruefung';
 
@@ -57,18 +57,17 @@ export function BaurechtErklaerung({ onClose }: { onClose?: () => void } = {}) {
       </section>
       <section>
         <h3 className="font-medium">Zonenwerte</h3>
-        <p className="text-muted-foreground">Verifiziert für Bassersdorf, Dürnten, Elgg, Embrach, Neftenbach und Richterswil. Für andere Zonen schlägt Atlas Werte vor («Baurecht validieren») – diese in der BZO prüfen.</p>
+        <p className="text-muted-foreground">Verifiziert für Bassersdorf, Dürnten, Elgg, Embrach, Neftenbach und Richterswil. Für andere Zonen schlägt Atlas Werte vor, die ein Mensch an der BZO prüft: Register <Knopf onClick={() => { onClose?.(); useViewerStore.getState().setRibbonTab(VALIDIEREN_TAB); }}>Baurecht validieren</Knopf>.</p>
       </section>
       <section>
         <h3 className="font-medium">Grenzen der Prüfung</h3>
         <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
-          <li>Terrain: aus swissALTI3D (swisstopo), das heutige Gelände – nicht das massgebende Terrain.</li>
+          <li>Terrain: swissALTI3D (swisstopo) wird als massgebendes Terrain angenommen; Abweichungen (z. B. frühere Aufschüttungen) sind nicht berücksichtigt.</li>
           <li>Volumen: mit einem Höhenraster angenähert.</li>
           <li>Kniestock: ab Oberkante Geschossplatte gemessen, kann zu klein sein.</li>
           <li>Ausnützung: Ausnahmen nach § 10 ABV (z. B. unbeheizte verglaste Balkone) werden nicht abgezogen – eher zu streng.</li>
           <li>Grundstücksfläche: aus dem Kataster, ohne Abzug von Erschliessungsflächen – Ziffern eher zu günstig.</li>
-          <li>Reihenhäuser: Abstände entfallen nur an Seiten mit angebautem Nachbargebäude.</li>
-        </ul>
+          <li>Reihenhäuser: Abstände entfallen nur an Seiten mit angebautem Nachbargebäude.</li>        </ul>
       </section>
       <p className="rounded border-2 border-foreground px-3 py-2 font-medium">Nicht amtlich. Diese Vorprüfung ersetzt weder die Baubewilligung noch die Beurteilung durch die Baubehörde oder eine Fachperson.</p>
       <p>

@@ -22,7 +22,7 @@ export function SoModellieren({ kapitel, hinweis, ids }: { kapitel?: Kapitel; hi
   const k = kapitel ?? (hinweis !== undefined ? kapitelFuerHinweis(hinweis) : undefined) ?? kapitelFuerIds(ids);
   if (!k) return null;
   return (
-    <button type="button" className="ml-1 inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-primary hover:underline" title="Die Modellierungsrichtlinie an der passenden Stelle öffnen"
+    <button type="button" className="ml-1 inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-primary underline underline-offset-2" title="Die Modellierungsrichtlinie an der passenden Stelle öffnen"
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); oeffneRichtlinie(k); }}>
       <BookOpen className="h-3 w-3" />So modellieren
     </button>

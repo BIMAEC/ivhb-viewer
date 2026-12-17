@@ -16,9 +16,11 @@ import type { WorkspacePanelId } from '@/lib/panels/registry';
 
 /** UI.1: the fork's own ribbon tab (components/viewer/BaurechtRegister.tsx); LTplus's tab id type does not know it. */
 export const BAURECHT_TAB = 'baurecht' as RibbonTabId;
+/** VAL.1 (David 16.12.): «Baurecht validieren» als eigenes Register (weitere Zonen menschenvalidiert hinzufügen) */
+export const VALIDIEREN_TAB = 'validieren' as RibbonTabId;
 
 /** Ribbon tabs that stay in Prüfmodus: File (open a model), Baurechtsprüfung, Home (select, measure, section, scene), View. */
-export const PRUEFMODUS_TABS: readonly RibbonTabId[] = ['file', BAURECHT_TAB, 'home', 'view'];
+export const PRUEFMODUS_TABS: readonly RibbonTabId[] = ['file', BAURECHT_TAB, VALIDIEREN_TAB, 'home', 'view'];
 
 /** Side-rail panels that stay in Prüfmodus: the model tree (selection), the element information and (UI.1) the Baurecht panel
  *  with the result, which took over from the window «Prüfergebnis». */

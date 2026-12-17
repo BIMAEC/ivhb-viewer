@@ -16,19 +16,23 @@ export type Punkt3 = { x: number; y: number; z: number };
 /** A point in viewer space; `y` only where the kern gave a height. */
 export type ViewerPunkt = { x: number; z: number; y?: number };
 
-export interface KernLinieRoh { fokus: string; laenge: number; soll?: number; op?: 'max' | 'min'; ok: boolean; text?: string; /** DAR.8: no Urteil: grey */ zustand?: string; /** UI.26: lotrechte Messung der Seite (Grenzabstand), gezeichnet, wo die Linie des Urteils mit der einer anderen zusammenfällt */ lotrecht?: { von: ViewerPunkt; bis: ViewerPunkt; laenge: number } }
+export interface KernLinieRoh { fokus: string; laenge: number; soll?: number; op?: 'max' | 'min'; ok: boolean; text?: string; /** LEN.2: hervorgehobene Seite des Rechtecks */ dick?: true; duenn?: true; farbe?: string; /** DAR.8: no Urteil: grey */ zustand?: string; /** UI.26: lotrechte Messung der Seite (Grenzabstand), gezeichnet, wo die Linie des Urteils mit der einer anderen zusammenfällt */ lotrecht?: { von: ViewerPunkt; bis: ViewerPunkt; laenge: number } }
 
 /** The points of a Prüfpunkt in viewer space (reprojection done; points that could not be reprojected are left out). */
 export interface VorbereiteteLinien {
   linien: Array<{ von: ViewerPunkt; bis: ViewerPunkt; l: KernLinieRoh }>;
-  flaechen: Array<{ ringe: ViewerPunkt[][]; f: Pick<KernFlaeche, 'wert' | 'einheit' | 'flaeche' | 'zustand' | 'koerper' | 'deckRinge'> & { ok: boolean } }>;
+  flaechen: Array<{ ringe: ViewerPunkt[][]; f: Pick<KernFlaeche, 'wert' | 'einheit' | 'flaeche' | 'zustand' | 'koerper' | 'deckRinge'> & { ok: boolean; mass?: string; farbe?: string; satt?: true; text?: string } }>;
   /** UI.4: Streifen des grossen Grundabstands über die ganze Fassade der Hauptwohnseite (Rechteck, senkrecht zur Fassade) */
-  streifen?: Array<{ ring: ViewerPunkt[]; text: string; ok: boolean; key: string }>;
+  streifen?: Array<{ ring: ViewerPunkt[]; text: string; ok: boolean; key: string; /** LEN.2: dünner Umriss */ duenn?: true; dick?: true; farbe?: string }>;
   orte: Array<{ von: ViewerPunkt; bis: ViewerPunkt; o: Pick<KernOrt, 'fokus' | 'seite'> & { ok: boolean; text: string; zustand?: string } }>;
 }
 
+/** David 16.12.: die Fläche im Gewässerraum blau wie Wasser; das Urteil steht rot in der Zeile. */
+const WASSER_FARBE = '#2563eb';
+
 /** One drawn item, as the 3D labels of IvhbRueckmeldung take it. */
 export interface GelegteLinie {
+  dick?: true; duenn?: true; satt?: true; textFarbe?: string;
   key: string; von: Punkt3; bis: Punkt3; mass: number; verletzt: boolean;
   soll?: number; op?: 'max' | 'min'; text?: string; einheit?: string; ringe?: Punkt3[][]; nurText?: boolean; gestrichelt?: boolean;
   /** DAR.4: shown before the value, for lines that lie on one another (the Seite of each Urteil). */
@@ -143,7 +147,7 @@ export function legeKernLinien(v: VorbereiteteLinien, art: string, gelaende: Ker
       if (frueher >= 0) { const g = gezeichnet.get(frueher); if (g) g.auch = [...(g.auch ?? []), l.fokus]; lotLinie(l, von, bis); continue; }
       if (zusammen) { const n0 = liste.length; liste.push({ key: `${art}-${liste.length}-${l.fokus}`, von: lege(von), bis: lege(bis), mass: l.laenge, ...(l.soll !== undefined ? { soll: l.soll } : {}), ...(l.op ? { op: l.op } : {}), ...(l.text !== undefined ? { text: ohneNummern(l.text) } : {}), verletzt: !l.ok }); gezeichnet.set(i, liste[n0]!); lotLinie(l, von, bis); continue; }
     }
-    liste.push({ key: `${art}-${liste.length}-${l.fokus}`, von: lege(von), bis: lege(bis), mass: l.laenge, ...(l.soll !== undefined ? { soll: l.soll } : {}), ...(l.op ? { op: l.op } : {}), ...(l.text !== undefined ? { text: ohneNummern(l.text) } : {}), verletzt: !l.ok, ...(l.zustand ? { farbe: ZUSTAND_FARBE } : {}) });
+    liste.push({ key: `${art}-${liste.length}-${l.fokus}`, von: lege(von), bis: lege(bis), mass: l.laenge, ...(l.soll !== undefined ? { soll: l.soll } : {}), ...(l.op ? { op: l.op } : {}), ...(l.text !== undefined ? { text: ohneNummern(l.text) } : {}), verletzt: !l.ok, ...(l.dick ? { dick: true as const, textFarbe: 'white' } : {}), ...(l.duenn ? { duenn: true as const } : {}), ...(l.farbe ? { farbe: l.farbe } : {}), ...(l.zustand ? { farbe: ZUSTAND_FARBE } : {}) });
     gezeichnet.set(i, liste[liste.length - 1]!);
   }
   const nLinien = liste.length;
@@ -158,12 +162,12 @@ export function legeKernLinien(v: VorbereiteteLinien, art: string, gelaende: Ker
     const mitte = aussen.reduce((s, q) => ({ x: s.x + q.x / aussen.length, y: s.y + q.y / aussen.length, z: s.z + q.z / aussen.length }), { x: 0, y: 0, z: 0 });
     // DAR.8: an area of a Zustand «nicht geregelt»: grey, the Zustand before the value
     const ng = f.zustand && f.wert !== undefined ? `nicht geregelt: ${teilText(f) ?? `${zahlText(f.wert)} ${f.einheit}`}` : undefined;
-    liste.push({ key: `flaeche-${liste.length}`, von: mitte, bis: mitte, ringe, mass: f.wert ?? 0, einheit: f.einheit, ...(ng ? { text: ng } : f.wert === undefined ? { text: '' } : teilText(f) ? { text: teilText(f) } : {}), verletzt: !f.ok, nurText: true, ...(f.zustand ? { farbe: ZUSTAND_FARBE } : {}), ...(f.koerper ? { koerper: true as const } : {}) });
+    liste.push({ key: `flaeche-${liste.length}`, von: mitte, bis: mitte, ringe, mass: f.wert ?? 0, einheit: f.einheit, ...(f.text !== undefined ? { text: f.text } : ng ? { text: ng } : f.wert === undefined ? { text: '' } : teilText(f) ? { text: teilText(f) } : {}), verletzt: !f.ok, nurText: true, ...(f.farbe ? { farbe: f.farbe } : f.zustand ? { farbe: ZUSTAND_FARBE } : f.mass === 'gewaesserraumUeberschneidung' ? { farbe: WASSER_FARBE } : {}), ...(f.koerper ? { koerper: true as const } : {}), ...(f.satt || /^grenzAbstand/.test(f.mass ?? '') ? { satt: true as const } : {}), ...(art === 'laenge' || art === 'breite' ? { kante: true as const } : {}) });
   }
   for (const s of v.streifen ?? []) {
     const ring = s.ring.map(lege);
     const mitte = ring.reduce((m, q) => ({ x: m.x + q.x / ring.length, y: m.y + q.y / ring.length, z: m.z + q.z / ring.length }), { x: 0, y: 0, z: 0 });
-    liste.push({ key: `streifen-${s.key}`, von: mitte, bis: mitte, ringe: [ring], mass: 0, text: s.text, verletzt: !s.ok, nurText: true });
+    liste.push({ key: `streifen-${s.key}`, von: mitte, bis: mitte, ringe: [ring], mass: 0, text: s.text, verletzt: !s.ok, nurText: true, ...(s.duenn ? { duenn: true as const } : {}), ...(s.dick ? { dick: true as const } : {}), ...(s.farbe ? { farbe: s.farbe } : {}) });
   }
   const nFlaechen = liste.length - nLinien;
   const beschriftet = new Set<string>();
@@ -173,13 +177,4 @@ export function legeKernLinien(v: VorbereiteteLinien, art: string, gelaende: Ker
     beschriftet.add(o.fokus);
   }
   return { liste, nLinien, nFlaechen, nOrte: liste.length - nLinien - nFlaechen, aufGelaende, aufNull };
-}
-
-/** The sentence on where the points without a height lie ('' when there are none). */
-export function lageText(g: Pick<GelegteKernLinien, 'aufGelaende' | 'aufNull'>, mitGelaende: boolean): string {
-  if (g.aufGelaende + g.aufNull === 0) return '';
-  if (g.aufNull === 0) return ' Die Punkte ohne Höhe liegen auf dem Gelände.';
-  return mitGelaende
-    ? ` Auf dem Gelände liegen ${g.aufGelaende} von ${g.aufGelaende + g.aufNull} Punkten ohne Höhe, die übrigen ausserhalb des Geländes auf ±0.00.`
-    : ' Ohne Gelände der Umgebung liegen die Punkte ohne Höhe auf ±0.00.';
 }

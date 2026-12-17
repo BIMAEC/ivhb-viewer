@@ -56,8 +56,13 @@ function zielVon(text: string): { nummer?: string; egrid?: string } {
   };
 }
 
-/** Abstand zwischen zwei Atlas-Anfragen: 10 pro Minute, das Limit (kontoweit, mit Liane geteilt; David 07.12.). */
-export const ATLAS_ABSTAND_MS = 6_000;
+/** Abstand zwischen zwei Atlas-Anfragen. TF.6 (David 16.12.: «warum 6 s Pause?»): 0, das Limit hält der Relay (RL.1: höchstens 8 pro
+ *  gleitender Minute, sonst 429 mit Retry-After); vorher 6 s je Teil (10 pro Minute, David 07.12.), doppelt zum Relay. */
+export const ATLAS_ABSTAND_MS = 0;
+/** Wartezeit nach 429, wenn der Relay kein Retry-After schickt. */
+export const ATLAS_429_WARTEN_MS = 6_000;
+/** Text, wenn der Relay das Limit meldet (TF.6). */
+export const atlasLimitText = (ms: number) => `Atlas-Limit erreicht (8 pro Minute, Konto mit Liane geteilt): ${Math.max(1, Math.round(ms / 1000))} s warten`;
 /** Höchstens so viele Versuche je Anfrage, wenn der Relay mit 429 (Limit) antwortet. */
 export const ATLAS_VERSUCHE = 3;
 let letzteAtlasAnfrage = 0;
@@ -66,7 +71,7 @@ let atlasKette: Promise<unknown> = Promise.resolve();
 /**
  * TS.V11b: macht aus der Einzelabfrage eine, die Anfragen nacheinander schickt: die nächste erst, wenn die vorige beantwortet ist
  * und seit ihrem Ende `abstandMs` vergangen sind. Antwortet der Relay mit HTTP 429, wartet sie so lange, wie sein Header Retry-After
- * sagt (fehlt er: `abstandMs`), und versucht es erneut, höchstens `ATLAS_VERSUCHE`-mal; danach ein AtlasIvhbError 429 mit `versuche`.
+ * sagt (fehlt er: `ATLAS_429_WARTEN_MS`), und versucht es erneut, höchstens `ATLAS_VERSUCHE`-mal; danach ein AtlasIvhbError 429 mit `versuche`.
  * Andere Fehler gehen sofort an den Aufrufer. `wartet` meldet die Wartezeit für die Anzeige.
  */
 export function nacheinander(
@@ -87,7 +92,7 @@ export function nacheinander(
             if (versuch >= ATLAS_VERSUCHE) {
               throw new AtlasIvhbError('upstream', `Atlas meldet das Abfragelimit (HTTP 429) auch nach ${versuch} Versuchen.`, 429, { versuche: versuch });
             }
-            const ms = fehler.retryAfterMs ?? abstandMs;
+            const ms = fehler.retryAfterMs ?? ATLAS_429_WARTEN_MS;
             wartet(ms); await uhr.warte(ms);
           }
         }
@@ -145,7 +150,7 @@ const QUELLEN: Quellen = {
 };
 
 /** TS.B51b: Anfang des Hinweises, wenn B bei mehreren Zonen nur die erste prüft (KernPruefung zeigt ihn sichtbar an). */
-export const NUR_ERSTE_ZONE = 'nur erste Zone geprüft: ';
+export const NUR_ERSTE_ZONE = 'nur Zone mit dem grössten Anteil geprüft: ';
 
 /**
  * Vorlauf eines Klicks. `schritt` meldet den Stand für die Anzeige. Wirft mit einem Grund in Klartext, wenn etwas fehlt.
@@ -166,7 +171,10 @@ export async function vorlauf(variante: Variante, schritt: (s: string) => void, 
   const { nummer, egrid } = zielVon(text);
   let parzelle = `Parzelle ${nummer ?? '?'}${egrid ? ` (${egrid})` : ''}`;
   schritt('Zone wird gesucht …');
-  const zonen = await q.zonen(ziel.ring);
+  // TF.6 Fix 2 (David 16.12.: «ja Zone nach grösstem Anteil»): grösster Anteil zuerst, wie der Kern (kontext/nutzungsplanung.ts);
+  // vorher die Reihenfolge des Dienstes GIS-ZH
+  const roh = await q.zonen(ziel.ring);
+  const zonen = roh ? { ...roh, zonen: [...roh.zonen].sort((a, b) => b.anteil - a.anteil) } : roh;
   const zt = zonenText(zonen);
   if (!zt) throw new Error(`Zone nicht gefunden: für ${parzelle} liefert die Nutzungsplanung GIS-ZH keine Zone (ausserhalb des Kantons Zürich oder Dienst nicht erreichbar). Ohne Zone keine Prüfung.`);
   parzelle += `, ${zonenKopf(zonen!)}`;
@@ -194,8 +202,7 @@ export async function vorlauf(variante: Variante, schritt: (s: string) => void, 
       adresse: adresse ?? `Parzelle ${nummer ?? '?'}, ${gemeinde}`, nummer: nummer ?? '?', egrid,
       e: Math.round(lv95.e * 10) / 10, n: Math.round(lv95.n * 10) / 10, gemeinde, zone: z0.code, bez: z0.bezeichnung,
     });
-    const atlas = nacheinander(q.atlas, (ms) =>
-      schritt(`${parzelle} · Atlas: ${Math.round(ms / 1000)} s Pause vor dem nächsten Teil (Abfragelimit), dann 10 bis 40 s …`), q.atlasAbstandMs);
+    const atlas = nacheinander(q.atlas, (ms) => schritt(`${parzelle} · ${atlasLimitText(ms)}, dann 10 bis 40 s …`), q.atlasAbstandMs);
     const antworten: Array<{ teil: number; run_id: string; antwort: string }> = [];
     for (const [i, p] of prompts.entries()) {
       schritt(`${parzelle} · Atlas Teil ${i + 1} von ${prompts.length} (${p.vorlage.id}), 10 bis 40 s …`);

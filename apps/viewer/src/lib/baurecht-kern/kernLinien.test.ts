@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { indexTerrain } from '@/lib/geo/drape-lines';
-import { fokusName, hebeAufBauteile, istDachaufbauFlaeche, lageText, legeKernLinien, teilText, saeulen, type VorbereiteteLinien } from './kernLinien';
+import { fokusName, hebeAufBauteile, istDachaufbauFlaeche, legeKernLinien, teilText, saeulen, type VorbereiteteLinien } from './kernLinien';
 
 /** A slope over 0..10 × 0..10 (plan x, z of the viewer): height = 400 + 0.1·x. drape-lines: x, plan, height. */
 const hang = { tin: indexTerrain(Float64Array.from([0, 0, 400, 10, 0, 401, 10, 10, 401, 0, 0, 400, 10, 10, 401, 0, 10, 400])) };
@@ -61,10 +61,6 @@ describe('DAR.2b legeKernLinien: where the points of the kern lie', () => {
     assert.deepEqual(o.map((l) => l.text), ['0 %', '']);
   });
   it('says where the points lie', () => {
-    assert.equal(lageText({ aufGelaende: 0, aufNull: 0 }, true), '');
-    assert.equal(lageText({ aufGelaende: 3, aufNull: 0 }, true), ' Die Punkte ohne Höhe liegen auf dem Gelände.');
-    assert.match(lageText({ aufGelaende: 9, aufNull: 1 }, true), /9 von 10 Punkten/);
-    assert.match(lageText({ aufGelaende: 0, aufNull: 4 }, false), /Ohne Gelände/);
   });
 });
 

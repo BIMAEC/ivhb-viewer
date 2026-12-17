@@ -3,34 +3,22 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * UI.4 (David 15.12.2026: «zu jeder grenze mindestens eine linie, die kürzeste»): zu jedem Teilstück der Grenze der eigenen Parzelle die
- * kürzeste Verbindung von der Fassadenflucht des Gebäudes. Nur Anzeige: wo der Kern zu einer Grenze schon eine Linie hat, wird nichts
- * dazugezeichnet; die übrigen kommen grau und ohne Grenzwert. Reine Geometrie in LV95 (m), kein Kern, kein Urteil.
+ * Grenzabstand-Anzeige (KRZ.1, David 16.12.): die kürzeste Linie je Teilstück der Grenze kommt aus dem Kern (ivhba:grenzLinie,
+ * ivhba:grenzLinie). Hier wird nur zugeordnet und gefiltert, nichts am Gebäude gemessen. LV95 (m).
  */
 
 export type Pt = readonly [number, number];
 export interface Strecke { von: Pt; nach: Pt }
-export interface GrenzLinie { teilstueck: number; von: Pt; nach: Pt; laenge: number; /** die Linie endet an einer Baulinie vor der Grenze (Wert = Abstand zur Baulinie) */ baulinie?: true }
+/** Linie des Kerns an einer Seite; `baulinie`: an einer Verkehrsbaulinie vor der Grenze gekappt. */
+export interface KernGrenzLinie { fokus: string; von: Pt; nach: Pt }
+/** teilstueck: ab 1; 0 bei einer gekappten Linie (ihr Ende liegt nicht auf der Grenze). */
+export interface GrenzLinie extends KernGrenzLinie { teilstueck: number; laenge: number }
 
 /** Koordinatenpaare aus LINESTRING / MULTILINESTRING (WKT, LV95) als Linienzüge. */
 export function baulinienAusWkt(wkts: readonly string[]): Pt[][] {
   return wkts.flatMap((w) => [...w.matchAll(/\(([^()]+)\)/g)].map((m) => m[1]!.split(',').map((p) => p.trim().split(/\s+/).map(Number)).filter((c) => c.length >= 2 && c.every(Number.isFinite)).map((c): Pt => [c[0]!, c[1]!])).filter((l) => l.length >= 2));
 }
 
-/** Schneidet die Linie eine Baulinie, endet sie am ersten Schnittpunkt vom Gebäude aus. */
-function anBaulinie(l: Strecke, baulinien: readonly (readonly Pt[])[]): Strecke | undefined {
-  let best: Pt | undefined, d = Infinity;
-  for (const z of baulinien) for (let i = 0; i + 1 < z.length; i++) {
-    const x = kreuzen(l, { von: z[i]!, nach: z[i + 1]! });
-    if (x) { const e = abstand(l.von, x); if (e > 0.01 && e < d) { d = e; best = x; } }
-  }
-  return best ? { von: l.von, nach: best } : undefined;
-}
-
-/** Teilstücke kürzer als dies (m) zeichnen keine Linie (Zacken im Kataster). */
-export const MIN_TEILSTUECK_M = 0.3;
-/** Eine Linie des Kerns gehört zu einem Teilstück, wenn ihr Endpunkt höchstens so weit (m) davon liegt. */
-export const AUF_GRENZE_M = 0.05;
 /** Aufeinanderfolgende Kanten gelten als ein Teilstück, wenn ihre Richtung um höchstens so viel (Grad) abweicht. */
 const GERADE_GRAD = 2;
 
@@ -83,42 +71,27 @@ export function teilstuecke(ring: readonly Pt[]): Strecke[] {
 }
 
 /**
- * Zu jedem Teilstück der Grenze, das noch keine Linie des Kerns hat (`kern`: Endpunkte seiner Grenzabstandslinien), die kürzeste
- * Verbindung von einer Fassade. `von` liegt am Gebäude, `nach` an der Grenze.
+ * Die Linien des Kerns je Teilstück der Grenze (Zuordnung über den Endpunkt), bei mehreren die kürzeste; gekappte Linien bleiben alle.
+ * Das Paket führt zur Linie keinen eigenen Wert: der Wert ist ihre Länge.
  */
-export function kuerzesteGrenzLinien(ring: readonly Pt[], fassaden: readonly Strecke[], kern: readonly Pt[], baulinien: readonly (readonly Pt[])[] = []): GrenzLinie[] {
+export function jeTeilstueck(ring: readonly Pt[], linien: readonly KernGrenzLinie[]): GrenzLinie[] {
+  const beste = new Map<number, GrenzLinie>();
   const aus: GrenzLinie[] = [];
-  for (const [i, t] of teilstuecke(ring).entries()) {
-    if (abstand(t.von, t.nach) < MIN_TEILSTUECK_M) continue;
-    if (kern.some((p) => abstand(p, naechsterPunkt(p, t)) <= AUF_GRENZE_M)) continue;
-    let best: Strecke | undefined, d = Infinity;
-    for (const f of fassaden) { const v = kuerzesteVerbindung(f, t); const e = abstand(v.von, v.nach); if (e < d) { d = e; best = v; } }
-    if (!best) continue;
-    const kappe = anBaulinie(best, baulinien);
-    aus.push(kappe ? { teilstueck: i + 1, von: kappe.von, nach: kappe.nach, laenge: abstand(kappe.von, kappe.nach), baulinie: true } : { teilstueck: i + 1, von: best.von, nach: best.nach, laenge: d });
+  for (const l of linien) {
+    const laenge = abstand(l.von, l.nach);
+    const i = teilstueckIndex(ring, l.nach, l.nach);
+    if (i < 0) { aus.push({ ...l, teilstueck: 0, laenge }); continue; }
+    const alt = beste.get(i);
+    if (!alt || laenge < alt.laenge) beste.set(i, { ...l, teilstueck: i + 1, laenge });
   }
-  return aus;
+  return [...beste.values(), ...aus].sort((a, b) => a.teilstueck - b.teilstueck);
 }
 
-/**
- * UI.4 (David 15.12.): zu jedem Teilstück der Grenze nur EINE Linie, die kürzeste. Von jeder Linie zählt der Endpunkt, der näher an der
- * Grenze liegt; liegt er bis `AUF_GRENZE_M` × 6 an einem Teilstück, gehört die Linie dazu. Linien, die an keinem Teilstück enden, bleiben.
- * Gibt die Indizes der Linien zurück, die bleiben.
- */
-export function eineJeGrenze(ring: readonly Pt[], linien: ReadonlyArray<{ von: Pt; nach: Pt; laenge: number }>): Set<number> {
-  const teile = teilstuecke(ring);
-  const bleiben = new Set<number>();
-  const besten = new Map<number, number>();
-  const dist = (p: Pt) => teile.map((t, i) => ({ i, d: abstand(p, naechsterPunkt(p, t)) })).sort((a, b) => a.d - b.d)[0];
-  linien.forEach((l, i) => {
-    const a = dist(l.von), b = dist(l.nach);
-    const e = a && b ? (a.d <= b.d ? a : b) : undefined;
-    if (!e || e.d > AUF_GRENZE_M * 6) { bleiben.add(i); return; }
-    const alt = besten.get(e.i);
-    if (alt === undefined || l.laenge < linien[alt]!.laenge) besten.set(e.i, i);
-  });
-  for (const i of besten.values()) bleiben.add(i);
-  return bleiben;
+/** David 16.12.: nur die Linien, deren Seite ein Urteil zum Grenzabstand hat. */
+export function mitUrteil(kern: readonly KernGrenzLinie[], urteile: ReadonlyArray<{ fokus: string; zustand?: string }>): KernGrenzLinie[] {
+  const seite = (f: string) => f.match(/\d+:seite:\d+$/)?.[0] ?? f;
+  const da = new Set(urteile.filter((u) => !u.zustand).map((u) => seite(u.fokus)));
+  return kern.filter((l) => da.has(seite(l.fokus)));
 }
 
 /** UI.4: liegt der Punkt in der Parzelle oder höchstens `tol` m davon entfernt? */
@@ -144,4 +117,34 @@ export function teilstueckIndex(ring: readonly Pt[], von: Pt, nach: Pt, tol = 0.
   const a = nah(von), b = nah(nach);
   const e = a && b ? (a.d <= b.d ? a : b) : undefined;
   return e && e.d <= tol ? e.i : -1;
+}
+
+/** Der Kern urteilt «eingehalten», seine kürzeste Linie liegt aber unter dem min (z. B. Vordach an einer Seite ohne Urteil). */
+export const unbeurteilt = (laenge: number, u: { ok: boolean; soll?: number; op?: 'max' | 'min' }): boolean => u.ok && u.op !== 'max' && u.soll !== undefined && laenge < u.soll - 0.005;
+
+export interface GrenzZeile { /** gesetzt, wenn `laenge` nicht beurteilt ist: der Wert des Urteils an dieser Grenze */ beurteilt?: number; /** Grenzteilstück (ab 0), für den Klick auf die Zeile */ teil: number; name: string; laenge: number; ok: boolean; soll?: number; op?: 'max' | 'min'; /** fokus-Endung der Seite der kürzesten Linie, z. B. «1:seite:4» */ seite?: string; seiten: string[] }
+
+/** UI.4: je Grenze (Teilstück mit Urteil des Kerns) eine Zeile: kürzester Abstand, min und Urteil aller zugehörigen Linien (auch Ecken). Grenzen ohne Linie des Kerns bis zur Grenze (hinter einer Verkehrsbaulinie) fallen weg. */
+export function grenzZeilen(
+  ring: readonly Pt[], kern: readonly KernGrenzLinie[],
+  linien: ReadonlyArray<{ fokus: string; von: Pt; nach: Pt; laenge: number; ok: boolean; soll?: number; op?: 'max' | 'min'; zustand?: string }>,
+): GrenzZeile[] {
+  const teile = teilstuecke(ring);
+  const zu = linien.map((l) => (l.zustand ? -1 : teilstueckIndex(ring, l.von, l.nach)));
+  const mitte = ring.slice(0, -1).reduce((a, p) => [a[0] + p[0] / (ring.length - 1), a[1] + p[1] / (ring.length - 1)] as Pt, [0, 0] as Pt);
+  const namen = ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'];
+  const aus = jeTeilstueck(ring, mitUrteil(kern, linien)).flatMap((g): GrenzZeile[] => {
+    const i = g.teilstueck - 1;
+    const dazu = linien.filter((_, n) => zu[n] === i).sort((x, y) => x.laenge - y.laenge);
+    if (!dazu.length || !teile[i]) return [];
+    const m: Pt = [(teile[i]!.von[0] + teile[i]!.nach[0]) / 2, (teile[i]!.von[1] + teile[i]!.nach[1]) / 2];
+    const w = (Math.atan2(m[0] - mitte[0], m[1] - mitte[1]) * 180) / Math.PI;
+    const seiten = dazu.flatMap((l) => l.fokus.match(/\d+:seite:\d+$/)?.[0] ?? []);
+    const k = dazu[0]!;
+    // der Wert des lotrechten Urteils; die kürzeste Linie des Kerns nur, wo sie das Urteil umkehren würde
+    const laenge = unbeurteilt(g.laenge, k) ? g.laenge : k.laenge;
+    return [{ name: namen[((Math.round(w / 45) % 8) + 8) % 8]!, laenge, ok: dazu.every((l) => l.ok), ...(k.soll !== undefined ? { soll: k.soll } : {}), ...(k.op ? { op: k.op } : {}), ...(seiten[0] ? { seite: seiten[0] } : {}), seiten, teil: i, ...(unbeurteilt(laenge, k) ? { beurteilt: k.laenge } : {}) }];
+  });
+  // gleiche Himmelsrichtung mehrfach: nummerieren
+  return aus.map((z, i) => (aus.filter((x) => x.name === z.name).length > 1 ? { ...z, name: `${z.name} ${aus.slice(0, i + 1).filter((x) => x.name === z.name).length}` } : z));
 }

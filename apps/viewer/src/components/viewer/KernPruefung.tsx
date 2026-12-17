@@ -25,6 +25,7 @@ import { alsPruefergebnis, useKernLauf } from '@/lib/baurecht-kern/paket';
 import { umgebungLeeren, umgebungNachladen, zeichneUmgebung, type UmgebungDaten } from '@/lib/baurecht-kern/umgebungAnzeige';
 import { vorlauf, NUR_ERSTE_ZONE, type Vorlauf } from '@/lib/baurecht-kern/einKlick';
 import { AtlasIvhbError } from '@/lib/atlas/ivhbApi';
+import { anmeldenImFenster } from '@/lib/atlas/auth';
 import { create } from 'zustand';
 import { Check } from '@/icons';
 import { Scale } from 'lucide-react';
@@ -43,11 +44,11 @@ function kontextAusDatei(text: string): { kontext: KontextDaten; terrain?: strin
 function klartext(err: unknown, variante?: Variante): string {
   if (err instanceof AtlasIvhbError) {
     const grund: Partial<Record<AtlasIvhbError['kind'], string>> = {
-      unauthorized: 'Atlas lehnt ab: der Relay dieses Viewers hat keinen gültigen Schlüssel (ATLAS_IVHB_API_KEY).',
+      unauthorized: 'Für die Zone aus Atlas bitte anmelden.',
       timeout: 'Atlas hat nicht rechtzeitig geantwortet. In einer Minute nochmals versuchen.',
       network: 'Der Relay für Atlas ist nicht erreichbar (läuft der Viewer über den Dev-Server?).',
       upstream: err.status === 429
-        ? `Atlas meldet das Abfragelimit (HTTP 429; höchstens 10 Anfragen pro Minute, das Konto teilen mehrere)${err.versuche ? `, auch nach ${err.versuche} Versuchen` : ''}. Später nochmals prüfen.`
+        ? `Atlas meldet das Abfragelimit (HTTP 429; höchstens 8 Anfragen pro Minute, Konto mit Liane geteilt)${err.versuche ? `, auch nach ${err.versuche} Versuchen` : ''}. Später nochmals prüfen.`
         : `Atlas hat mit einem Fehler geantwortet (HTTP ${err.status ?? '?'}).`,
       'invalid-response': 'Die Antwort von Atlas liess sich nicht lesen.',
     };
@@ -59,16 +60,18 @@ function klartext(err: unknown, variante?: Variante): string {
 /** TS.V11: Stand des Ein-Klick-Laufs; die Knöpfe sitzen im Ribbon, das Baurecht-Panel zeigt Stand, Fehler und Ergebnis (UI.1). */
 export const useEinKlick = create<{
   laeuft?: Variante; schritt?: string; fehler?: string;
+  /** ATL.5: der Lauf scheiterte an der Atlas-Anmeldung; der Knopf «Mit Atlas anmelden» wiederholt ihn */
+  anmelden?: { wahl: Variante | 'auto'; egrid?: string };
   /** ALT.1: der letzte Vorlauf (Parzelle, Zone, bei B das Soll), für die Knöpfe unter «Für Tests» */
   vorlauf?: Vorlauf;
-  setze: (s: { laeuft?: Variante; schritt?: string; fehler?: string; vorlauf?: Vorlauf }) => void;
+  setze: (s: Partial<{ laeuft: Variante; schritt: string; fehler: string; vorlauf: Vorlauf; anmelden: { wahl: Variante | 'auto'; egrid?: string } }>) => void;
   /** TS.V11b: belegt den Lauf in einem Schritt (Prüfen und Setzen ohne Lücke); false, wenn schon einer läuft. */
   belege: (v: Variante) => boolean;
 }>((set, get) => ({
   setze: (s) => set(s),
   belege: (v) => {
     if (get().laeuft) return false;
-    set({ laeuft: v, schritt: 'Modell wird geprüft …', fehler: undefined });
+    set({ laeuft: v, schritt: 'Modell wird geprüft …', fehler: undefined, anmelden: undefined });
     return true;
   },
 }));
@@ -154,6 +157,11 @@ export async function kernAufLauf(variante: Variante, v: Vorlauf | undefined, t0
   const terrainMit = terrain && (async (u: string[]) => (umg.tin = await terrain(u)));
   const nachbarnMit = nachbarn && (async (u: string[]) => { const a = await nachbarn(u); umg.gebaeude = a.avGebaeude; umg.ersetzt = a.ersetzt?.map((g) => g.umriss); return a; });
   const e = await pruefeImWorker(bytes, kontext, terrainMit, undefined, nachbarnMit);
+  // David 17.12.: der Gewässerraum wird nicht gezeigt (Panel, 3D, Atlas), die Gewässerabstandslinie reicht; der Kern rechnet unverändert
+  const ohneRaum = <T,>(l: T[]) => l.filter((x) => (x as { mass?: string }).mass !== 'gewaesserraumUeberschneidung');
+  e.paket = { ...e.paket, urteile: ohneRaum(e.paket.urteile), r3: ohneRaum(e.paket.r3), hinweise: ohneRaum(e.paket.hinweise), zustaende: ohneRaum(e.paket.zustaende) };
+  const sperr = (art: string) => e.darstellung?.anzeige?.flaechen.filter((f) => f.art === art).flatMap((f) => f.ringe.map((r) => r.map((x): [number, number] => [x[0], x[1]]))) ?? [];
+  umg.sperrflaechen = { waldabstandslinien: sperr('wald'), gewaesserabstandslinien: sperr('gewaesser') };
   const anzeige = await zeichneUmgebung(wahl.modelId, umg);
   hinweise.push(...anzeige);
   if (e.geo3dSha256) hinweise.push(`geo3d.ttl sha256 ${e.geo3dSha256.slice(0, 16)}`);
@@ -215,9 +223,23 @@ export async function pruefeEinKlick(wahl: Variante | 'auto', o: { egrid?: strin
     setze({ laeuft: undefined, schritt: undefined });
     oeffnePruefergebnis();
   } catch (err) {
-    setze({ laeuft: undefined, schritt: undefined, fehler: klartext(err, variante) });
+    setze({ laeuft: undefined, schritt: undefined, fehler: klartext(err, variante),
+      ...(err instanceof AtlasIvhbError && err.kind === 'unauthorized' ? { anmelden: { wahl, egrid: o.egrid } } : {}) });
     oeffnePruefergebnis();
   }
+}
+
+/** ATL.5: login in its own window (call directly in the click: popup blocker), then the same run again with the person's login. */
+export async function anmeldenUndPruefen(anmeldung = anmeldenImFenster): Promise<void> {
+  const wunsch = useEinKlick.getState().anmelden;
+  if (!wunsch) return;
+  try {
+    await anmeldung();
+  } catch (err) {
+    useEinKlick.getState().setze({ fehler: klartext(err) });
+    return;
+  }
+  await pruefeEinKlick(wunsch.wahl, { egrid: wunsch.egrid });
 }
 
 /** UI.1: whether the last run was made on the loaded model. */
@@ -270,6 +292,24 @@ export function PruefenKnopf() {
 const mitTestbereich = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('fuertests');
 
 /** `fuerTests`: was das Panel zusätzlich in «Für Tests» stellt (Pakete des Prüfdienstes, Einfärben, Terrainlinien). */
+/** David 16.12.: «Prüfen» und «Neu prüfen» stehen oben in der Kopfzeile des Panels. */
+export function PruefenKnoepfe() {
+  const lauf = useKernLauf((s) => s.lauf);
+  const laeuft = useEinKlick((s) => s.laeuft);
+  return (
+    <>
+      <Button type="button" size="sm" className="h-7 px-3 text-xs" disabled={!!laeuft} onClick={() => void pruefen()} data-testid="fenster-pruefen" title={PRUEFEN_TOOLTIP}>
+        {laeuft ? 'Prüft …' : 'Prüfen'}
+      </Button>
+      {lauf && !laeuft && (
+        <button type="button" className="text-xs text-primary underline underline-offset-2" onClick={() => void pruefen({ neu: true })} data-testid="fenster-neu-pruefen">
+          Neu prüfen
+        </button>
+      )}
+    </>
+  );
+}
+
 export function KernPruefungBlock({ fuerTests }: { fuerTests?: ReactNode }) {
   const [messgraph, setMessgraph] = useState<{ name: string; text: string }>();
   const [kontextDatei, setKontextDatei] = useState<{ name: string; text: string }>();
@@ -279,7 +319,7 @@ export function KernPruefungBlock({ fuerTests }: { fuerTests?: ReactNode }) {
   const [testFehler, setTestFehler] = useState<string>();
   useOntologie();   // HOST.2: die Knöpfe unter «Für Tests» kennen das Soll erst mit den geladenen Zonendateien
   const lauf = useKernLauf((s) => s.lauf);
-  const { laeuft: einKlickLaeuft, schritt, fehler, vorlauf: letzterVorlauf } = useEinKlick();
+  const { laeuft: einKlickLaeuft, schritt, fehler, anmelden, vorlauf: letzterVorlauf } = useEinKlick();
   const laeuft = testLaeuft ?? einKlickLaeuft;
 
   const soll = (v: Variante) => (letzterVorlauf ? sollFuer(letzterVorlauf.kontext.zone, v, letzterVorlauf.sollB)
@@ -306,19 +346,14 @@ export function KernPruefungBlock({ fuerTests }: { fuerTests?: ReactNode }) {
   const u = lauf?.paket.urteile ?? [];
   return (
     <div className="text-xs" data-testid="kern-pruefung">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" className="h-7 px-3 text-xs" disabled={!!laeuft} onClick={() => void pruefen()} data-testid="fenster-pruefen" title={PRUEFEN_TOOLTIP}>
-          {laeuft ? 'Prüft …' : 'Prüfen'}
-        </Button>
-        {lauf && !laeuft && (
-          <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => void pruefen({ neu: true })} data-testid="fenster-neu-pruefen">
-            Neu prüfen
-          </button>
-        )}
-      </div>
       {!lauf && !schritt && !fehler && <p className="text-muted-foreground">Noch keine Prüfung: «Prüfen» klicken.</p>}
       {schritt && <p className="font-medium" data-testid="kern-schritt">{einKlickLaeuft === 'B' ? 'Mit Atlas: ' : ''}{schritt}</p>}
       {fehler && <p className="text-red-600" data-testid="kern-fehler">{fehler}</p>}
+      {anmelden && !einKlickLaeuft && (
+        <Button type="button" size="sm" className="mt-1 h-7 px-3 text-xs" onClick={() => void anmeldenUndPruefen()} data-testid="kern-atlas-anmelden">
+          Mit Atlas anmelden
+        </Button>
+      )}
       {/* TS.B51b: B prüft bei mehreren Zonen nur die erste; das steht hier sichtbar, nicht nur in «Für Tests». UI.1: die
           Prüfgrundlage und die Zahlen stehen einmal, im Kopf des Ergebnisses (PaketUebersicht). */}
       {lauf && !schritt && lauf.hinweise.filter((h) => h.startsWith(NUR_ERSTE_ZONE)).map((h) => (

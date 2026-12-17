@@ -26,7 +26,7 @@ export function BaurechtAbout() {
   return (
     <div className="space-y-3">
       <div className="border-b pb-2 text-center">
-        <h3 className="text-xl font-bold">Baurechtsprüfung</h3>
+        <h3 className="text-xl font-bold">ivhb-check.ch</h3>
         <p className="mt-0.5 text-xs text-muted-foreground">Viewer {__APP_VERSION__} &middot; Ontologie {ONTOLOGIE_VERSION}</p>
         <p className="mt-1 text-xs text-muted-foreground">Liane Keller, David Müller &ndash; MSc VDC, FHNW, HS 2026</p>
       </div>

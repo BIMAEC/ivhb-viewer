@@ -191,6 +191,16 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     gesehen.add(k); quads.push(df.quad(s, p, o));
   };
   const hat = (s: Term, p: Term, o: Term) => gesehen.has(schl(s) + '\u0000' + schl(p) + '\u0000' + schl(o));
+  // HZU.1: Hinweis der Messung mit Zuordnung zu Prüfgrössen (Anzeige), wie der Regellauf sie an die Hinweise der Regeln hängt
+  let hzn = 0;
+  const hinweisZu = (s: Term, text: string, zu: string[]) => {
+    const t = L(text);
+    if (hat(s, N(IVHBA + 'hinweis'), t)) return;
+    add(s, N(IVHBA + 'hinweis'), t);
+    const n = N(`urn:hinweiszu:m:${hzn++}`);
+    add(n, N(IVHBA + 'hinweisFokus'), s); add(n, N(IVHBA + 'hinweisText'), t);
+    for (const z of zu) add(n, N(IVHBA + 'hinweisZu'), N(IVHB + z));
+  };
   const D = (x: number) => L(dec(x), XSD + 'decimal');
   const B = (b: boolean) => L(String(b), XSD + 'boolean');
   const lauf = N(MS + 'lauf_sparql_' + e.modell);
@@ -256,6 +266,9 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     zz('lichteHoehe', wert(N(s(x, 'r')!), IVHB + 'lichteHoehe', x.h, undefined, { maximum: x.hmax as number | null }));
     zz('lichteHoeheHalbeFlaeche', wert(N(s(x, 'r')!), IVHB + 'lichteHoeheHalbeFlaeche', x.hh));
     zz('raumUnterDecke', wert(N(s(x, 'r')!), IVHBA + 'raumUnterDecke', x.ud));   // RH.1: Raumkörper endet unter der Decke (nur über der Toleranz)
+    // H1: Decke nicht überall gefunden: nur die Untergrenze (Rechnen_LichteHoeheUntergrenze vergleicht sie mit dem Grenzwert)
+    zz('lichteHoeheMindestens', wert(N(s(x, 'r')!), IVHBA + 'lichteHoeheMindestens', x.hu));
+    zz('lichteHoeheHalbeFlaecheMindestens', wert(N(s(x, 'r')!), IVHBA + 'lichteHoeheHalbeFlaecheMindestens', x.hhu));
   }
   interface Koerper { nr: number; quelle: string | null; daecher: string[]; zb: string; ab: string | null; sd: string | null; dn: number | string | null }
   const koerper = new Map<string, Koerper>();
@@ -269,6 +282,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   const gesamt = nachK(R.gesamt, (x) => x.h), laenge = nachK(R.laenge, (x) => x.h), breite = nachK(R.breite, (x) => x.h);
   const gesamtlaenge = nachK(R.gesamtlaenge, (x) => x.h);   // nur Baukörper einer Gruppe zusammengebauter
   const gewaesserraum = nachK(R.gewaesserraum, (x) => x.h);   // ERS.2: nur wo ein Gewässerraum in den Daten liegt
+  const gewaesserraumFlaeche = nachK(R.gewaesserraum, (x) => x.flaeche);
   const fassade = nachK(R.fassade.filter((x) => x.art === 'traufseitig'), (x) => x.h1mm);
   const knie = nachK(R.kniestock, (x) => x) as Map<string, Zeile>;
   const grundfl = nachK(R.grundfl, (x) => x.h), ueberragen = nachK(R.ueberragen, (x) => x.h);
@@ -331,7 +345,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   const zuMass = (art: string, mass: string) => [...new Set([...e.onto.match(null, N(IVHBA + art), N(mass))].map((q) => q.subject.value))];
   // Je Überschreitung (ivhb:ueberschreitungVon) ihr Seitenmass und dessen Linien
   const ueberschreitungen = [...e.onto.match(null, N(IVHB + 'ueberschreitungVon'), null)].map((q) => [q.object.value, zuMass('linieVon', q.subject.value)] as const);
-  const linienJeMass = Object.entries({ ...ONTO_ABFRAGEN, ...ONTO_ABFRAGEN_TS }).filter(([k]) => k !== 'kniestock').flatMap(([k, mass]) => linienEigenschaften.filter(([, m]) => m === IVHB + mass)
+  const linienJeMass = Object.entries({ ...ONTO_ABFRAGEN, ...ONTO_ABFRAGEN_TS }).filter(([k]) => k !== 'kniestock' && k !== 'ugausragung').flatMap(([k, mass]) => linienEigenschaften.filter(([, m]) => m === IVHB + mass)
     .map(([p]) => [p, new Map(R[k].filter((z) => z.linie !== null && z.linie !== undefined).map((z) => [String(z.k), String(z.linie)]))] as const));
   const direkt = e.direkt ?? e.funktionen;
   const ruf = async (name: string, ...a: unknown[]): Promise<Wert | undefined> => {
@@ -411,6 +425,11 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       zz('Anbaute', k.ab === 'true');
     }
     for (const [p, l] of linienJeMass) if (l.has(kiri)) add(sk, N(p), L(l.get(kiri)!, GEO + 'wktLiteral'));
+    // LEN.2: das Rechteck der Gebäudelänge und -breite; das der Gesamtlänge nur am ersten Baukörper der Gruppe (Spalte ?flaeche)
+    for (const [k, mass] of [['laenge', 'gebaeudeLaenge'], ['gesamtlaenge', 'gesamtLaenge']] as const) {
+      const fl = R[k].find((z) => String(z.k) === kiri)?.flaeche;
+      if (fl) for (const p of zuMass('flaecheVon', IVHB + mass)) add(sk, N(p), L(String(fl), GEO + 'wktLiteral'));
+    }
     if (k.dn !== null) for (const p of zuMass('elementVon', IVHB + 'dachNeigung')) for (const d of objekte(kiri, G3 + 'dach')) add(sk, N(p), d);
     // Dachregel (IDS 09): trägt kein gezähltes Dachelement LoadBearing = wahr (Pset_SlabCommon), zählen alle; der Hinweis
     //   nennt sie (Text wie ivhba:hinweis an ivhb:Dachkonstruktion) und einen eigenen Satz, in dem LoadBearing stattdessen steht
@@ -419,8 +438,8 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       const name = (e: Term) => `${objekte(e, RDFS + 'label')[0]?.value ?? 'ohne Name'} (${e.value})`;
       const saetze = [...new Set(dach.flatMap((e) => [...store.match(e, null, null)].map((q) => q.predicate.value)
         .filter((p) => p.startsWith(IFCP) && p.endsWith('.LoadBearing')).map((p) => decodeURIComponent(p.slice(IFCP.length, -'.LoadBearing'.length)))))].sort();
-      add(sk, N(IVHBA + 'hinweis'), L(`Kein Dachelement mit LoadBearing = wahr: alle Dachelemente zählen zur Dachkonstruktion: ${dach.map(name).sort().join(', ')}`
-        + (saetze.length ? `. LoadBearing in ${saetze.join(', ')} gefunden, erwartet in Pset_SlabCommon` : '')));
+      hinweisZu(sk, `Kein Dachelement mit LoadBearing = wahr: alle Dachelemente zählen zur Dachkonstruktion: ${dach.map(name).sort().join(', ')}`
+        + (saetze.length ? `. LoadBearing in ${saetze.join(', ')} gefunden, erwartet in Pset_SlabCommon` : ''), ['gesamtHoehe', 'fassadenHoehe']);
     }
     const w = (m: unknown) => m as number | null | undefined;
     zz('fassadenHoehe', wert(sk, IVHB + 'fassadenHoehe', w(fassade.get(kiri)), undefined, extra));
@@ -429,6 +448,13 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
     zz('gebaeudeBreite', wert(sk, IVHB + 'gebaeudeBreite', w(breite.get(kiri)), undefined, extra));
     if (gesamtlaenge.has(kiri)) zz('gesamtLaenge', wert(sk, IVHB + 'gesamtLaenge', w(gesamtlaenge.get(kiri)), undefined, extra));
     if (gewaesserraum.has(kiri)) zz('gewaesserraumUeberschneidung', wert(sk, IVHB + 'gewaesserraumUeberschneidung', w(gewaesserraum.get(kiri)), UNIT + 'M2', extra));
+    // TF.3: die Fläche im Gewässerraum als Messfläche am Gebäude (Anzeige im 3D), nur wenn sie grösser als 0 ist
+    for (const p of zuMass('flaecheVon', IVHBA + 'grenzUeberschreitung')) for (const o of objekte(kiri, p)) add(sk, N(p), o);   // TF.3: Fläche ausserhalb der Parzelle
+    // BL.2: Teil des Grundrisses in der nicht bebaubaren Fläche (Baulinie, Wald-, Gewässerabstandslinie), nur Anzeige
+    for (const m of ['baulinienUeberschreitung', 'waldabstandslinienUeberschreitung', 'gewaesserabstandslinienUeberschreitung'])
+      for (const p of zuMass('flaecheVon', IVHB + m)) for (const o of objekte(kiri, p)) add(sk, N(p), o);
+    const grf = gewaesserraumFlaeche.get(kiri);
+    if (Number(gewaesserraum.get(kiri)) > 0 && grf && !String(grf).includes('EMPTY')) for (const p of zuMass('flaecheVon', IVHB + 'gewaesserraumUeberschneidung')) add(sk, N(p), L(String(grf), GEO + 'wktLiteral'));
     zz('grundflaeche', wert(sk, IVHB + 'grundflaeche', w(grundfl.get(kiri)), UNIT + 'M2', extra));
     zz('terrainUeberragen', wert(sk, IVHB + 'terrainUeberragen', w(ueberragen.get(kiri)), undefined, extra));
     const fr = first.get(kiri);
@@ -462,9 +488,10 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       zz('anliegend', x.an === 'true');
       add(si, N(GEO + 'asWKT'), L(String(x.sw), GEO + 'wktLiteral'));
       for (const p of linienNamen) for (const o of objekte(si, p)) add(si, N(p), o);
+      for (const o of objekte(si, IVHBA + 'grenzUeberschreitung')) add(si, N(IVHBA + 'grenzUeberschreitung'), D(Number(o.value)));   // TF.3: Anzeige
       for (const p of zuMass('flaecheVon', IVHB + 'dachaufbautenAnteil')) for (const o of objekte(si, p)) add(si, N(p), o);
       // gezählte und nach Name ausgenommene Wände der Dachaufbauten (Hinweis_DachaufbautenWaende)
-      for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen', IVHBA + 'vorsprungElement'])   // KOR.4: dazu die Elemente der Vorsprünge, die ganz zählen
+      for (const p of [IVHBA + 'dachaufbauWand', IVHBA + 'dachaufbauAusgenommen', IVHBA + 'dachaufbauPruefen', IVHBA + 'vorsprungElement'])   // KOR.4: dazu die Elemente der Vorsprünge, die ganz zählen
         for (const o of objekte(si, p)) { add(si, N(p), o); for (const l of objekte(o, RDFS + 'label')) add(o, N(RDFS + 'label'), l); }
       zz('fassadenHoeheSeite', wert(si, IVHB + 'fassadenHoehe', x.h, undefined, sx));
       for (const a of absturz.get(si.value) ?? []) {
@@ -568,7 +595,7 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       const li = knie.get(kiri)!.linie;
       if (li) for (const lp of zuMass('linieVon', IVHB + 'kniestockHoehe')) add(N(gs), N(lp), L(String(li), GEO + 'wktLiteral'));   // am Geschoss wie der Wert
       // Grenze an ivhb:kniestockHoehe: ab Oberkante Platte, Bodenaufbau nicht abgezogen; Hinweis an jedem Messwert
-      add(sk, N(IVHBA + 'hinweis'), L('Kniestock ab Oberkante Platte gemessen; § 275 Abs. 5 PBG misst ab Rohbau, Bodenaufbau nicht abgezogen'));
+      hinweisZu(sk, 'Kniestock ab Oberkante Platte gemessen; § 275 Abs. 5 PBG misst ab Rohbau, Bodenaufbau nicht abgezogen', ['dachgeschossZahl', 'dachUndAttikageschossZahl']);
     }
   }
   // AV-Gebäude über die Klasse statt über den Namen urn:avgebaeude:<i> (mit EGID heissen sie urn:egid:<EGID>)
@@ -607,9 +634,14 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   for (const x of R.ugausragung) {
     zz('ugAusragungMittel', wert(N(s(x, 'st')!), IVHB + 'ugAusragungMittel', x.h));
     zz('ugAusragungMaximum', wert(N(s(x, 'st')!), IVHB + 'ugAusragungMaximum', x.hmax));
+    // UGV.1: die Linien am Geschoss als Hilfsangabe (ohne Linie, wo der Boden darüber nirgends über dem Terrain liegt); als Messlinie
+    //   (ivhba:ugAusragungMesslinie) setzt sie erst die Regel Anzeige_UntergeschossEinstufung, nur am Untergeschoss oder am betroffenen Geschoss
+    if (x.linie && !String(x.linie).includes('EMPTY')) add(N(s(x, 'st')!), N(IVHBA + 'ugAusragungLinien'), L(String(x.linie), GEO + 'wktLiteral'));
   }
   for (const x of R.ruecksprung) {
     zz('ruecksprungTraufseiten', wert(N(s(x, 'st')!), IVHB + 'ruecksprungTraufseiten', x.h));
+    if (x.linie && !String(x.linie).includes('EMPTY'))   // ATT.1: Messlinie des Rücksprungs am Geschoss (Anzeige)
+      for (const lp of zuMass('linieVon', IVHB + 'ruecksprungTraufseiten')) add(N(s(x, 'st')!), N(lp), L(String(x.linie), GEO + 'wktLiteral'));
     zz('geschossHoeheBisDach', wert(N(s(x, 'st')!), IVHB + 'geschossHoeheBisDach', x.hg));
     if (x.fl !== null && x.fl !== undefined) { add(N(s(x, 'st')!), N(IVHB + 'flachdachDarunter'), B(x.fl === 'true')); zz('flachdachDarunter', 1); }
   }
@@ -652,7 +684,22 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       if (v !== null && v !== undefined) add(t, N(IVHBA + p), L(String(v) === 'true' || Number(v) === 1 ? 'true' : 'false', XSD + 'boolean'));
     }
     zz('ueberdeckteTeile', 1);
+    // TF.3: ein Teil ausserhalb des Umrisses liegt vor der nächsten Seite seines Gebäudes (Anzeige: Begründung des Vorsprungs)
+    if (x.in !== null && x.in !== undefined && !(String(x.in) === 'true' || Number(x.in) === 1)) {
+      let best: [number, Term] | undefined;
+      for (const q of quads) if (q.predicate.value === IVHB + 'seiteVon' && q.object.value === s(x, 'b')) {
+        const sw = quads.find((y) => y.subject.value === q.subject.value && y.predicate.value === GEO + 'asWKT')?.object.value;
+        if (!sw) continue;
+        const d = Number(funktionen.abstand2D(String(x.p), sw));
+        if (d === d && (!best || d < best[0])) best = [d, q.subject];
+      }
+      if (best) add(t, N(IVHBA + 'teilVorSeite'), best[1]);
+    }
   }
+  // TF.3: Anzeige an der Parzelle: nicht bebaubare Fläche hinter jeder Wald- und Gewässerabstandslinie, und die Linie selbst
+  for (const pz of [...store.match(null, N(RDF + 'type'), N(IVHBA + 'AVParzelle'))].map((q) => q.subject))
+    for (const m of ['waldabstandslinienUeberschreitung', 'gewaesserabstandslinienUeberschreitung'])
+      for (const p of [...zuMass('flaecheVon', IVHB + m), ...zuMass('linieVon', IVHB + m)]) for (const o of objekte(pz as Term, p)) add(pz as Term, N(p), o);
   for (const x of R.gruen) {
     zz('anrechenbareGruenflaeche', wert(N(s(x, 'pz')!), IVHB + 'anrechenbareGruenflaeche', x.g, UNIT + 'M2'));
     for (const p of zuMass('flaecheVon', IVHB + 'anrechenbareGruenflaeche')) for (const o of objekte(s(x, 'pz')!, p)) add(N(s(x, 'pz')!), N(p), o);
@@ -678,9 +725,12 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   }
   z.avBodenflaechen = subjekte(RDF + 'type', N(IVHBA + 'Bodenflaeche')).length;
   const seitenDa = new Set([...seiten.values()].flat().map((x) => s(x, 's')!));
+  const glasDa = new Set<string>();
   for (const x of R.fenster) {
     const fi = N(s(x, 'f')!);
-    if (!hat(fi, N(RDF + 'type'), N(IFC43 + 'IfcWindow'))) {
+    if (x.glas) {   // CW.1: Glasteil einer Vorhangfassade, kein IfcWindow; die Fläche einmal je Glasteil
+      if (x.a !== null && x.a !== undefined && !glasDa.has(fi.value)) { glasDa.add(fi.value); zz('fensterflaeche', wert(fi, IVHB + 'fensterflaeche', x.a, UNIT + 'M2')); }
+    } else if (!hat(fi, N(RDF + 'type'), N(IFC43 + 'IfcWindow'))) {
       add(fi, N(RDF + 'type'), N(IFC43 + 'IfcWindow'));
       zz('fensterflaeche', wert(fi, IVHB + 'fensterflaeche', x.a, UNIT + 'M2'));
     }
@@ -691,6 +741,13 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
       if (x.rl) add(ri, N(RDFS + 'label'), L(String(x.rl)));
       if (x.rn) add(ri, N(IVHB + 'raumName'), L(String(x.rn)));
     }
+  }
+  // CW.1: Vorhangfassade mit Platten, von denen keine ein Material trägt: Glas nicht erkennbar (ivhba:glasNichtErkennbar am Gebäude)
+  for (const cw of subjekte(RDF + 'type', N(IVHBA + 'Vorhangfassade'))) {
+    const platten = objekte(cw, BOT + 'hasSubElement').filter((t) => objekte(t, 'https://w3id.org/ivhb/ifcp/ifcKlasse').some((k) => k.value === 'IfcPlate'));
+    if (!platten.length || platten.some((t) => objekte(t, 'https://w3id.org/ivhb/ifcp/Material').length)) continue;
+    for (const st of subjekte(BOT + 'containsElement', cw)) for (const g of subjekte(BOT + 'hasStorey', st))
+      if (!hat(g, N(IVHBA + 'glasNichtErkennbar'), B(true))) { add(g, N(IVHBA + 'glasNichtErkennbar'), B(true)); zz('glasNichtErkennbar', 1); }
   }
   // Türen an einer Seite (ivhb:anSeite, wie die Fenster): Öffnungen der Unterniveaubaute (§ 269 PBG, Einstufen_Abstandsfrei)
   for (const d of subjekte(RDF + 'type', N(IVHBA + 'Tuer'))) {

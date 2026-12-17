@@ -50,7 +50,8 @@ export function ohneFundstelle(rg: readonly PaketRechtsgrundlage[], fundstellen:
   return rg.filter((r) => r.art !== 'begruendung' || !f.has(n(r.text)));
 }
 export interface PaketGrund { fokus: string; grund: string }
-export interface PaketHinweis { fokus: string; text: string }
+/** zu (HZU.1): die Prüfgrössen, bei denen der Hinweis steht; ohne zu ein allgemeiner Hinweis. */
+export interface PaketHinweis { fokus: string; text: string; zu?: string[]; elemente?: { id: string; name: string }[]; details?: string[] }
 /** NZ.1: from za-messwerte.mjs; `grund` is not in the package yet (ZB.1 point 3), the viewer then shows the definition. */
 export interface PaketZustand { zustand: 'nichtGeregelt' | 'nichtAnwendbar' | 'keineLinie'; fokus: string; mass: string; grund?: string }
 export type PaketFokus =

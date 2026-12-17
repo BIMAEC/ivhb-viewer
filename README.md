@@ -1,9 +1,9 @@
-# IVHB-Prüfviewer
+# IVHB-Prüfviewer (ivhb-check.ch)
 
 Prototyp aus der Masterarbeit MSc Virtual Design and Construction (FHNW, HS 2026): Baurechtsprüfung eines IFC-Modells
 mit der «IVHB Grundontologie für IFC-Prüfung + Erweiterungen Kanton Zürich».
 
-**Viewer öffnen:** https://ivhb-check.ch/ (Prototyp, Stand 17.12.2026)
+**Viewer öffnen:** https://ivhb-check.ch/ (Prototyp, Stand 17.12.2026, Mittag)
 
 ## Inhalt
 | Was | Wo |
@@ -14,7 +14,7 @@ mit der «IVHB Grundontologie für IFC-Prüfung + Erweiterungen Kanton Zürich»
 | Prüfkern (TypeScript) | `pakete/baurecht/` |
 | Ontologie und Gemeinde-Zonen | https://w3id.org/ivhb |
 
-Beispielmodelle werden ergänzt.
+Zwei Demomodelle (A: Satteldach, B: Attika) stehen auf dem Startbildschirm; Dateien in `apps/viewer/public/demo/`.
 
 ## Was der Prototyp kann
 - **Prüfen A** (Zonendateien aus der Ontologie) läuft vollständig im Browser.

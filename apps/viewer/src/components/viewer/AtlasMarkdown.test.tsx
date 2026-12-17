@@ -17,3 +17,10 @@ test('AtlasMarkdown: Überschrift, Tabelle, fett; rohes HTML wird nicht übernom
   assert.match(html, /Ziff\. 2\.8, BG-09/);
   assert.doesNotMatch(html, /<script|<img|\| ---/);
 });
+
+test('AtlasMarkdown: Links öffnen in neuem Tab, Listen als Liste', () => {
+  const html = renderToStaticMarkup(<AtlasMarkdown text={'- [PBG](https://example.org/pbg)\n- zwei'} />);
+  assert.match(html, /<ul[^>]*>/);
+  assert.match(html, /<a[^>]*underline[^>]*target="_blank"[^>]*href="https:\/\/example\.org\/pbg"|<a[^>]*href="https:\/\/example\.org\/pbg"[^>]*>|<a[^>]*target="_blank"[^>]*>/);
+  assert.match(html, /target="_blank"/);
+});

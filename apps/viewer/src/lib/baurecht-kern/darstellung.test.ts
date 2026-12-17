@@ -4,7 +4,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { darstellungAusQuads, linieAusWkt, ringeAusFlaeche } from './darstellung';
+import { darstellungAusQuads, fassadenName, linieAusWkt, ringeAusFlaeche } from './darstellung';
 
 const I = 'https://w3id.org/ivhb#';
 const A = 'https://w3id.org/ivhb/ableitung#';
@@ -139,10 +139,10 @@ describe('DAR.1: Linien an Seite und Aussage, Flächen, Bauteile, Seiten, Gescho
   ];
 
   it('Überschreitung: die Linie des Kerns am Gebäude; bei 0 als Abstand', () => {
-    const amHaus = q(H, A + 'baulinienAbstandMesslinie', 'LINESTRING(0 0, 0 2)');
+    const amHaus = q(H, A + 'baulinienAbstandMesslinie', 'LINESTRING(0 0, 0 2)'), wert = q(H, I + 'baulinienAbstand', '2');
     const d = darstellungAusQuads([...basis, amHaus, ...pruefung('baulinienUeberschreitung', H, '2')]);
     assert.deepEqual(d.messlinien, [{ mass: 'baulinienUeberschreitung', fokus: 'HAUS', von: [0, 0], nach: [0, 2] }]);
-    const null0 = darstellungAusQuads([...basis, amHaus, ...pruefung('baulinienUeberschreitung', H, '0')]);
+    const null0 = darstellungAusQuads([...basis, amHaus, wert, ...pruefung('baulinienUeberschreitung', H, '0')]);
     assert.deepEqual(null0.messlinien, [{ mass: 'baulinienUeberschreitung', fokus: 'HAUS', von: [0, 0], nach: [0, 2], abstand: 2 }]);
   });
   it('Vorsprünge: die Elemente je Seite (abl:vorsprungElement)', () => {
@@ -185,6 +185,10 @@ describe('DAR.1: Linien an Seite und Aussage, Flächen, Bauteile, Seiten, Gescho
     assert.deepEqual(d.flaechen?.[0].ringe[2][0], [0, 0, 500]);
     // without the body (older Regelgraph): the Teile as before
     assert.deepEqual(darstellungAusQuads(mit).flaechen?.map((f) => [f.ringe.length, f.wert, f.koerper]), [[1, 3, undefined]]);
+    // UI.5: ein angerechneter Teil (Erker) als Körper: Boden auf dem Terrainschnitt des Hauses, Höhe teilVolumen ÷ teilFlaeche = 3 ÷ 0,5
+    const erker = darstellungAusQuads([...mit, q(H, A + 'volumenUmrissKoerper', koerper), q('urn:teil', A + 'teilAngerechnet', 'true'), q('urn:teil', A + 'teilFlaeche', '0.5')]);
+    assert.deepEqual(erker.flaechen?.map((f) => [f.ringe.length, f.deckRinge, f.koerper, f.wert]), [[3, 2, true, 19], [2, 1, true, undefined]]);
+    assert.deepEqual(erker.flaechen?.[1].ringe.map((r) => r[0]), [[0, 0, 506], [0, 0, 500]]);
   });
   it('Ringe mit Loch und mehreren Teilen; Geschossklassen; Gewerbeanteil nur an Räumen', () => {
     assert.equal(ringeAusFlaeche('<http://x/2056> MULTIPOLYGON(((0 0, 1 0, 1 1, 0 0), (0 0, 1 0, 1 1, 0 0)), ((5 5, 6 5, 6 6, 5 5)))').length, 3);
@@ -205,4 +209,12 @@ it('darstellungAusQuads: Werte der Attika-Einstufung je Geschoss', () => {
   const d = darstellungAusQuads([t('urn:ifc:abc', I2 + 'ruecksprungTraufseiten', '0.85'), t('urn:ifc:abc', I2 + 'geschossHoeheBisDach', '2.8'), t('urn:ifc:abc', I2 + 'flachdachDarunter', 'true'), t(I2 + 'ZH_Attikageschoss_Rueckversetzung', I2 + 'massWert', '0.5')]);
   assert.deepEqual(d.attika, { abc: { ruecksprung: 0.85, hoeheBisDach: 2.8, flachdach: true } });
   assert.equal(d.attikaAnteil, 0.5);
+});
+
+describe('UI.5: Fassade nach Himmelsrichtung', () => {
+  it('ivhb:azimut je Seite aus dem Regelgraphen; Name in 8 Richtungen', () => {
+    const d = darstellungAusQuads([{ subject: { value: 'urn:baukoerper:1:seite:7' }, predicate: { value: 'https://w3id.org/ivhb#azimut' }, object: { value: '270' } }] as never);
+    assert.deepEqual(d.azimut, { '1:seite:7': 270 });
+    assert.deepEqual([0, 44, 135, 180, 225, 270, 337.6, 359].map(fassadenName), ['Nordfassade', 'Nordostfassade', 'Südostfassade', 'Südfassade', 'Südwestfassade', 'Westfassade', 'Nordfassade', 'Nordfassade']);
+  });
 });

@@ -131,7 +131,11 @@ scope.onmessage = async (e) => {
     // here, the paket goes out without them, as before.
     const { graph, ...paket } = await kern.pruefe(new Uint8Array(m.bytes), kontext, { mitGraph: true });
     const pruefe_ms = performance.now() - t1;
-    const darstellung = graph?.regeln ? darstellungAusQuads(graph.regeln.getQuads(null, null, null, null)) : undefined;
+    // Die Breite der Dachaufbauten steht nur im Messgraphen, nicht im Regelgraphen: von dort dazulesen (nur dieses Mass).
+    const messQuads = (graph as { messen?: Parameters<typeof darstellungAusQuads>[0] extends Iterable<infer Q> ? Q[] : never } | undefined)?.messen ?? [];
+    const breiten = messQuads.filter((q) => q.predicate.value.endsWith('#dachaufbautenBreite'));
+    const breitenKnoten = new Set(breiten.map((q) => q.object.value));
+    const darstellung = graph?.regeln ? darstellungAusQuads([...graph.regeln.getQuads(null, null, null, null), ...breiten, ...messQuads.filter((q) => breitenKnoten.has(q.subject.value) || /#(ugAusragungMittel|strassenLinie|gewaesserraumMessflaeche|grenzUeberschreitung(Flaeche)?|(waldabstandslinie|gewaesserabstandslinie)(Sperrflaeche|Anzeige))$/.test(q.predicate.value))]) : undefined;
     scope.postMessage({ type: 'ergebnis', id: m.id, paket, zeiten: { laden_ms: t1 - t0, pruefe_ms }, geo3dSha256: mw?.geo3dSha256, darstellung });
   } catch (err) {
     scope.postMessage({ type: 'fehler', id: m.id, fehler: err instanceof Error ? `${err.message}\n${err.stack ?? ''}` : String(err) });

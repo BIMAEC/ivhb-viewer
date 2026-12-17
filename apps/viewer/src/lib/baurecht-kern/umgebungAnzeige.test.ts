@@ -296,7 +296,7 @@ describe('grosses Gelände und Gebäude nachladen (UMG.3)', () => {
     const h = (await umgebungNachladen('m1', DATEN, async () => GROSS, ohneLinien))!;
     const netze = letzte();
     assert.ok(netze.every((m) => m.expressId === netze[0].expressId));
-    assert.deepEqual(netze.map((m) => m.indices.length / 3), [2, netze[1].indices.length / 3, netze[2].indices.length / 3, 2, 2]);   // Mess-TIN, grosses Gelände, Band, Dach, Wand
+    assert.deepEqual(netze.map((m) => m.indices.length / 3), [2, netze[1].indices.length / 3, netze[2].indices.length / 3, netze[3].indices.length / 3, 2, 2]);   // David 16.12.: das vierte Netz ist die schattierte Seite der Baulinie   // Mess-TIN, grosses Gelände, Band, Dach, Wand
     // UMG.6 (A6): ein Dreieck, das nicht ganz unter dem Mess-TIN liegt, bleibt ganz (keine Lücke); hier sind es beide grossen
     const g = netze[1], p = (i: number) => [g.positions[i * 3], g.positions[i * 3 + 2]];
     let f = 0;

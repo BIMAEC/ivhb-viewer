@@ -16,6 +16,8 @@ import { Loader2, LocateFixed, LogIn, LogOut, MessageCircleQuestion, Send, Squar
 import { useViewerStore } from '@/store';
 import { useEinKlick } from './KernPruefung';
 import { AtlasFrage } from './AtlasFrage';
+import { fassadenNamen } from '@/lib/baurecht-kern/atlasEntscheide';
+import { hauptwohnseiteZeilen } from '@/lib/pruefergebnis/atlasFrage';
 import { AtlasMarkdown } from './AtlasMarkdown';
 import { nameImModell, usePaketAnzeige } from './PruefergebnisAnsicht';
 import { useKernLauf } from '@/lib/baurecht-kern/paket';
@@ -23,7 +25,6 @@ import { abmelden, anmelden, useAtlasAuth } from '@/lib/atlas/auth';
 import { frageAtlas, metaZeile, neueSession, type Rueckfrage } from '@/lib/atlas/chatApi';
 import { type ChatNachricht } from '@/lib/chat/atlasChat';
 import { parzelleAusGeoref } from '@/lib/chat/parzelleAusGeoref';
-import { RibbonLargeButton } from './ribbon/BaurechtKnopf';
 
 interface ChatZustand {
   parzelle: string;
@@ -112,37 +113,19 @@ export const useAtlasChatStore = create<ChatZustand>((set, get) => ({
   },
 }));
 
-/** Opens the Atlas window in the sidebar without breaking a split (UI.1: the ribbon and the Baurecht panel open the same one). */
+/**
+ * Opens the Atlas window in the sidebar without breaking a split (UI.1: the ribbon and the Baurecht panel open the same one).
+ * David 17.12.: es ist immer dasselbe eine Fenster (auch über das Symbol rechts); ist es schon offen, erhält es den Eingabefokus.
+ */
 export function oeffneAtlas(): void {
   const st = useViewerStore.getState();
   if (st.rightPanelCollapsed) st.setRightPanelCollapsed(false);
-  if (st.sidebarActivePanel === 'atlas' || st.sidebarSecondaryPanel === 'atlas') return;
-  if (st.sidebarActivePanel === 'baurecht') st.setSidebarSecondaryPanel('atlas');
-  else st.showWorkspacePanel('atlas');
-}
-
-/** The ribbon button: opens and closes the Atlas window in the sidebar, lit while it is shown. */
-export function AtlasKnopf() {
-  const aktiv = useViewerStore((s) => (s.sidebarActivePanel === 'atlas' || s.sidebarSecondaryPanel === 'atlas') && !s.rightPanelCollapsed);
-  return (
-    <RibbonLargeButton
-      icon={MessageCircleQuestion}
-      label="Atlas"
-      active={aktiv}
-      tooltip="Fragen zum Baurecht der Parzelle an den Baurechtsbot Atlas (Fenster in der Seitenleiste)"
-      onClick={() => {
-        // Without breaking a split: shown in the lower half, the button closes that half; next to the Baurechtsbot the
-        // chat opens below it.
-        const st = useViewerStore.getState();
-        if (aktiv) {
-          if (st.sidebarSecondaryPanel === 'atlas') st.setSidebarSecondaryPanel(null);
-          else st.toggleWorkspacePanel('atlas');
-          return;
-        }
-        oeffneAtlas();
-      }}
-    />
-  );
+  if (st.sidebarMode !== 'expanded') st.setSidebarMode('expanded');
+  if (st.sidebarActivePanel !== 'atlas' && st.sidebarSecondaryPanel !== 'atlas') {
+    if (st.sidebarActivePanel === 'baurecht') { st.setSidebarSplitRatio(0.65); st.setSidebarSecondaryPanel('atlas'); }
+    else st.showWorkspacePanel('atlas');
+  }
+  if (typeof window !== 'undefined') window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('textarea[data-atlas-frage]')?.focus(), 100);
 }
 
 /** The chat panel in the sidebar. */
@@ -159,7 +142,10 @@ export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
   const vomKern = !!lauf && paket === lauf.ergebnis;
   const frageKopf = useMemo(
     () => ({ parzelle: vomKern ? vorlauf?.parzelle : undefined, egrid: vomKern ? vorlauf?.egrid : undefined,
-      quelle: vomKern && lauf ? `Variante ${lauf.variante} · ${lauf.quelle}` : 'Paket des Prüfdienstes' }),
+      quelle: vomKern && lauf ? `Variante ${lauf.variante} · ${lauf.quelle}` : 'Paket des Prüfdienstes',
+      hauptwohnseite: vomKern && lauf?.darstellung ? hauptwohnseiteZeilen(lauf.darstellung) : undefined,
+      entscheide: vomKern ? lauf?.darstellung?.entscheide : undefined,
+      fassaden: vomKern && lauf?.darstellung ? fassadenNamen(lauf.darstellung.seiten) : undefined }),
     [vomKern, vorlauf, lauf],
   );
 
@@ -193,7 +179,7 @@ export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
 
   if (paket) {
     return (
-      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground" data-testid="atlas-fenster">
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground [&_button:not(:disabled)]:cursor-pointer [&_a]:cursor-pointer [&_label]:cursor-pointer" data-testid="atlas-fenster">
         {kopf}
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
           <AtlasFrage paket={paket} kopf={frageKopf} name={nameImModell} />
@@ -204,7 +190,7 @@ export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
 
   if (!angemeldet) {
     return (
-      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground">
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground [&_button:not(:disabled)]:cursor-pointer [&_a]:cursor-pointer [&_label]:cursor-pointer">
         {kopf}
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-sm">
           <p className="text-xs text-muted-foreground">Für Fragen an Atlas ist ein eigenes Atlas-Konto nötig.</p>
@@ -217,7 +203,7 @@ export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground [&_button:not(:disabled)]:cursor-pointer [&_a]:cursor-pointer [&_label]:cursor-pointer">
       {kopf}
 
       <div className="space-y-1 border-b px-3 py-2">
@@ -286,7 +272,7 @@ export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
           void senden();
         }}
       >
-        <textarea
+        <textarea data-atlas-frage
           value={frage}
           maxLength={2000}
           onChange={(e) => setze({ frage: e.target.value })}

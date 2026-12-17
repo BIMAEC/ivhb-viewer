@@ -9,16 +9,22 @@
  * (10 queries a minute for the whole account) gets its own message. Every query is logged with prompt ID and hashes (shown
  * under the answer, in the console, as JSONL to download). The answer changes no verdict.
  */
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { Download, Loader2, Send } from 'lucide-react';
 import { extractPropertiesOnDemand, extractQuantitiesOnDemand } from '@ifc-lite/parser';
 import { useViewerStore } from '@/store';
 import { AtlasIvhbError } from '@/lib/atlas/ivhbApi';
 import { fetchAtlasUeberChat } from '@/lib/atlas/atlasUeberChat';
+import { anmeldenImFenster, useAtlasAuth } from '@/lib/atlas/auth';
 import { holeVorlage, sha256Hex } from '@/lib/rdf/promptVorlagen';
 import { downloadBlob } from '@/lib/export/download';
 import { baueFragePrompt, FRAGE_PROMPT_ID, MAX_ELEMENTE, type FrageKopf, type FrageProtokoll, type GewaehltesElement } from '@/lib/pruefergebnis/atlasFrage';
 import type { Pruefergebnis } from '@/lib/pruefergebnis/pruefergebnis';
+import { AtlasMarkdown } from './AtlasMarkdown';
+import { useIvhbKapitel, zeigeFassade, zeigeHinweisElemente } from './IvhbRueckmeldung';
+import { modellZiele } from './atlasZiele';
+import { fassadenZiele, type FokusZiel } from '@/lib/pruefergebnis/atlasLinks';
 
 interface FrageAntwort { frage: string; antwort?: string; protokoll: FrageProtokoll }
 
@@ -78,6 +84,18 @@ export function gewaehlteElemente(): { elemente: GewaehltesElement[]; gesamt: nu
 
 /** One query. Never retried: an error is shown and logged, the user asks again by clicking. */
 async function frageSenden(paket: Pruefergebnis, kopf: FrageKopf, name: (guid: string) => string | undefined): Promise<void> {
+  if (!useAtlasFrage.getState().frage.trim() || useAtlasFrage.getState().laeuft) return;
+  // ATL.3: not logged in: the login window opens here (still in the click), the question is sent after it.
+  if (!useAtlasAuth.getState().angemeldet) {
+    useAtlasFrage.setState({ fehler: null });
+    try {
+      await anmeldenImFenster();
+    } catch (e) {
+      useAtlasFrage.setState({ fehler: e instanceof Error ? e.message : String(e) });
+      return;
+    }
+    if (!useAtlasAuth.getState().angemeldet) return;
+  }
   const st = useAtlasFrage.getState();
   const frage = st.frage.trim();
   if (!frage || st.laeuft) return;
@@ -112,21 +130,25 @@ export function AtlasFrage({ paket, kopf, name }: { paket: Pruefergebnis; kopf: 
   const { frage, mitAuswahl, laeuft, fehler, verlauf, setze } = useAtlasFrage();
   const gewaehlt = useViewerStore((s) => (s.selectedEntities.length > 0 ? s.selectedEntities.length : s.selectedEntity ? 1 : 0));
   const ohneParzelle = !kopf.egrid && (kopf.parzelle ?? '').trim().length < 3;
+  // ATL.7: die mitgeschickten Namen in der Antwort als Links ins 3D
+  const models = useViewerStore((s) => s.models);
+  const kapitel = useIvhbKapitel();
+  const ziele = useMemo(() => new Map([...modellZiele(useViewerStore.getState()), ...fassadenZiele(kopf.fassaden)]), [models, kopf.fassaden]);
+  const zeige = (z: FokusZiel) => { if (z.seite) zeigeFassade(kapitel, z.seite); else if (z.guids) zeigeHinweisElemente(z.guids); };
 
   return (
     <div className="space-y-2" data-testid="atlas-frage">
       <p className="text-[13px] leading-snug text-foreground/80">
-        Fragen zum Prüfresultat an den Baurechtsbot Atlas. Mitgeschickt werden das Resultat (Urteile, Grenz- und Ist-Werte, Hinweise, Zone)
-        und auf Wunsch die gewählten Bauteile. Die Antwort ändert kein Urteil.
+        Frage zum Prüfresultat an Atlas. Das Resultat wird mitgeschickt; die Antwort ändert kein Urteil.
       </p>
       <textarea
         value={frage}
         onChange={(e) => setze({ frage: e.target.value })}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!laeuft && !ohneParzelle) void frageSenden(paket, kopf, name); } }}
-        rows={3}
+        rows={2}
         placeholder="z. B. Warum ist der Grenzabstand verletzt, und was kann ich tun?"
         className="w-full resize-y rounded-md border bg-background px-2 py-1.5 text-sm"
-        data-testid="atlas-frage-text"
+        data-testid="atlas-frage-text" data-atlas-frage
         disabled={laeuft}
       />
       <label className="flex items-center gap-2 text-[13px]">
@@ -154,7 +176,7 @@ export function AtlasFrage({ paket, kopf, name }: { paket: Pruefergebnis; kopf: 
             <li key={verlauf.length - i} className="rounded-md border bg-background px-2.5 py-2 [overflow-wrap:anywhere]">
               <div className="text-sm font-medium leading-snug">{v.frage}</div>
               {v.antwort
-                ? <div className="mt-1 whitespace-pre-wrap text-[13px] leading-snug">{v.antwort}</div>
+                ? <div className="mt-1 text-[13px] leading-snug"><AtlasMarkdown text={v.antwort} ziele={ziele} zeige={zeige} /></div>
                 : <div className="mt-1 text-[13px] text-red-700">Keine Antwort: {v.protokoll.fehler}</div>}
               <div className="mt-1.5 text-[11px] leading-snug text-foreground/70" data-testid="atlas-frage-quelle">
                 {v.antwort ? 'Quelle: Atlas (Baurechtsbot)' : 'Anfrage an Atlas'}{v.protokoll.atlasPromptVersion ? `, Version ${v.protokoll.atlasPromptVersion}` : ''}

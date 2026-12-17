@@ -71,10 +71,12 @@ export function azGeschosseAusPruefpaket(
     const f = k.flaecheM2;
     const a = k.angerechnetM2;
     const base = { guid: g.guid, name, art, flaecheM2: f, zaehltM2: a };
+    // TXT1: Normalgeschossfläche mit Zahl (Z2) und der Grund der Einstufung (G4, z. B. § 275 Abs. 3 PBG), beides als Satz des Kerns
+    const dazu = k.anzeige ? ` ${k.anzeige.charAt(0).toUpperCase()}${k.anzeige.slice(1)}.` : '';
     if (a <= 0) {
-      return { ...base, status: 'nicht', grund: f !== undefined && f > 0 ? `${art}: ${m2(f)} liegen innerhalb der Normalgeschossfläche, nicht anrechenbar (Prüfpaket).` : `${art}: keine anrechenbare Fläche (Prüfpaket).` };
+      return { ...base, status: 'nicht', grund: (f !== undefined && f > 0 ? (k.normalgeschoss ? `${art}: ${k.normalgeschoss} (Prüfpaket).` : `${art}: ${m2(f)} liegen innerhalb der Normalgeschossfläche, nicht anrechenbar (Prüfpaket).`) : `${art}: keine anrechenbare Fläche (Prüfpaket).`) + dazu };
     }
-    if (f !== undefined && a < f) return { ...base, status: 'teilweise', grund: `${art}: nur ${m2(a)} von ${m2(f)} über der Normalgeschossfläche zählen (Prüfpaket).` };
-    return { ...base, status: 'voll', grund: `${art}: ${m2(a)} zählen ganz (Prüfpaket).` };
+    if (f !== undefined && a < f) return { ...base, status: 'teilweise', grund: (k.normalgeschoss ? `${art}: ${k.normalgeschoss} (Prüfpaket).` : `${art}: nur ${m2(a)} von ${m2(f)} über der Normalgeschossfläche zählen (Prüfpaket).`) + dazu };
+    return { ...base, status: 'voll', grund: `${art}: ${m2(a)} zählen ganz (Prüfpaket).` + dazu };
   });
 }

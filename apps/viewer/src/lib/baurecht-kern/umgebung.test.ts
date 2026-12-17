@@ -140,7 +140,7 @@ describe('umgebungHolen (wie kontext_py)', () => {
     const { aufrufe, wfs } = stub({ ...daten, liegenschaften: [flaeche(quadrat(2, 2, 5), { egris_egrid: 'X' }), flaeche(L, { egris_egrid: 'L' })] });
     const u = await umgebungHolen(L, [], wfs);
     assert.deepEqual(u.kasten, [-60, -60, 70, 70]);
-    assert.equal(aufrufe.length, 8);
+    assert.equal(aufrufe.length, 1 + Object.keys(EBENEN).length);
   });
 
   it('Liegenschaften ohne EGRID: nur die eigene fällt weg (gleiche Geometrie), nicht alle', async () => {

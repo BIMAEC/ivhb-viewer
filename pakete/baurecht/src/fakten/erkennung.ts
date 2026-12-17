@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // Erzeugt mit tools/zielbild/erkennung-uebersetzen.mjs aus ontologie/werkzeug/erkennung.ttl und zuerich.ttl – nicht von Hand ändern.
-// sha256 der TTL (ohne CR) c689ca8410846c9196d6fd03f0500efffa60838314759912545ed803464fdd17. Die Regeln mit ivhba:ziel, die fakten.ts ausführt; Bedeutung der Felder: erkennung.ttl.
-export const ERKENNUNG_SHA256 = 'c689ca8410846c9196d6fd03f0500efffa60838314759912545ed803464fdd17';
+// sha256 der TTL (ohne CR) 6bd2dfaed7f6a317db63a393a57ee476b7ab3b58669ca60fabdb4f87e16eb337. Die Regeln mit ivhba:ziel, die fakten.ts ausführt; Bedeutung der Felder: erkennung.ttl.
+export const ERKENNUNG_SHA256 = '6bd2dfaed7f6a317db63a393a57ee476b7ab3b58669ca60fabdb4f87e16eb337';
 /** Eine Abbildung: IFC-Angabe -> Ist-Graph. funktion = Name einer Funktion in fakten.ts (FUNKTION). */
 export interface ErkAbbildung {
   id: string; facette?: string; name?: string; beziehung?: string; klasse?: string[]; nurFuer?: string[]; praedikat?: string[];
@@ -48,7 +48,8 @@ export const ERKENNUNG: ErkRegel[] = [
   { "id": "abb_Bauteil_TeilVon", "facette": "partOf", "beziehung": "IFCRELAGGREGATES", "klasse": [ "IfcElement" ], "praedikat": [ "https://w3id.org/bot#hasSubElement" ], "zumGanzen": true }, 
   { "id": "abb_Bauteil_Oeffnung", "facette": "partOf", "beziehung": "IFCRELFILLSELEMENT", "klasse": [ "IfcOpeningElement" ], "praedikat": [ "https://w3id.org/bot#hostsElement", "https://w3id.org/bot#hasSubElement", "https://w3id.org/ivhb#traegtOeffnung" ], "zumGanzen": true, "funktion": "oeffnungWand" }, 
   { "id": "abb_Bauteil_OverallWidth", "facette": "attribute", "name": "OverallWidth", "nurFuer": [ "IfcDoor", "IfcWindow" ], "praedikat": [ "https://w3id.org/ivhb/ifcp/OverallWidth" ], "literal": "zahl", "faktor": "laengeneinheit" }, 
-  { "id": "abb_Bauteil_OverallHeight", "facette": "attribute", "name": "OverallHeight", "nurFuer": [ "IfcDoor", "IfcWindow" ], "praedikat": [ "https://w3id.org/ivhb/ifcp/OverallHeight" ], "literal": "zahl", "faktor": "laengeneinheit" } ] } ];
+  { "id": "abb_Bauteil_OverallHeight", "facette": "attribute", "name": "OverallHeight", "nurFuer": [ "IfcDoor", "IfcWindow" ], "praedikat": [ "https://w3id.org/ivhb/ifcp/OverallHeight" ], "literal": "zahl", "faktor": "laengeneinheit" }, 
+  { "id": "abb_Platte_Material", "facette": "material", "nurFuer": [ "IfcPlate" ], "praedikat": [ "https://w3id.org/ivhb/ifcp/Material" ], "funktion": "material" } ] } ];
 /** Kontext-Regel ohne Tripel: IFC-Entität, Funktion in fakten.ts und die Attribute, die sie liest (Reihenfolge ivhba:reihe). */
 export interface ErkKontext { id: string; entitaet: string; funktion: string; attribute: string[] }
 export const ERKENNUNG_KONTEXT: ErkKontext[] = [ 

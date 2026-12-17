@@ -4,7 +4,7 @@
 
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { nacheinander, vorlauf, _setzeAtlasAbstandZurueck, NUR_ERSTE_ZONE, ATLAS_ABSTAND_MS, ATLAS_VERSUCHE, type Quellen } from './einKlick';
+import { nacheinander, vorlauf, _setzeAtlasAbstandZurueck, NUR_ERSTE_ZONE, ATLAS_ABSTAND_MS, ATLAS_429_WARTEN_MS, ATLAS_VERSUCHE, atlasLimitText, type Quellen } from './einKlick';
 import { AtlasIvhbError } from '@/lib/atlas/ivhbApi';
 import { bPrompts } from '@/lib/atlas/atlasCheckliste';
 import { fetchAtlasZweiteilig, type FetchEinzeln } from '@/lib/atlas/atlasZweiteilig';
@@ -15,12 +15,24 @@ function uhr() {
   return { jetzt: () => t, warte: async (ms: number) => { t += ms; }, vor: (ms: number) => { t += ms; } };
 }
 
-describe('nacheinander (TS.V11b: Atlas nie zwei Anfragen zugleich, 6 s Abstand, bei 429 nach Retry-After, höchstens 3 Versuche)', () => {
+describe('nacheinander (TS.V11b: Atlas nie zwei Anfragen zugleich, Abstand einstellbar (TF.6: 0), bei 429 nach Retry-After, höchstens 3 Versuche)', () => {
   beforeEach(() => _setzeAtlasAbstandZurueck());
 
-  it('Abstand 6 s = 10 Anfragen pro Minute (Limit, David 07.12.); bei 429 höchstens 3 Versuche', () => {
-    assert.equal(ATLAS_ABSTAND_MS, 6_000);
+  it('TF.6: kein eigener Abstand (das Limit hält der Relay); bei 429 ohne Retry-After 6 s, höchstens 3 Versuche', () => {
+    assert.equal(ATLAS_ABSTAND_MS, 0);
+    assert.equal(ATLAS_429_WARTEN_MS, 6_000);
     assert.equal(ATLAS_VERSUCHE, 3);
+    assert.equal(atlasLimitText(15_000), 'Atlas-Limit erreicht (8 pro Minute, Konto mit Liane geteilt): 15 s warten');
+  });
+
+  it('TF.6: mit dem Standard folgt der zweite Teil ohne Pause', async () => {
+    const u = uhr();
+    const log: number[] = [];
+    const einzeln = (async (_a: string, o: { prompt?: string }) => { log.push(u.jetzt()); u.vor(20_000); return { address: '', jsonLd: '{"@graph":[]}', promptVersion: 'x', requestId: o.prompt ?? '', durationMs: 20_000 }; }) as unknown as FetchEinzeln;
+    const pausen: number[] = [];
+    await fetchAtlasZweiteilig('', ['p1', 'p2'], {}, nacheinander(einzeln, (ms) => pausen.push(ms), undefined, u));
+    assert.equal(log[1]! - log[0]!, 20_000);
+    assert.deepEqual(pausen, []);
   });
 
   it('schickt zwei Teile nacheinander mit 6 s Abstand, nie gleichzeitig', async () => {
@@ -33,7 +45,7 @@ describe('nacheinander (TS.V11b: Atlas nie zwei Anfragen zugleich, 6 s Abstand, 
       return { address: '', jsonLd: '{"@graph":[]}', promptVersion: 'x', requestId: o.prompt ?? '', durationMs: 20_000 };
     }) as unknown as FetchEinzeln;
     const pausen: number[] = [];
-    await fetchAtlasZweiteilig('', ['p1', 'p2'], {}, nacheinander(einzeln, (ms) => pausen.push(ms), ATLAS_ABSTAND_MS, u));
+    await fetchAtlasZweiteilig('', ['p1', 'p2'], {}, nacheinander(einzeln, (ms) => pausen.push(ms), 6_000, u));
     assert.equal(maxOffen, 1);
     assert.deepEqual(log.map((x) => x[0]), ['p1', 'p2']);
     assert.equal(log[1][1] - log[0][1], 20_000 + 6_000);
@@ -44,7 +56,7 @@ describe('nacheinander (TS.V11b: Atlas nie zwei Anfragen zugleich, 6 s Abstand, 
     const u = uhr();
     const zeiten: number[] = [];
     const einzeln = (async () => { zeiten.push(u.jetzt()); throw new Error('429'); }) as unknown as FetchEinzeln;
-    const f = nacheinander(einzeln, () => {}, ATLAS_ABSTAND_MS, u);
+    const f = nacheinander(einzeln, () => {}, 6_000, u);
     await assert.rejects(f('', {}));
     u.vor(1_000);
     await assert.rejects(f('', {}));
@@ -65,7 +77,7 @@ describe('nacheinander (TS.V11b: Atlas nie zwei Anfragen zugleich, 6 s Abstand, 
       return antwort(o);
     }) as unknown as FetchEinzeln;
     const pausen: number[] = [];
-    const r = await nacheinander(einzeln, (ms) => pausen.push(ms), ATLAS_ABSTAND_MS, u)('', { prompt: 'p1' } as never);
+    const r = await nacheinander(einzeln, (ms) => pausen.push(ms), 6_000, u)('', { prompt: 'p1' } as never);
     assert.equal(r.requestId, 'p1');
     assert.equal(zeiten.length, 3);
     assert.deepEqual(pausen, [15_000, 6_000]);
@@ -183,6 +195,21 @@ describe('vorlauf (TS.V11b)', () => {
     assert.equal(gesendet.length, 3);
     assert.ok(gesendet.every((p) => !p.includes('Kernzone')));
     assert.match(v.sollB!.text, /rd:Zone_Richterswil_W2_30__/);
+  });
+
+  it('TF.6 Fix 2: die Zone mit dem grössten Anteil, auch wenn GIS-ZH sie nicht zuerst liefert (A und B)', async () => {
+    const f = fakes();
+    const gesendet: string[] = [];
+    const echt = f.q.atlas!;
+    f.q.atlas = ((a: string, o: { prompt?: string }) => { gesendet.push(o.prompt ?? ''); return echt(a, o as never); }) as Quellen['atlas'];
+    f.q.zonen = async () => ({ zonen: [{ code: 'K', bezeichnung: 'Kernzone', anteil: 0.3 }, { code: 'W2/30', bezeichnung: 'Zweigeschossige Wohnzone', anteil: 0.7 }], parzellenFlaecheM2: 400 }) as never;
+    const a = await vorlauf('A', () => {}, f.q);
+    assert.equal(a.kontext.zone.code, 'W2/30');
+    _setzeAtlasAbstandZurueck();
+    const b = await vorlauf('B', () => {}, f.q);
+    assert.equal(b.kontext.zone.code, 'W2/30');
+    assert.ok(b.hinweise.includes(`${NUR_ERSTE_ZONE}Zweigeschossige Wohnzone (2 Zonen auf der Parzelle: Zweigeschossige Wohnzone 70 %, Kernzone 30 %)`), b.hinweise.join(' | '));
+    assert.ok(gesendet.every((p) => !p.includes('Kernzone')));
   });
 
   it('TS.B51: eine unlesbare Atlas-Antwort bricht B ab, keine Prüfung', async () => {

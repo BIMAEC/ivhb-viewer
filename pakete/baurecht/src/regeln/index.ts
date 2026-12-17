@@ -46,11 +46,13 @@ export interface Werkzeuge extends ShaclWerkzeuge {
   motorName?: string;
 }
 
-export interface Regel { name: string; order: number; query: string }
+/** hinweisZu (HZU.1): die Prüfgrössen aus ivhba:hinweisZu an der Regel; jeder Hinweis der Regel bekommt sie als Zuordnung (Anzeige). */
+export interface Regel { name: string; order: number; query: string; hinweisZu?: string[] }
 export interface Zeit { ms: number; tripel?: number; meldungen?: number }
 export type Zeiten = Record<string, Zeit>;
 
 const IVHB = 'https://w3id.org/ivhb#', SH = 'http://www.w3.org/ns/shacl#', RDFS = 'http://www.w3.org/2000/01/rdf-schema#';
+const ABL = 'https://w3id.org/ivhb/ableitung#';
 /** Wie regeln.mjs: die Präfixe aus regeln.ttl vor jeder Abfrage. */
 export const PRAEFIX = 'PREFIX ivhb: <https://w3id.org/ivhb#>\nPREFIX bot: <https://w3id.org/bot#>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n'
   + 'PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\nPREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\n';
@@ -75,6 +77,7 @@ export function leseRegeln(n3: N3Lib, graph: Store): Regel[] {
       name: graph.getObjects(r, nn(RDFS + 'label'), null)[0]?.value ?? r.value,
       order: Number(graph.getObjects(r, nn(SH + 'order'), null)[0]?.value ?? 0),
       query: PRAEFIX + q.value,
+      hinweisZu: graph.getObjects(r, nn(ABL + 'hinweisZu'), null).map((o) => o.value).sort(),
     };
   }).sort((a, b) => a.order - b.order);  // Array.sort ist stabil: gleiche sh:order bleiben in der Reihenfolge des Graphen
 }
@@ -89,6 +92,16 @@ export async function wendeRegelnAn(w: Werkzeuge, graph: Store, regeln: Regel[])
     const sk = (x: Term): Term => (x.termType === 'BlankNode' ? df.namedNode(`urn:skolem:ts:${i}:${x.value}`) : x);
     // Zahlen auch im Ergebnis kanonisch: eine Konstante der Abfrage (BIND(0.0 …), SUM über eine Zeile) behält in Comunica sonst «0.0»
     const dazu = zahlenKanonisch(df, neu.map((q) => df.quad(sk(q.subject), q.predicate, sk(q.object))));
+    // HZU.1: Zuordnung der Hinweise dieser Regel zu Prüfgrössen (ivhba:hinweisZu an der Regel), je Hinweis ein Knoten
+    //   urn:hinweiszu:r<i>:<k> mit Fokus, Text und Prüfgrössen; nur zur Anzeige, keine Regel liest ihn
+    if (r.hinweisZu?.length) {
+      const hw = dazu.filter((q) => q.predicate.value === ABL + 'hinweis' && q.object.termType === 'Literal');
+      hw.forEach((q, k) => {
+        const n = df.namedNode(`urn:hinweiszu:r${i}:${k}`);
+        dazu.push(df.quad(n, df.namedNode(ABL + 'hinweisFokus'), q.subject), df.quad(n, df.namedNode(ABL + 'hinweisText'), q.object),
+          ...r.hinweisZu!.map((z) => df.quad(n, df.namedNode(ABL + 'hinweisZu'), df.namedNode(z))));
+      });
+    }
     for (const q of dazu) graph.addQuad(q);
     w.motor.hinzu?.(graph, dazu);
     zeiten[r.name] = { ms: jetzt() - t, tripel: neu.length };

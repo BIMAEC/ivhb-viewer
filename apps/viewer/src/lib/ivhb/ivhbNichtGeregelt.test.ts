@@ -116,7 +116,7 @@ describe('DAR.8 R3 am Gebäude: die Seiten grau', () => {
   it('7.1: Hauptwohnseite nicht bestimmbar an den Seiten des Gebäudes, mit Grund', () => {
     const p = punkt('7.1');
     assert.deepEqual(p.orte?.map((o) => [o.fokus, o.zustand, o.text]), [['1:seite:1', R3_TEXT, R3_TEXT], ['1:seite:2', R3_TEXT, R3_TEXT]]);
-    assert.match(p.text ?? '', /^Einzelne Fassaden: nicht prüfbar \(R3\)\. Hauptwohnseite: aus dem Modell nicht bestimmbar/);
+    assert.match(p.text ?? '', /^2 Stellen nicht prüfbar: Hauptwohnseite: aus dem Modell nicht bestimmbar/);
   });
   it('Kleinbaute: eigener Punkt mit ihren Seiten', () => {
     const p = punkte.find((x) => x.titel === 'Gebäudeabstand zu Kleinbauten (m)')!;

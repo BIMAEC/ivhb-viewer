@@ -3,13 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // ERZEUGT von tools/zielbild/messparameter-uebersetzen.mjs aus ontologie/*.ttl (ivhb:Messparameter). Nicht von Hand ändern.
-// Inhalt sha256: 9c1babc786fbe00057c4c6c53420329c630b8ddec33cee7ece64ce53e8d46cd3
+// Inhalt sha256: 077e8496cd91f12da26cdd068bb01b60790be494be21935a4ff8df12a1e285b1
 
 /** Messparameter der Ontologie: Name -> ivhb:wert (Zahl) oder ivhb:parameter (Texte, sortiert). */
 export const MESSPARAMETER = {
   LH_BodenOben: 0.3,
   LH_BodenUnten: 0.5,
-  LH_DeckeUeberRaum: 0.3,
+  LH_DeckeUeberRaum: 1,
   LH_Flaechenanteil: 0.5,
   LH_Rand: 0.05,
   LH_Raster: 0.25,
@@ -34,11 +34,13 @@ export const MESSPARAMETER = {
   MP_Boden_Gebaeude: ["gebaeude","gebäude"],
   MP_Boden_Strasse: ["strasse","trottoir","verkehrsinsel"],
   MP_Boden_Unterirdisch: ["unterirdisch"],
+  MP_Dach_Luecke: 0.5,
   MP_Dach_Neigung_Max: 80,
   MP_Dach_Neigung_Min: 10,
   MP_Dach_UeberGeschoss_Puffer: 0.3,
   MP_Dach_Umriss_Abstand: 0.01,
   MP_Dachaufbau_Ausnahme: ["cheminee","chimney","kamin","photovolt","schornstein","solar"],
+  MP_Dachaufbau_Technisch: ["abluft","klima","lift","lueftung","lüftung","technik","waermepumpe","wärmepumpe"],
   MP_Dachaufbau_Ueber: 0.3,
   MP_Dachhaut_Ueberdeckung: 0.5,
   MP_Ecke_Abstand: 0.01,
@@ -79,6 +81,7 @@ export const MESSPARAMETER = {
   MP_OffenerTeil_Umriss_Toleranz: 0.05,
   MP_OffeneTeile_Hoechstanteil: 0.4,
   MP_Parzelle_Angrenzend_Toleranz: 0.5,
+  MP_Pfette_Streckung: 4,
   MP_RaumFenster_Abstand: 0.5,
   MP_RaumTuer_Abstand: 0.2,
   MP_RaumWand_Abstand: 0.05,
@@ -88,6 +91,8 @@ export const MESSPARAMETER = {
   MP_Seite_Endabstand: 0.05,
   MP_Seite_Mindestlaenge: 1,
   MP_Splitter_Halbbreite: 0.01,
+  MP_Strassenabschnitt_Knick: 45,
+  MP_Strassenabschnitt_Laenge: 5,
   MP_Strassengebiet_Angrenzend: 0.5,
   MP_Strassengebiet_Anteil_Min: 0.5,
   MP_Talseite_Grenzwinkel: 45,
@@ -104,6 +109,7 @@ export const MESSPARAMETER = {
   ZH_MP_Gebaeudelaenge_OhneKleinbauten: ["Kleinbauten und Anbauten zählen nicht zur Gebäudelänge"],
   ZH_MP_Geschosshoehe_Gleich: 0.01,
   ZH_MP_Grenzbau_Toleranz: 0.1,
+  ZH_MP_Hauptwohnseite_FastGleich: 0.05,
   ZH_MP_Mehrlaenge_Messung: ["Fassadenlänge nach §§ 22–23 ABV"],
   ZH_MP_Mehrlaenge_OhneKleinbauten: ["Kleinbauten zählen für die Mehrlänge nicht"],
   ZH_MP_Mehrlaenge_Winkel: 45,
