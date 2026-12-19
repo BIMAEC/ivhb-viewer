@@ -14,7 +14,7 @@ import { gegliederteHinweise, gegliederteR3, type HinweisGruppe } from './hinwei
 import type { KernDarstellung } from '../baurecht-kern/darstellung';
 
 /** The prompt sent to Atlas, by ID (the template's hash goes with every query). A new version is a new file and a new ID. */
-export const FRAGE_PROMPT_ID = 'P5-v003';
+export const FRAGE_PROMPT_ID = 'P5-v005';
 
 /** The relay takes 12 000 characters, the Atlas chat 10 000; the prompt stays below 9 000 (as the Atlas chat of the viewer). */
 export const MAX_FRAGE_ZEICHEN = 9_800;
@@ -34,6 +34,10 @@ export interface FrageKopf {
   entscheide?: string[];
   /** ATL.6: Name je Seite («1:seite:4» → «Südfassade»), für die Ortsspalte der Urteile. */
   fassaden?: ReadonlyMap<string, string>;
+  /** ATL.10: je Seite die Elemente der Vorsprünge (KernDarstellung.vorsprung), nur für die Links in der Antwort. */
+  vorsprung?: Readonly<Record<string, readonly string[]>>;
+  /** ATL.11: je Seite die Bauteile der Vorsprünge mit Namen (vorsprungZeilen), damit Atlas sie nennen kann; nie gekürzt */
+  vorsprungZeilen?: string[];
 }
 
 const HWS_MERKMAL: Record<string, string> = {
@@ -45,6 +49,18 @@ const HWS_MERKMAL: Record<string, string> = {
  * ATL.6 (David 16.12.: die Fensterflächen «sollten ihm jeweils mitgeschickt werden»): Merkmal, Rechtsgrundlage, gewählte
  * Seite und je Seite die Werte des Kerns. Nur weitergereicht: keine Summen, keine Wahl.
  */
+/** ATL.11: je Fassade die Bauteile der Vorsprünge mit Namen («Vorsprung an der Ostfassade: Bauteile Bodenplatte; Geländer»). Nur weitergereicht. */
+export function vorsprungZeilen(
+  vorsprung: Readonly<Record<string, readonly string[]>> | undefined, fassaden: ReadonlyMap<string, string> | undefined, name: (guid: string) => string | undefined,
+): string[] {
+  return Object.entries(vorsprung ?? {}).flatMap(([seite, guids]) => {
+    const namen = [...new Set(guids.map((g) => name(g)?.trim().slice(0, 40)).filter((n): n is string => !!n))];
+    if (guids.length === 0) return [];
+    const mehr = namen.length > 6 ? ` und ${namen.length - 6} weitere` : '';
+    return [`Vorsprung an der ${fassaden?.get(seite) ?? 'Fassade'}: ${guids.length} ${guids.length === 1 ? 'Bauteil' : 'Bauteile'}${namen.length ? ` (${namen.slice(0, 6).join('; ')}${mehr})` : ''}`];
+  });
+}
+
 export function hauptwohnseiteZeilen(d: Pick<KernDarstellung, 'seiten' | 'hws'>): string[] {
   if (!d.hws && !d.seiten.some((s) => s.hauptwohnseite)) return [];
   const de = (n: number) => String(n).replace('.', ',');
@@ -90,7 +106,8 @@ interface Posten { text: string; n: number }
 
 function gruppenZeilen(gruppen: HinweisGruppe[]): Posten[] {
   return gruppen.map((g) => {
-    const orte = g.zeilen.map((z) => (z.detail ? `${z.orte.join(', ')}: ${z.detail}` : z.orte.join(', '))).join('; ');
+    // ATL.10: je Raum der Name (z. B. «Zimmer 0,26 m»), nicht nur die Spanne; sonst kann Atlas die Räume nicht nennen
+    const orte = g.zeilen.map((z) => (z.je?.length ? z.je.join('; ') : z.detail ? `${z.orte.join(', ')}: ${z.detail}` : z.orte.join(', '))).join('; ');
     const saetze = [...g.saetze, ...g.zeilen.flatMap((z) => z.saetze)];
     return { text: `- ${g.thema}${orte ? ` (${orte})` : ''}${saetze.length > 0 ? `. ${saetze.join(' ')}` : ''}`, n: g.anzahl };
   });
@@ -162,6 +179,7 @@ function bausteine(p: Pruefergebnis, kopf: FrageKopf, name?: (guid: string) => s
     kopf: [
       `Modell: ${p.kopf.modell}${kopf.quelle ? `; Prüfung: ${kopf.quelle}` : ''}; geprüft ${p.kopf.zeit}`,
       ...(kopf.hauptwohnseite ?? []),
+      ...(kopf.vorsprungZeilen ?? []),
       `Zählung: ${z.pruefknoten} Urteile (${z.verletzt} verletzt, ${z.erfuellt} erfüllt), ${z.nichtPruefbar} nicht prüfbar, ${z.nichtGeregelt} nicht geregelt, ${z.nichtAnwendbar} nicht anwendbar, ${z.hinweise} Hinweise`,
     ],
     verletzt: p.urteile.filter((u) => u.verletzt).map(zeile),

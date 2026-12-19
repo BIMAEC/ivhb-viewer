@@ -647,6 +647,16 @@ export async function messe(e: MessEingabe): Promise<Messgraph> {
   }
   // Die Höhe jedes Geschosses (Fakt) für die Einstufung «Geschoss über einem Dachgeschoss» (regeln.ttl)
   for (const q of [...store.match(null, N(IVHBA + 'hoeheWelt'), null)]) add(q.subject, q.predicate, q.object);
+  // HWS.4 (Prototyp): Ein Raum, dessen Mitte im Umriss eines Baukörpers liegt, der nicht selbst das IfcBuilding ist (Dachprojektion,
+  //   zweiter Baukörper), gehört zu diesem Baukörper und nicht zum Gebäude seines Geschosses (pruefen/za.ts hängt ihn an ein Geschoss des Baukörpers).
+  for (const [kiri, b] of gebaeudeVon) {
+    if (istGebaeude.has(b)) continue;
+    for (const x of R.raum) {
+      const wkt = objekte(s(x, 'r')!, GEO + 'hasGeometry').flatMap((g) => objekte(g, GEO + 'asWKT'))[0];
+      const m = wkt ? await ruf('mitte2D', wkt.value) : undefined;
+      if (m !== undefined && (await ruf('enthaelt2D', koerper.get(kiri)!.zb, m)) === true) add(N(s(x, 'r')!), N(IVHBA + 'raumImBaukoerper'), N(b));
+    }
+  }
   for (const x of R.raum) {
     const r = N(s(x, 'r')!);
     add(N(s(x, 'st')!), N(BOT + 'hasSpace'), r);

@@ -86,6 +86,8 @@ export interface AtlasSollGraph {
    * `prompt`: the answer text as the bot gave it (a surrounding code fence removed).
    */
   readonly jsonLd: string;
+  /** ATL.13: die Dokumente, die Atlas für die Antwort benutzt hat (nur im Chat-Weg) */
+  readonly quellen?: ReadonlyArray<import('./chatApi').Quelle>;
   readonly promptVersion?: string;
   readonly requestId?: string;
   readonly durationMs: number;

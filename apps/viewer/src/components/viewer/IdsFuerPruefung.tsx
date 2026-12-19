@@ -11,14 +11,14 @@
  */
 import { useEffect, useState } from 'react';
 import { Download, FileCheck2 } from 'lucide-react';
-import { IDS_PRUEFUNG } from '@/lib/ids/idsPruefung';
+import { IDS_PRUEFUNG, heute, mitDatum } from '@/lib/ids/idsPruefung';
 import { useIDS } from '@/hooks/useIDS';
 import { RibbonLargeButton } from './ribbon/BaurechtKnopf';
 import { useViewerStore } from '@/store';
 
-/** Lädt die IDS der Prüfung als Datei herunter (Text unverändert). */
+/** Lädt die IDS der Prüfung als Datei herunter; Version und Datum = Tag des Downloads (IDSD.1), sonst Text unverändert. */
 export function ladeIdsHerunter(): void {
-  const url = URL.createObjectURL(new Blob([IDS_PRUEFUNG.xml], { type: 'application/xml' }));
+  const url = URL.createObjectURL(new Blob([mitDatum(IDS_PRUEFUNG.xml, heute())], { type: 'application/xml' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = IDS_PRUEFUNG.datei;

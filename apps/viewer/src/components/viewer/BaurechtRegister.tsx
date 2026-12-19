@@ -18,7 +18,7 @@ import { RichtlinieHost } from './RichtlinieHost';
 import { RICHTLINIE_SEITE } from '@/lib/richtlinie/richtlinie';
 import { WORKSPACE_PANELS } from '@/lib/panels/registry';
 
-const TITEL = 'Baurechtsprüfung';
+const TITEL = 'Baurechtsvorprüfung';
 // the tab strip and the band's aria label look their text up by key
 registerEnglish({ [TITEL]: TITEL, 'ribbon.tab.baurecht': TITEL } as Partial<Record<TranslationKey, string>>);
 // UI.1 (David 11.12.): das Register ganz rechts
@@ -85,12 +85,17 @@ function startbildschirmAufraeumen(): void {
       if (/\.ifczip/.test(t.nodeValue)) t.nodeValue = t.nodeValue.replace(/\s*\.ifczip/, '');
       if (t.nodeValue.trim() === 'IFC') t.nodeValue = t.nodeValue.replace('IFC', 'IFC 4.3');
     }
-    if (!dl.parentElement?.querySelector('[data-baurecht-modellanforderungen]')) {
-      const a = document.createElement('a');
-      a.href = RICHTLINIE_SEITE; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Modellanforderungen';
-      a.setAttribute('data-baurecht-modellanforderungen', '');
-      a.className = 'mt-1 inline-block text-xs font-medium text-primary underline-offset-2 hover:underline';
-      dl.after(a);
+    // ST.4 (David 19.12.): statt «.ifc» und einer eigenen Zeile «Modellanforderungen»: «IFC 4.3 gem. [Modellierungsanforderungen]»
+    if (!dl.querySelector('[data-baurecht-modellanforderungen]')) {
+      const dd = [...dl.querySelectorAll('dd')].find((d) => (d.textContent ?? '').trim() === '.ifc');
+      if (dd) {
+        for (const t of dd.childNodes) if (t.nodeType === 3 && t.nodeValue?.includes('.ifc')) t.nodeValue = t.nodeValue.replace('.ifc', 'gem. ');
+        const a = document.createElement('a');
+        a.href = RICHTLINIE_SEITE; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Modellierungsanforderungen';
+        a.setAttribute('data-baurecht-modellanforderungen', '');
+        a.className = 'font-medium text-primary underline underline-offset-2';
+        dd.append(a);
+      }
     }
   }
 }

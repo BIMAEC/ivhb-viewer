@@ -193,7 +193,7 @@ export async function fetchParcelGeoJsonText(pointLv95: { e: number; n: number }
 
   if (neighbors.length === 0) {
     throw new Error(
-      `Keine angrenzenden Parzellen im ${CADASTRAL_NEIGHBOR_BUFFER_M} m-Umkreis gefunden — Grenzabstand kann so nicht geprüft werden. Bitte manuell ein grösseres Parzellen-GeoJSON einfügen.`,
+      `Zur Parzelle am Modell wurden im Umkreis von ${CADASTRAL_NEIGHBOR_BUFFER_M} m keine Nachbarparzellen gefunden (z. B. sehr grosse Parzelle, Strasse oder Gewässer, oder das Modell liegt nicht auf der richtigen Parzelle). Grenzabstände können darum nicht geprüft werden. Bitte die Georeferenz des Modells prüfen.`,
     );
   }
 

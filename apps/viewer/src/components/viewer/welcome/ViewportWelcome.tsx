@@ -92,13 +92,21 @@ export function ViewportWelcome(props: ViewportWelcomeCardProps) {
     return () => observer.disconnect();
   }, []);
 
+  // Baurecht fork (ST.4, David 19.12.): breit steht die Erklärung rechts neben der ganzen linken Spalte (Karte, «Neu hier?», Tastenkürzel),
+  // oben und unten bündig mit ihr.
+  const unten = (
+    <>
+      <BaurechtNeuHier />
+      <WelcomeFooterChips tourAvailable={props.webgpu.supported && !props.webgpu.checking} />
+    </>
+  );
   return (
-    <div ref={ref} className="flex w-full max-w-6xl flex-col">
-      <div className={wide ? 'grid grid-cols-[minmax(0,500px)_minmax(0,1fr)] items-center gap-8' : 'flex flex-col items-center'}>
+    <div ref={ref} className="flex w-full max-w-[1600px] flex-col">
+      <div className={wide ? 'grid grid-cols-[minmax(0,500px)_minmax(0,1fr)] items-stretch gap-8' : 'flex flex-col items-center'}>
         {!wide && <div className="w-full max-w-125 pb-6" data-welcome-flat-mark=""><BrandMark className="h-6 w-auto" /></div>}
-        <ViewportWelcomeCard {...props} />
+        {wide ? <div className="flex min-w-0 flex-col"><ViewportWelcomeCard {...props} />{unten}</div> : <ViewportWelcomeCard {...props} />}
         {wide && (
-          <div className="h-[min(560px,64vh)] min-h-[320px]" data-welcome-mark={idle ? 'mounted' : 'deferred'}>
+          <div className="min-h-[320px]" data-welcome-mark={idle ? 'mounted' : 'deferred'}>
             {idle && (
               <Suspense fallback={null}>
                 <BaurechtWelcomeErklaerung />
@@ -107,8 +115,7 @@ export function ViewportWelcome(props: ViewportWelcomeCardProps) {
           </div>
         )}
       </div>
-      <BaurechtNeuHier />
-      <WelcomeFooterChips tourAvailable={props.webgpu.supported && !props.webgpu.checking} />
+      {!wide && unten}
     </div>
   );
 }

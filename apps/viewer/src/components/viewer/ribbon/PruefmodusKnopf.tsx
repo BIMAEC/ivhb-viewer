@@ -7,7 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { usePruefmodus } from '@/lib/pruefergebnis/pruefmodus';
 
+const ZEIGE_KNOPF = false;
+
 export function PruefmodusKnopf() {
+  // David 18.12.: kein Knopf, der Prüfmodus ist immer an (Start ohne: ?pruefmodus=0)
+  if (!ZEIGE_KNOPF) return null;
   const an = usePruefmodus((s) => s.an), setAn = usePruefmodus((s) => s.setAn);
   return (
     <Tooltip>

@@ -59,7 +59,7 @@ export async function fetchParcelGeoJsonTextForEgrid(egrid: string, bekannt?: Eg
   }
   const neighbors = nurAngrenzende(rawParcelOfEgrid(parcel), candidates);
   if (neighbors.length === 0) {
-    throw new Error(`Keine angrenzenden Parzellen von ${egrid} gefunden — Grenzabstand kann so nicht geprüft werden.`);
+    throw new Error(`Zur Parzelle ${egrid} wurden keine Nachbarparzellen gefunden (z. B. sehr grosse Parzelle, Strasse oder Gewässer). Grenzabstände können darum nicht geprüft werden.`);
   }
   return buildParcelGeoJsonText(rawParcelOfEgrid(parcel), neighbors);
 }

@@ -92,6 +92,53 @@ export function verdeckt(v: Verdecker, punkt: P3, auge: P3, richtung?: P3): bool
   return false;
 }
 
+/**
+ * David 18.12.: eine Bodenfläche (Grenzabstand, Streifen ...) in Zellen: wo das Gebäude sie vom Auge verdeckt, soll sie blasser sein.
+ * Gibt die Streifen der Zellen zurück, die man sieht (Ecken im Raum); undefined, wenn keine Zelle verdeckt ist. Auch Zellen ausserhalb
+ * des Rings werden geprüft: der Rand der Fläche liegt in Randzellen.
+ */
+export function sichtStreifen(v: Verdecker, ringe: ReadonlyArray<ReadonlyArray<P3>>, auge: P3, richtung?: P3, n = 20): P3[][] | undefined {
+  const pts = ringe.flat();
+  if (pts.length < 3) return undefined;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+  // eine Linie (Fassadenlinie) ist ein flacher Ring: das Feld um sie herum wenigstens 0,6 m breit
+  if (x1 - x0 < 0.6) { const m = (x0 + x1) / 2; x0 = m - 0.3; x1 = m + 0.3; }
+  if (z1 - z0 < 0.6) { const m = (z0 + z1) / 2; z0 = m - 0.3; z1 = m + 0.3; }
+  const dx = (x1 - x0) / n, dz = (z1 - z0) / n;
+  if (!(dx > 0 && dz > 0)) return undefined;
+  const hoehe = (x: number, z: number) => { let b = pts[0]!, d = Infinity; for (const p of pts) { const e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < d) { d = e; b = p; } } return b.y; };
+  const drin = (x: number, z: number) => {
+    let in_ = false;
+    for (const r of ringe) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const a = r[i]!, b = r[j]!;
+      if ((a.z > z) !== (b.z > z) && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) in_ = !in_;
+    }
+    return in_;
+  };
+  const streifen: P3[][] = [];
+  let versteckt = 0;
+  for (let j = 0; j < n; j++) {
+    const z = z0 + (j + 0.5) * dz;
+    let start = -1;
+    for (let i = 0; i <= n; i++) {
+      let sicht = false;
+      if (i < n) {
+        const x = x0 + (i + 0.5) * dx;
+        sicht = true;
+        if (verdeckt(v, { x, y: hoehe(x, z) + 0.1, z }, auge, richtung)) { sicht = false; versteckt++; }
+      }
+      if (sicht && start < 0) start = i;
+      if (!sicht && start >= 0) {
+        const xa = x0 + start * dx, xb = x0 + i * dx, za = z0 + j * dz, zb = za + dz;
+        streifen.push([{ x: xa, y: hoehe(xa, za), z: za }, { x: xb, y: hoehe(xb, za), z: za }, { x: xb, y: hoehe(xb, zb), z: zb }, { x: xa, y: hoehe(xa, zb), z: zb }]);
+        start = -1;
+      }
+    }
+  }
+  return versteckt > 0 ? streifen : undefined;
+}
+
 /** A piece of a line, from a to b as share of the line (0..1), seen or hidden. */
 export interface Stueck { a: number; b: number; sichtbar: boolean }
 

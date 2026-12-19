@@ -17,8 +17,12 @@ import { useViewerStore } from '@/store';
 import { useEinKlick } from './KernPruefung';
 import { AtlasFrage } from './AtlasFrage';
 import { fassadenNamen } from '@/lib/baurecht-kern/atlasEntscheide';
-import { hauptwohnseiteZeilen } from '@/lib/pruefergebnis/atlasFrage';
+import { hauptwohnseiteZeilen, vorsprungZeilen } from '@/lib/pruefergebnis/atlasFrage';
+import { bereinigeAntwort } from '@/lib/pruefergebnis/atlasBereinigen';
 import { AtlasMarkdown } from './AtlasMarkdown';
+import { modellZiele } from './atlasZiele';
+import { zeigeHinweisElemente } from './IvhbRueckmeldung';
+import type { FokusZiel } from '@/lib/pruefergebnis/atlasLinks';
 import { nameImModell, usePaketAnzeige } from './PruefergebnisAnsicht';
 import { useKernLauf } from '@/lib/baurecht-kern/paket';
 import { abmelden, anmelden, useAtlasAuth } from '@/lib/atlas/auth';
@@ -139,12 +143,36 @@ export function oeffneAtlas(): void {
   if (typeof window !== 'undefined') window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('textarea[data-atlas-frage]')?.focus(), 100);
 }
 
+/**
+ * ATL.12 (David 18.12.): wer Atlas fragt, soll wissen, worauf er sich einlässt und was weitergeleitet wird. Beschrieben ist, was der
+ * Viewer wirklich schickt: die Frage und die Parzelle (chatApi.frageAtlas, prompt aus atlasFrage.baueFragePrompt bzw. checkliste), mit
+ * Prüfresultat dessen Auszug und die gewählten Bauteile (höchstens MAX_ELEMENTE); die IFC-Datei und die Geometrie nie. Die Anfragen
+ * gehen mit dem Zugang der Person direkt an ATLAS_API (Squaretech), ohne Server von uns.
+ */
+export function AtlasHinweis({ offen }: { offen: boolean }) {
+  return (
+    <details open={offen} className="border-b bg-muted/30 px-3 py-1.5 text-[11px] leading-snug text-muted-foreground" data-testid="atlas-hinweis">
+      <summary className="cursor-pointer select-none font-medium text-foreground/80">Was ist Atlas, und was wird dorthin gesendet?</summary>
+      <div className="mt-1 space-y-1">
+        <p>Atlas ist ein Baurechts-Assistent von Squaretech mit Zugriff auf die Erlasse: ein externer Dienst mit eigenem Konto. Seine Antworten können falsch sein und sind keine rechtsverbindliche Beurteilung.</p>
+        <p>Gesendet werden deine Frage und die Parzelle (Adresse oder EGRID, Zone). Bei einer Frage zum Prüfresultat kommt ein Auszug davon dazu: Modellname, Urteile, Hinweise, Namen von Geschossen, Räumen und Bauteilen sowie die gewählten Bauteile mit ihren Eigenschaften (höchstens 5). Bei «Prüfen B» gehen auch Parzellennummer und Koordinaten der Parzelle mit.</p>
+        <p>Nicht gesendet werden die IFC-Datei und die 3D-Geometrie; sie bleiben in deinem Browser.</p>
+        <p>Die Anfragen gehen direkt aus deinem Browser an Atlas, nicht über einen Server von uns. Du meldest dich mit deinem Atlas-Konto an.</p>
+      </div>
+    </details>
+  );
+}
+
 /** The chat panel in the sidebar. */
 export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
   const modelle = useViewerStore((s) => [...s.models.keys()].join('|'));
   const { parzelle, hinweis, sucht, vonHand, fuerModelle, frage, verlauf, laeuft, fehler, wiederholen, abbruch, status, rueckfragen, setze, ausGeoref, senden, erneut } = useAtlasChatStore();
   const { angemeldet, name } = useAtlasAuth();
   const ende = useRef<HTMLDivElement | null>(null);
+  // Ohne Prüfresultat: die Namen des Modells (Geschosse, Räume, Balkon …) in der Antwort sind Links ins 3D; Fassaden gibt es erst mit einem Resultat
+  const models = useViewerStore((s) => s.models);
+  const ziele = useMemo(() => modellZiele(useViewerStore.getState()), [models]);
+  const zeige = (z: FokusZiel) => { if (z.guids) zeigeHinweisElemente(z.guids); };
 
   // UI.1: with a result, the one Atlas window asks about it (the result and the selected elements go along)
   const lauf = useKernLauf((s) => s.lauf);
@@ -156,7 +184,9 @@ export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
       quelle: vomKern && lauf ? `Variante ${lauf.variante} · ${lauf.quelle}` : 'Paket des Prüfdienstes',
       hauptwohnseite: vomKern && lauf?.darstellung ? hauptwohnseiteZeilen(lauf.darstellung) : undefined,
       entscheide: vomKern ? lauf?.darstellung?.entscheide : undefined,
-      fassaden: vomKern && lauf?.darstellung ? fassadenNamen(lauf.darstellung.seiten) : undefined }),
+      fassaden: vomKern && lauf?.darstellung ? fassadenNamen(lauf.darstellung.seiten) : undefined,
+      vorsprung: vomKern ? lauf?.darstellung?.vorsprung : undefined,
+      vorsprungZeilen: vomKern && lauf?.darstellung ? vorsprungZeilen(lauf.darstellung.vorsprung, fassadenNamen(lauf.darstellung.seiten), nameImModell) : undefined }),
     [vomKern, vorlauf, lauf],
   );
 
@@ -172,6 +202,7 @@ export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
   }, [verlauf, laeuft]);
 
   const kopf = (
+    <>
       <div className="flex select-none items-center gap-2 border-b px-3 py-2">
         <MessageCircleQuestion className="h-4 w-4" />
         <span className="flex-1 text-sm font-semibold">Atlas: Fragen zum Baurecht</span>
@@ -186,6 +217,8 @@ export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
           </button>
         )}
       </div>
+      <AtlasHinweis offen={!angemeldet} />
+    </>
   );
 
   if (paket) {
@@ -252,7 +285,7 @@ export function AtlasChatPanel({ onClose }: { onClose?: () => void }) {
         {verlauf.map((n, i) => (
           <div key={i} className={n.rolle === 'frage' ? 'ml-6 rounded bg-primary/10 p-2' : 'mr-6 rounded bg-background p-2 shadow-sm'}>
             <div className="mb-0.5 text-[10px] font-medium uppercase text-muted-foreground">{n.rolle === 'frage' ? 'Du' : 'Atlas'}</div>
-            {n.rolle === 'antwort' ? <AtlasMarkdown text={n.text} /> : <div className="whitespace-pre-wrap break-words">{n.text}</div>}
+            {n.rolle === 'antwort' ? <AtlasMarkdown text={bereinigeAntwort(n.text, verlauf[i - 1]?.text)} ziele={ziele} zeige={zeige} /> : <div className="whitespace-pre-wrap break-words">{n.text}</div>}
             {n.meta && <div className="mt-1 text-[10px] text-muted-foreground">{n.meta}</div>}
           </div>
         ))}

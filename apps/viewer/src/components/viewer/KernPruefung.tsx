@@ -310,7 +310,7 @@ export function FassungWahl() {
 export function PruefenKnopf() {
   const laeuft = useEinKlick((s) => s.laeuft);
   return (
-    <RibbonLargeButton icon={Scale} label={laeuft ? 'Prüft …' : 'Baurechtsprüfung'} disabled={!!laeuft} onClick={() => void pruefen()}
+    <RibbonLargeButton icon={Scale} label={laeuft ? 'Prüft …' : 'Baurechtsvorprüfung'} disabled={!!laeuft} onClick={() => void pruefen()}
       tooltip={PRUEFEN_TOOLTIP} data-testid="kern-pruefen" />
   );
 }

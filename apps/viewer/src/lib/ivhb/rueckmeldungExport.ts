@@ -18,6 +18,16 @@ import { svgAlsPng } from './berichtLageplan';
 import { ZEICHEN_WORT, urteilIconPdf, zeichenVon } from './zeichen';
 import { vereinigteRechtsgrundlagen } from './rechtsgrundlage';
 
+/** David 18.12.: eine Tabelle aus dem Panel (Ausnützung, Gewerbeanteil) neben ihrer Prüfgrösse; die Werte sind die des Panels, nichts wird neu gerechnet. */
+export interface PdfTabelle {
+  titel: string;
+  kopf: string[];
+  /** Spalte, vor der ein Farbfeld steht (Farbe je Zeile) */
+  farbeSpalte?: number;
+  breiten?: Array<number | 'auto'>;
+  zeilen: Array<{ zellen: string[]; farbe?: [number, number, number]; fett?: boolean }>;
+}
+
 export interface RueckmeldungKopf {
   adresse: string;
   zone?: string;
@@ -31,6 +41,10 @@ export interface RueckmeldungKopf {
   logo?: string;
   /** PDF.1 (David 16.12.: «im PDF einfach die Tabelle»): zur lichten Höhe die Räume je Prüfgrösse (Schlüssel `punktSchluessel`) */
   raumhoehen?: Record<string, RaumhoehenZeile[]>;
+  /** David 18.12.: die Tabellen des Panels je Prüfgrösse (Schlüssel `punktSchluessel`), unter ihr */
+  tabellen?: Record<string, PdfTabelle[]>;
+  /** David 18.12.: Einzelwerte je Prüfgrösse (UG: Ausragung, Dachgeschoss: Kniestock, Attika: Rücksprung), je einer eine Zeile unter ihr */
+  details?: Record<string, string[]>;
   /** HZU.1 (UI.2): die Hinweise je Prüfgrösse (`punktSchluessel`), wie im Panel gebündelt; je einer eine Zeile unter ihr */
   hinweise?: Record<string, string[]>;
   /** UI.2 (David 16.12.): Ergebniskopf, vier Kacheln und eine graue Zeile «nicht relevant» */
@@ -231,7 +245,7 @@ export async function rueckmeldungAlsPdf(kapitel: readonly IvhbKapitel[], kopf: 
   const SPALTEN = { 0: { cellWidth: 76 }, 1: { cellWidth: 'auto' as const }, 2: { cellWidth: 72 }, 3: { cellWidth: 72 }, 4: { cellWidth: 105 } };
   /** Höhe der Ansicht unter der Zeile (pt) */
   const ANSICHT_H = 230;
-  type Zeile = { p?: IvhbPunkt; quellen?: ReturnType<typeof rechtsquellen>; bild?: Png; na?: string; hinweis?: string };
+  type Zeile = { p?: IvhbPunkt; quellen?: ReturnType<typeof rechtsquellen>; bild?: Png; na?: string; hinweis?: string; detail?: string };
   for (const c of kapitel) {
     // Überschrift, Tabellenbeschriftung, Kopfzeile und erste Zeile bleiben zusammen
     const p0 = c.punkte[0];
@@ -252,15 +266,17 @@ export async function rueckmeldungAlsPdf(kapitel: readonly IvhbKapitel[], kopf: 
     schrift(PT);
     // je Prüfgrösse eine Zeile, darunter wo vorhanden ihre Ansicht über alle Spalten; am Ende «nicht anwendbar», grau. Eine
     // Raumtabelle (lichte Höhe) unterbricht die Tabelle: danach geht sie ohne Kopfzeile weiter.
-    const teile: Array<{ zeilen: Zeile[] } | { raeume: RaumhoehenZeile[] }> = [{ zeilen: [] }];
+    const teile: Array<{ zeilen: Zeile[] } | { raeume: RaumhoehenZeile[] } | { tab: PdfTabelle }> = [{ zeilen: [] }];
     const aktuell = () => { const t = teile.at(-1)!; if ('zeilen' in t) return t.zeilen; const n: Zeile[] = []; teile.push({ zeilen: n }); return n; };
     for (const p of c.punkte) {
       aktuell().push({ p, quellen: rechtsquellen(p) });
+      for (const detail of kopf.details?.[punktSchluessel(p)] ?? []) aktuell().push({ detail });
       for (const hinweis of kopf.hinweise?.[punktSchluessel(p)] ?? []) aktuell().push({ hinweis });
       const b = ansichten.get(punktSchluessel(p));
       if (b) aktuell().push({ p, bild: b });
       const r = kopf.raumhoehen?.[punktSchluessel(p)];
       if (r?.length) teile.push({ raeume: r });
+      for (const tab of kopf.tabellen?.[punktSchluessel(p)] ?? []) teile.push({ tab });
     }
     for (const na of naJe.get(c.nr) ?? []) aktuell().push({ na });
     let ersterTeil = true;
@@ -275,6 +291,33 @@ export async function rueckmeldungAlsPdf(kapitel: readonly IvhbKapitel[], kopf: 
     };
     let startY = y + 26;
     for (const teil of teile) {
+      if ('tab' in teil) {
+        // Tabelle des Panels (Ausnützung, Gewerbeanteil): Beschriftung, Kopfzeile und die ersten Zeilen bleiben zusammen
+        const t = teil.tab;
+        tabelle++;
+        if (startY + 20 + 22 * Math.min(4, t.zeilen.length + 1) > hoehe - unten) { doc.addPage(); startY = oben; }
+        schrift(KLEIN + 1);
+        doc.text(pdfText(`Tabelle ${tabelle}: ${t.titel}`), rand, startY + 12);
+        schrift(PT);
+        const fs = t.farbeSpalte;
+        autoTable(doc, {
+          ...STIL,
+          startY: startY + 20,
+          head: [t.kopf],
+          body: t.zeilen.map((z) => z.zellen.map((c, i) => ({ content: pdfText(c), styles: { ...(z.fett ? { fontStyle: 'bold' as const } : {}), ...(i === fs && z.farbe ? { cellPadding: { top: PAD, bottom: PAD, right: PAD, left: PAD + 13 } } : {}) } }))),
+          columnStyles: Object.fromEntries((t.breiten ?? []).map((b, i) => [i, { cellWidth: b }])),
+          didDrawCell: (h) => {
+            if (h.section !== 'body' || h.column.index !== fs) return;
+            const f = t.zeilen[h.row.index]?.farbe;
+            if (!f) return;
+            doc.setFillColor(f[0], f[1], f[2]);
+            doc.setDrawColor(0, 0, 0);
+            doc.rect(h.cell.x + PAD + 1, h.cell.y + PAD + 1, 7, 7, 'FD');
+          },
+        });
+        startY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
+        continue;
+      }
       if ('raeume' in teil) {
         // Raumtabelle: Geschoss als Zwischenzeile (fett), darunter die Räume
         tabelle++;
@@ -316,6 +359,8 @@ export async function rueckmeldungAlsPdf(kapitel: readonly IvhbKapitel[], kopf: 
           ? [{ content: '', colSpan: 5, styles: { minCellHeight: ANSICHT_H + 8 } }]
           : z.na !== undefined
             ? [{ content: pdfText(`nicht anwendbar: ${z.na}`), colSpan: 5, styles: { textColor: [GRAU[0], GRAU[1], GRAU[2]] } }]
+            : z.detail !== undefined
+            ? [{ content: pdfText(z.detail), colSpan: 5, styles: { cellPadding: { top: PAD, bottom: PAD, right: PAD, left: PAD + 13 } } }]
             : z.hinweis !== undefined
             ? [{ content: pdfText(`Hinweis: ${z.hinweis}`), colSpan: 5, styles: { cellPadding: { top: PAD, bottom: PAD, right: PAD, left: PAD + 13 } } }]
             : [

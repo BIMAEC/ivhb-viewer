@@ -10,3 +10,15 @@
 import idsXml from '@pruefung/root/docs/ids/erzeugt/ivhb-pruefung-erzeugt.ids?raw';
 
 export const IDS_PRUEFUNG = { datei: 'ivhb-pruefung-erzeugt.ids', pfad: 'docs/ids/erzeugt/ivhb-pruefung-erzeugt.ids', xml: idsXml as string };
+
+/** Heutiges Datum in Ortszeit als JJJJ-MM-TT. */
+export function heute(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** IDSD.1 (David 18.12.2026): beim Download Version und Datum der IDS auf das Datum des Downloads setzen; nur diese zwei Elemente,
+ *  sonst bleibt der Text gleich der Datei. Die Datei im Repo und die CLI behalten ihr Datum. */
+export function mitDatum(xml: string, datum: string): string {
+  return xml.replace(/<ids:version>[^<]*<\/ids:version>/, `<ids:version>${datum}</ids:version>`)
+    .replace(/<ids:date>[^<]*<\/ids:date>/, `<ids:date>${datum}</ids:date>`);
+}

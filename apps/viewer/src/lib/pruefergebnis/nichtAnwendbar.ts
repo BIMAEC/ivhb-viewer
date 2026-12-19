@@ -4,7 +4,7 @@
 
 /** David 16.12.: «nicht anwendbar» steht nicht als eigene Liste, sondern je Abschnitt zusammengefasst (Panel und Bericht). */
 import { massName } from '@/lib/ivhb/massNamen';
-import { zeilen, type Pruefergebnis } from './pruefergebnis';
+import { nichtAnwendbarSichtbar, zeilen, type Pruefergebnis } from './pruefergebnis';
 
 /** Der Abschnitt der Gliederung (IVHB 4 bis 8, sonst 9) zu einem Mass. */
 export function abschnittVon(mass: string): '4' | '5' | '6' | '7' | '8' | '9' {
@@ -35,8 +35,9 @@ export interface NichtAnwendbar { abschnitt: string; titel: string; grund: strin
 /** Gleiche Prüfgrösse und gleicher Grund = eine Zeile mit Anzahl. */
 export function nichtAnwendbarZeilen(p: Pruefergebnis): NichtAnwendbar[] {
   const gruppen = new Map<string, { mass: string; grund: string; fokus: string[] }>();
+  const sichtbar = new Set(nichtAnwendbarSichtbar(p).map((z) => `${z.mass}|${z.fokus}`));
   for (const z of zeilen(p)) {
-    if (z.urteil !== 'nicht anwendbar') continue;
+    if (z.urteil !== 'nicht anwendbar' || !sichtbar.has(`${z.mass}|${z.fokus}`)) continue;
     const grund = grundText(z.grund ?? ''), k = `${z.mass}|${grund}`;
     (gruppen.get(k) ?? gruppen.set(k, { mass: z.mass, grund, fokus: [] }).get(k)!).fokus.push(z.fokus);
   }

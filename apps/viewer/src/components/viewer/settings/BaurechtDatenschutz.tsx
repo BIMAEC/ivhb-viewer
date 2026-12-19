@@ -18,7 +18,7 @@ export function BaurechtDatenschutz() {
         <p>Ausnahme: Öffnen Sie ein Modell über den Cloud-Speicher (Dropbox, OneDrive), wird es von diesem Dienst heruntergeladen.</p>
       </SettingsGroup>
 
-      <SettingsGroup title="Abrufe bei der Baurechtsprüfung">
+      <SettingsGroup title="Abrufe bei der Baurechtsvorprüfung">
         <p>Beim Prüfen holt der Viewer den Kontext der Parzelle aus öffentlichen Geodiensten. Gesendet werden Koordinaten bzw. die Parzellennummer (EGRID) und Ausschnitte um das Gebäude, nicht das Modell.</p>
         <ul className="list-disc space-y-1 pl-5">
           <li><span className="font-medium text-foreground">api3.geo.admin.ch</span> (swisstopo, Bund): Parzelle, Gemeinde, Adresse.</li>

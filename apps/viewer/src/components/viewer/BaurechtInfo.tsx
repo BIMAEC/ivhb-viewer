@@ -54,7 +54,7 @@ export function BaurechtLernen({ onClose }: { onClose: () => void }) {
     <div className="space-y-4 text-sm">
       <section>
         <h3 className="flex items-center gap-1.5 font-medium"><Route className="h-4 w-4" />Rundgang</h3>
-        <p className="mt-1 text-muted-foreground">Ein kurzer Rundgang führt durch die Schritte der Baurechtsprüfung: Modell öffnen, IDS-Validierung, Prüfung, Ergebnisse.</p>
+        <p className="mt-1 text-muted-foreground">Ein kurzer Rundgang führt durch die Schritte der Baurechtsvorprüfung: Modell öffnen, IDS-Validierung, Prüfung, Ergebnisse.</p>
         <button type="button" className="mt-1.5 font-medium text-primary underline-offset-2 hover:underline" onClick={() => { onClose(); startTour('baurecht', 'learn'); }}>Rundgang starten</button>
       </section>
       <section>

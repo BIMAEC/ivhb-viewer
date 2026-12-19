@@ -11,6 +11,8 @@ import { SCHILD_HOEHE, schildBreite } from './masslinienBild';
 
 export type Bildlinie = {
   key: string; x1: number; y1: number; x2: number; y2: number; text: string; farbe: string; textFarbe: string; nurText?: boolean; pfad?: string; gestrichelt?: boolean; /** DAR.9: a body, filled as one */ koerper?: true;
+  /** David 18.12.: die Fläche ist zum Teil vom Gebäude verdeckt: Pfad der Teile, die man sieht (leer: nichts); der Rest ist blasser. */
+  sicht?: string;
   /** DAR.3 (A3): the line in pieces seen and hidden by the building (only when a piece is hidden). */
   teile?: Array<{ x1: number; y1: number; x2: number; y2: number; sichtbar: boolean }>;
   /** DAR.3 (A2): the place of the label on the line (sx, sy) and where it is drawn (lx, ly), moved apart from others. */
@@ -31,12 +33,14 @@ export type Bildlinie = {
 export const VERDECKT_DECKKRAFT = 0.35;
 /** DAR.3 (A3): opacity of the label of a line the building hides entirely (still readable). */
 export const VERDECKT_SCHILD = 0.55;
+/** David 18.12.: Anteil der Deckkraft, den eine vom Gebäude verdeckte Fläche behält. */
+export const VERDECKT_FLAECHE = 0.25;
 
 export function MasslinienSvg({ bild, klammer }: { bild: readonly Bildlinie[]; /** UI.4: CSS clip-path auf das 3D-Fenster, damit nichts ins Seitenpanel ragt */ klammer?: string }) {
   return (
     <svg className="pointer-events-none fixed inset-0 z-[35] h-full w-full" style={klammer ? { clipPath: klammer } : undefined}>
       {/* DAR.4: first the lines and areas of all items, then all labels on top: an area drawn later no longer covers an earlier label */}
-      {bild.map((l) => {
+      {bild.map((l, ix) => {
         const lang = Math.hypot(l.x2 - l.x1, l.y2 - l.y1) || 1;
         // Short ticks across the line at both ends.
         const nx = (-(l.y2 - l.y1) / lang) * 6;
@@ -46,7 +50,17 @@ export function MasslinienSvg({ bild, klammer }: { bild: readonly Bildlinie[]; /
         const blass = (aus?: boolean) => (aus ? { strokeOpacity: VERDECKT_DECKKRAFT } : {});
         return (
           <g key={`${l.key}-linie`} stroke={l.farbe} strokeWidth={l.dick ? 5 : l.duenn ? 1 : 2}>
-            {l.pfad && <path d={l.pfad} fill={l.kante ? 'none' : l.farbe} fillOpacity={l.satt || l.koerper ? 0.35 : 0.15} strokeWidth={l.kante ? 1.5 : undefined} fillRule={l.koerper ? 'nonzero' : 'evenodd'} {...(l.koerper || l.blass ? { stroke: 'none' } : {})} />}
+            {l.pfad && l.sicht !== undefined && !l.koerper && (() => {
+              const v = l.satt ? 0.35 : 0.15, h = v * VERDECKT_FLAECHE, s = 1 - (1 - v) / (1 - h);
+              return (
+                <>
+                  <clipPath id={`sicht-${ix}`}><path d={l.sicht} /></clipPath>
+                  <path d={l.pfad} fill={l.kante ? 'none' : l.farbe} fillOpacity={h} fillRule="evenodd" strokeWidth={l.kante ? 1.5 : undefined} strokeOpacity={VERDECKT_DECKKRAFT * VERDECKT_FLAECHE + 0.1} {...(l.blass ? { stroke: 'none' } : {})} />
+                  <g clipPath={`url(#sicht-${ix})`}><path d={l.pfad} fill={l.kante ? 'none' : l.farbe} fillOpacity={s} fillRule="evenodd" strokeWidth={l.kante ? 1.5 : undefined} {...(l.blass ? { stroke: 'none' } : {})} /></g>
+                </>
+              );
+            })()}
+            {l.pfad && !(l.sicht !== undefined && !l.koerper) && <path d={l.pfad} fill={l.kante ? 'none' : l.farbe} fillOpacity={l.satt || l.koerper ? 0.35 : 0.15} strokeWidth={l.kante ? 1.5 : undefined} fillRule={l.koerper ? 'nonzero' : 'evenodd'} {...(l.koerper || l.blass ? { stroke: 'none' } : {})} />}
             {!l.nurText && (
               <>
                 {l.teile

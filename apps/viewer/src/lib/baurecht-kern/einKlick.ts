@@ -8,7 +8,7 @@
  *   1. Parzelle aus der Georeferenz (Anker des Modells, Kataster geo.admin.ch), mit Nachbarparzellen;
  *   2. Zone der Parzelle (Nutzungsplanung GIS-ZH), nur zur Anzeige und für den Atlas-Prompt;
  *   3. nur Variante B: Sollwerte von Atlas über den Relay, TS.B51 wie die Auswertung v051 (lib/atlas/atlasCheckliste.ts): drei Teile
- *      P2-v052/1, P2-v052/2, P2-v050/3 nach der Checkliste (pakete/baurecht/daten/checkliste.json), Zusammenführung und Umwandler des Kerns;
+ *      P2-v054/1, P2-v054/2, P2-v054/3 nach der Checkliste (pakete/baurecht/daten/checkliste.json), Zusammenführung und Umwandler des Kerns;
  *      TS.V11b: nacheinander, nie zwei zugleich, mindestens 6 s Abstand zwischen zwei Atlas-Anfragen, auch über Klicks hinweg
  *      (David 07.12.: so schnell wie das Limit erlaubt, 10 pro Minute); antwortet der Relay mit 429, so lange warten, wie Retry-After
  *      sagt (sonst 6 s), höchstens 3 Versuche, dann eine klare Meldung;

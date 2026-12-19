@@ -1,0 +1,14 @@
+/* David 18.12.: überall, wo man klicken kann, die Hand (zentral, statt an jeder Stelle einzeln) */
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+[role='tab'],
+[role='menuitem'],
+[role='option'],
+a[href],
+summary,
+select,
+input[type='checkbox'],
+input[type='radio'],
+label[for] {
+  cursor: pointer;
+}

@@ -4,6 +4,7 @@
 
 /** Baurecht fork (UPD.2): everything the fork mounts once in ViewerLayout, so that LTplus's layout carries one element for it. */
 import { useEffect } from 'react';
+import '@/baurecht.css';
 import { useBaurechtAutostartFromUrl } from '@/hooks/baurechtAutostart';
 import { atlasApiKeyAltlastLoeschen } from '@/lib/atlas/ivhbApi';
 import { pruefmodusAufraeumen, pruefmodusSperren, usePruefmodus } from '@/lib/pruefergebnis/pruefmodus';

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // ERZEUGT von tools/zielbild/kontext-uebersetzen.mjs aus ontologie/werkzeug/kontext.ttl und zuerich.ttl. Nicht von Hand ändern.
-// sha256 der Texte (ohne CR): 2aaaede11973b2526c3176b82a38f8206c95acd455474671237c8d88f08d8f2d
+// sha256 der Texte (ohne CR): 8bbc2602659c1088425d952431b9fc7207839840dc2faefb356bf32e239d6960
 import type { Kontextebene } from './zuordnung.ts';
 
 /** Wie kontext.ttl (nur die Ebenen mit Rohfakt und Reihenfolge), für Aufrufer ohne kontext.ttl. */

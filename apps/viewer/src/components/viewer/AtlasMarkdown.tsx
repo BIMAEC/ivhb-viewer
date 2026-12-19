@@ -4,7 +4,7 @@
 
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { FOKUS, verlinke, type FokusZiel } from '@/lib/pruefergebnis/atlasLinks';
+import { FOKUS, verlinke, zielVonLink, type FokusZiel } from '@/lib/pruefergebnis/atlasLinks';
 
 /**
  * An Atlas answer as formatted text: headings, paragraphs, lists, bold, tables (border, header row, scrolls sideways).
@@ -40,7 +40,7 @@ export function AtlasMarkdown({ text, ziele, zeige }: { text: string; ziele?: Re
   const komponenten: Components = !ziele?.size || !zeige ? KOMPONENTEN : {
     ...KOMPONENTEN,
     a: ({ href, children, node, ...p }) => {
-      const ziel = href?.startsWith(FOKUS) ? ziele.get(decodeURIComponent(href.slice(FOKUS.length))) : undefined;
+      const ziel = href?.startsWith(FOKUS) ? zielVonLink(ziele, href.slice(FOKUS.length)) : undefined;
       return ziel
         ? <button type="button" className="cursor-pointer text-primary underline underline-offset-2" title="Im 3D zeigen (nochmals klicken: aufheben)" onClick={() => zeige(ziel)}>{children}</button>
         : <a className="underline underline-offset-2" target="_blank" rel="noreferrer" href={href} {...p}>{children}</a>;

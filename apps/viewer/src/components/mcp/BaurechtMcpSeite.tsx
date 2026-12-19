@@ -81,7 +81,7 @@ const LITE_DESKTOP = `{
 const LITE_CODE = 'claude mcp add ifc-lite -- npx -y @ifc-lite/mcp /pfad/zu/Modell_A.ifc --read-only';
 
 export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebettet?: boolean } = {}): ReactNode {
-  useDocumentMeta('Baurechtsprüfung: CLI und MCP', NIGHT);
+  useDocumentMeta('Baurechtsvorprüfung: CLI und MCP', NIGHT);
   const [tab, setTab] = useState<'desktop' | 'code'>('desktop');
   const eingebettet = imFenster || (typeof window !== 'undefined' && window.self !== window.top);
   const reiter = (
@@ -98,7 +98,7 @@ export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebett
         {!eingebettet && <a href="/" className="inline-flex items-center gap-2 text-sm hover:underline" style={{ color: PAPER_DIM }}><ArrowLeft size={14} />Zurück zum Viewer</a>}
         <header className="pb-12 pt-10">
           <div style={{ ...mono, color: ACCENT }} className="mb-3 text-xs uppercase tracking-[0.22em]">CLI und MCP</div>
-          <h1 style={display} className="text-5xl leading-[1.05] tracking-tight">Baurechtsprüfung auf der Kommandozeile und mit einem KI-Assistenten</h1>
+          <h1 style={display} className="text-5xl leading-[1.05] tracking-tight">Baurechtsvorprüfung auf der Kommandozeile und mit einem KI-Assistenten</h1>
           <p className="mt-5 max-w-[40rem] text-base leading-relaxed" style={{ color: PAPER_DIM }}>
             Dieselbe Prüfung wie im Viewer läuft auch ohne ihn: auf der Kommandozeile (CLI) und als MCP-Prüfwerkzeug, das ein KI-Assistent selbst aufruft.
           </p>
@@ -111,18 +111,28 @@ export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebett
           <p>CLI und Prüfwerkzeug lesen zwei Ordner aus der Umgebung: <code style={mono}>IFCLITE_DIR</code>, der gebaute Viewer (<code style={mono}>core/ifc-lite</code>), und <code style={mono}>PRUEF_WERKZEUGE</code>, ein Ordner mit <code style={mono}>shacl-npm</code> und <code style={mono}>oxigraph-npm</code> (n3, Comunica, shacl-engine, oxigraph in den Versionen aus <code style={mono}>package.json</code>). Beide gehen auch als Option (<code style={mono}>--ifclite</code>, <code style={mono}>--werkzeuge</code>).</p>
         </Section>
 
-        <Section nr="02" eyebrow="Kommandozeile" title="Modell_A.ifc mit der CLI prüfen">
+        <Section nr="02" eyebrow="Kommandozeile" title="Demo A (Modell_A.ifc) mit der CLI prüfen">
+          <p>Alle Beispiele auf dieser Seite nehmen die zwei Demomodelle der Startseite. Der Viewer liefert sie unter <code style={mono}>/demo/</code> aus, im Repo des Viewers liegen sie in <code style={mono}>apps/viewer/public/demo/</code>:</p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li><b>Demo A</b>: <Ext href="https://ivhb-check.ch/demo/Modell_A.ifc">Modell_A.ifc</Ext>, Einfamilienhaus mit Satteldach und Kleinbaute, Embrach, Parzelle 2750, Zone W3.</li>
+            <li><b>Demo B</b>: <Ext href="https://ivhb-check.ch/demo/Modell_B.ifc">Modell_B.ifc</Ext>, Wohnhaus mit Flachdach und Attikageschoss, Elgg, Parzelle EL5324, Zone W2A.</li>
+          </ul>
+          <p>Die Dateien herunterladen und in den Arbeitsordner legen; die Befehle unten nennen sie ohne Pfad.</p>
           <div className="grid grid-cols-1 gap-4">
             <Card title="1. IDS-Prüfung">
-              Die IDS-Datei mit den Angaben, die das Modell enthalten muss, wird aus der Ontologie geschrieben; danach prüft die CLI von ifc-lite das Modell dagegen. Im Viewer: Register «Baurechtsprüfung», «IDS-Validierung».
+              Die IDS-Datei mit den Angaben, die das Modell enthalten muss, wird aus der Ontologie geschrieben; danach prüft die CLI von ifc-lite das Modell dagegen. Im Viewer: Register «Baurechtsvorprüfung», «IDS-Validierung».
               <Code id="ids">{'node cli/ids.mjs --aus baurecht.ids\nnpx -y @ifc-lite/cli ids Modell_A.ifc baurecht.ids'}</Code>
             </Card>
-            <Card title="2. Baurechtsprüfung">
+            <Card title="2. Baurechtsvorprüfung">
               Im Ordner <code style={mono}>pakete/baurecht</code>. Ohne <code style={mono}>--kontext</code> holt sie den Kontext live aus den Geodiensten (Parzelle, Zone, Nachbargebäude, Terrain) und schreibt ihn neben das Prüfpaket. Das Prüfpaket enthält Urteile, Zustände, Hinweise und Zeiten.
               <Code id="pruefe">{'node cli/pruefe.mjs Modell_A.ifc --aus pruefpaket.json'}</Code>
               Denselben Lauf ohne Netz wiederholen, mit dem gespeicherten Kontext:
               <Code id="pruefe-kontext">{'node cli/pruefe.mjs Modell_A.ifc --kontext pruefpaket.kontext.json --aus pruefpaket2.json'}</Code>
               Weitere Optionen: <code style={mono}>--zonen-ordner &lt;ordner&gt;</code>, <code style={mono}>--ontologie &lt;ordner&gt;</code>.
+              <div className="mt-3 font-medium" style={{ color: PAPER }}>Ergebnis für Demo A (Lauf vom 19.12.2026, Kontext live)</div>
+              Die CLI druckt am Ende eine Zeile:
+              <Code id="pruefe-ausgabe">{'Modell_A.ifc: ok, fakten 5454, urteile 57 (verletzt 0), r3 0, hinweise 12, offen -, rueckfall-index 0, gesamt 43392.1 ms'}</Code>
+              Das Prüfpaket nennt als Ort Parzelle ZH 2750 (Embrach, Zone W3). Es enthält 57 Urteile, keines verletzt, und 12 Hinweise, zum Beispiel zur Bodenplatte als vorspringendem Gebäudeteil beim Grenzabstand. Der Lauf dauerte rund 43 Sekunden. Die Zahlen ändern sich, wenn sich die Ontologie oder die Geodienste ändern.
             </Card>
           </div>
         </Section>
@@ -157,12 +167,17 @@ export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebett
           </div>
         </Section>
 
-        <Section nr="05" eyebrow="Beispiel-Fragen" title="Fragen an Modell_A.ifc">
+        <Section nr="05" eyebrow="Beispiel-Fragen" title="Fragen zu Demo A und Demo B">
+          <p>Mit dem Prüfwerkzeug (Pfad zur heruntergeladenen Datei angeben):</p>
           <ul className="list-disc space-y-2 pl-5">
-            <li>«Prüfe Modell_A.ifc und nenne die verletzten Urteile mit Fundstelle.»</li>
-            <li>«Welche Hinweise gibt das Prüfpaket zu Seite 3?»</li>
-            <li>«Zeige die Wände von Seite 3 in Modell_A.ifc mit ihren Eigenschaften.»</li>
-            <li>«Welche Räume in Modell_A.ifc haben keine Nutzungsangabe?»</li>
+            <li>Demo A: «Prüfe Modell_A.ifc und nenne die verletzten Urteile mit Fundstelle.» Erwartet: 57 Urteile, keines verletzt.</li>
+            <li>Demo A: «Welche Hinweise gibt das Prüfpaket zum Grenzabstand?»</li>
+            <li>Demo B: «Prüfe Modell_B.ifc (Elgg, Parzelle EL5324, Zone W2A): Wie gross ist der Rücksprung der Attika, und hält die Fassadenhöhe das Mass der Zone ein?»</li>
+          </ul>
+          <p>Mit dem ifc-lite-Server zum Nachschauen im Modell:</p>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>Demo A: «Welche Räume in Modell_A.ifc haben keine Nutzungsangabe?»</li>
+            <li>Demo B: «Zeige die Geschosse von Modell_B.ifc mit ihren Höhen und nenne das Attikageschoss.»</li>
           </ul>
         </Section>
 

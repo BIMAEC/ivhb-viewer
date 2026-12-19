@@ -18,8 +18,36 @@ export interface Rueckfrage {
   options?: string[];
   auto_submit?: boolean;
 }
+/** ATL.13: ein Dokument, das Atlas für die Antwort benutzt hat (`sources` im done-Event, Integrationsleitfaden 3.3). */
+export interface Quelle {
+  law?: string;
+  reference?: string;
+  section?: string;
+  printed_page?: number | string;
+  url?: string;
+  /** Auszug aus dem Dokument, auf 600 Zeichen gekürzt */
+  excerpt?: string;
+}
+
+const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : undefined);
+
+/** `sources` einer Antwort in die kleine Form; was kein Objekt ist, entfällt. Nichts wird ergänzt (auch keine Adresse). */
+export function quellenVon(roh: unknown): Quelle[] {
+  if (!Array.isArray(roh)) return [];
+  return roh.flatMap((x): Quelle[] => {
+    if (!x || typeof x !== 'object') return [];
+    const o = x as Record<string, unknown>;
+    const q: Quelle = {
+      law: text(o.law), reference: text(o.reference), section: text(o.section), printed_page: text(o.printed_page),
+      url: /^https?:\/\//i.test(String(o.url ?? '')) ? String(o.url) : undefined, excerpt: text(o.excerpt)?.slice(0, 600),
+    };
+    return Object.values(q).some(Boolean) ? [Object.fromEntries(Object.entries(q).filter(([, v]) => v !== undefined)) as Quelle] : [];
+  });
+}
+
 export interface ChatAntwort {
   answer: string;
+  sources?: unknown[];
   response_meta?: { synthesizer_llm?: string; knowledge_base_version?: string };
   clarification_questions?: Rueckfrage[] | null;
 }

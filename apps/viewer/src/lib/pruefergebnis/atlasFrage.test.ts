@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { baueFragePrompt, FRAGE_PROMPT_ID, hauptwohnseiteZeilen, kontextAuswahl, kontextPruefresultat, MAX_ELEMENT_ZEICHEN, MAX_ELEMENTE, MAX_FRAGE_ZEICHEN, rechtsgrundlageText, type GewaehltesElement } from './atlasFrage';
+import { baueFragePrompt, FRAGE_PROMPT_ID, hauptwohnseiteZeilen, vorsprungZeilen, kontextAuswahl, kontextPruefresultat, MAX_ELEMENT_ZEICHEN, MAX_ELEMENTE, MAX_FRAGE_ZEICHEN, rechtsgrundlageText, type GewaehltesElement } from './atlasFrage';
 import { alsPruefergebnis } from '@/lib/baurecht-kern/paket';
 import { darstellungAusQuads } from '@/lib/baurecht-kern/darstellung';
 import { holeVorlage } from '@/lib/rdf/promptVorlagen';
@@ -43,9 +43,13 @@ const URTEIL_ENDE = / \| (verletzt|erfüllt)( \(Fundstelle: [^)]*\))?$/;
 const urteilsZeilen = (t: string) => t.split('\n').filter((z) => URTEIL_ENDE.test(z)).length;
 
 describe('Atlas fragen: Kontext und Prompt (UI.1)', () => {
-  it('the template (P5-v003 since UI.1 of 11.12.) is in the viewer and has the four placeholders; P5-v001 stays', () => {
+  it('the template (P5-v005 since ATL.14: nothing from the context the question does not ask for) is in the viewer and has the four placeholders; P5-v001 stays', () => {
     const v = holeVorlage(FRAGE_PROMPT_ID);
-    assert.equal(FRAGE_PROMPT_ID, 'P5-v003');
+    assert.equal(FRAGE_PROMPT_ID, 'P5-v005');
+    assert.ok(holeVorlage('P5-v004').text.includes('keine Linkliste'), 'P5-v004 stays');
+    assert.ok(holeVorlage(FRAGE_PROMPT_ID).text.includes('Weitere'));
+    assert.ok(holeVorlage('P5-v003').text.includes('Nenne keine Seiten- oder Baukörpernummern.'), 'P5-v003 stays');
+    assert.ok(holeVorlage(FRAGE_PROMPT_ID).text.includes('keine Linkliste'));
     assert.ok(holeVorlage(FRAGE_PROMPT_ID).text.includes('Nenne keine Seiten- oder Baukörpernummern.'));
     for (const ph of ['{PARZELLE}', '{PRUEFRESULTAT}', '{AUSWAHL}', '{FRAGE}']) assert.ok(v.text.includes(ph), ph);
     assert.match(v.sha256, /^[0-9a-f]{64}$/);
@@ -255,5 +259,24 @@ describe('ATL.6: die Hauptwohnseite geht mit', () => {
     const p = baueFragePrompt(holeVorlage(FRAGE_PROMPT_ID).text, { kopf: { ...KOPF, hauptwohnseite: hauptwohnseiteZeilen(d) }, paket: P, elemente: [], frage: 'Welche ist die Hauptwohnseite?' });
     assert.match(p, /Hauptwohnseite \(Angaben des Prüfkerns\):/);
     assert.deepEqual(hauptwohnseiteZeilen(darstellungAusQuads([])), []);
+  });
+});
+
+describe('ATL.10: Hinweise «Raum endet unter der Decke» mit Raumnamen im Atlas-Kontext', () => {
+  it('jeder Raum steht mit Namen und Wert im Prompt', () => {
+    const R = (n: string, v: string, g: string) => ({ fokus: g, text: `Raum «${n}» endet ${v} m unter der Decke. Die lichte Höhe ist bis zur Decke gemessen; die Decke liegt höher.` });
+    const p: Pruefergebnis = { ...P, hinweise: [R('Zimmer', '0,26', 'AAAAAAAAAAAAAAAAAAAAAA'), R('Bad', '0,30', 'BBBBBBBBBBBBBBBBBBBBBB'), R('Zimmer', '0,26', 'CCCCCCCCCCCCCCCCCCCCCC')] };
+    const text = kontextPruefresultat(p, KOPF, 20_000, name);
+    assert.match(text, /3 Räume enden unter der Decke \(Zimmer 0,26 m; Bad 0,30 m; Zimmer 0,26 m\)/);
+  });
+});
+
+describe('ATL.11: Vorsprünge mit Bauteilnamen im Atlas-Kontext', () => {
+  it('je Fassade die Bauteile mit Namen; ohne Vorsprung keine Zeile', () => {
+    const n = (g: string) => ({ a: 'Bodenplatte', b: 'Geländer', c: 'Bodenplatte' } as Record<string, string>)[g];
+    const z = vorsprungZeilen({ '1:seite:2': ['a', 'b'], '1:seite:1': ['c'], '1:seite:9': [] }, new Map([['1:seite:2', 'Ostfassade'], ['1:seite:1', 'Westfassade']]), n);
+    assert.deepEqual(z, ['Vorsprung an der Ostfassade: 2 Bauteile (Bodenplatte; Geländer)', 'Vorsprung an der Westfassade: 1 Bauteil (Bodenplatte)']);
+    const text = kontextPruefresultat(P, { ...KOPF, vorsprungZeilen: z }, 20_000, name);
+    assert.ok(text.includes('Vorsprung an der Ostfassade: 2 Bauteile (Bodenplatte; Geländer)'));
   });
 });

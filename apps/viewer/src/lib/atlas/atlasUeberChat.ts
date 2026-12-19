@@ -11,7 +11,7 @@
  */
 
 import { useAtlasAuth } from './auth';
-import { AtlasChatError, frageAtlas, neueSession } from './chatApi';
+import { AtlasChatError, frageAtlas, neueSession, quellenVon, type Quelle } from './chatApi';
 import { AtlasIvhbError, ohneCodeZaun, type AtlasSollGraph, type FetchAtlasSollGraphOptions } from './ivhbApi';
 
 export type FetchUeberChatOptions = Pick<FetchAtlasSollGraphOptions, 'egrid' | 'prompt' | 'signal'> & { readonly json?: boolean };
@@ -82,20 +82,22 @@ export async function fetchAtlasUeberChat(address: string, options: FetchUeberCh
 
   const started = Date.now();
   const versuche = options.json ? 2 : 1;
+  let quellen: Quelle[] = [];
   for (let i = 1; i <= versuche; i++) {
     let antwort: string;
     try {
       // a new session per query: the prompt carries everything, and sessions of different queries must not mix
       const a = await frageAtlas(prompt, neueSession(), {}, options.signal);
       antwort = a.answer;
+      quellen = quellenVon(a.sources);
     } catch (e) {
       throw alsIvhbFehler(e, options.signal);
     }
     const text = ohneCodeZaun(antwort);
     if (text === '') throw new AtlasIvhbError('invalid-response', 'Atlas hat eine leere Antwort geliefert.');
-    if (!options.json) return { address: address.trim(), modus: 'prompt', jsonLd: text, durationMs: Date.now() - started };
+    if (!options.json) return { address: address.trim(), modus: 'prompt', jsonLd: text, quellen, durationMs: Date.now() - started };
     const json = extrahiereJson(antwort);
-    if (json) return { address: address.trim(), modus: 'prompt', jsonLd: json, durationMs: Date.now() - started };
+    if (json) return { address: address.trim(), modus: 'prompt', jsonLd: json, quellen, durationMs: Date.now() - started };
     if (i === versuche) throw new AtlasIvhbError('invalid-response', `Atlas hat kein gültiges JSON geliefert (Antwort ungültig oder abgeschnitten): ${text.slice(0, 120)}`);
   }
   throw new AtlasIvhbError('invalid-response', 'Atlas hat nicht geantwortet.');

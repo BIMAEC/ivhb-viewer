@@ -160,7 +160,7 @@ describe('vorlauf (TS.V11b)', () => {
     assert.equal(f.maxOffen(), 1);
   });
 
-  it('B fragt in drei Teilen P2-v052/1, P2-v052/2, P2-v050/3, das Soll ist die Zonendatei des Kerns (AP.2: Form wie der Skill zonenwert)', async () => {
+  it('B fragt in drei Teilen P2-v054/1, P2-v054/2, P2-v054/3, das Soll ist die Zonendatei des Kerns (AP.2: Form wie der Skill zonenwert)', async () => {
     const f = fakes();
     const gesendet: Array<{ adresse: string; egrid?: string; prompt?: string }> = [];
     const echt = f.q.atlas!;
@@ -175,10 +175,24 @@ describe('vorlauf (TS.V11b)', () => {
     assert.match(v.sollB.text, /rd:Zone_Richterswil_W2_30__grenzabstand_klein a ivhb:Grenzwert/);
     assert.match(v.sollB.text, /__vollgeschosse a ivhb:Grenzwert/);
     assert.match(v.sollB.text, /__baumasse_mindest a ivhb:Grenzwert/);
-    assert.ok(v.sollB.text.includes('Werte aus Atlas-Antworten nach der Checkliste (r1 + r2 + r3, P2-v052 Teil 1 + P2-v052 Teil 2 + P2-v050 Teil 3, Wiederholung 1)'), v.sollB.text.split('\n')[5]);
+    assert.ok(v.sollB.text.includes('Werte aus Atlas-Antworten nach der Checkliste (r1 + r2 + r3, P2-v054 Teil 1 + P2-v054 Teil 2 + P2-v054 Teil 3, Wiederholung 1)'), v.sollB.text.split('\n')[5]);
     assert.match(v.sollB.text, /rd:quelle "Baurechtsbot \(Atlas\)"/);
     assert.ok(!/rd:pruefstand "atlas/.test(v.sollB.text));
-    assert.match(v.sollB.quelle, /^Atlas P2-v052 \(3 Teile, Checkliste v14, /);
+    assert.match(v.sollB.quelle, /^Atlas P2-v054 \(3 Teile, Checkliste v14, /);
+  });
+
+  it('ZV.10, ZV.12: B sendet P2-v054, jede neue Regel genau einmal; Quelle «Atlas P2-v054». Der Zonen-Validator nimmt dieselben Prompts aus diesem Vorlauf', async () => {
+    const f = fakes();
+    const gesendet: string[] = [];
+    const echt = f.q.atlas!;
+    f.q.atlas = ((a: string, o: { prompt?: string }) => { gesendet.push(o.prompt ?? ''); return echt(a, o as never); }) as Quellen['atlas'];
+    const v = await vorlauf('B', () => {}, f.q);
+    assert.match(v.sollB!.quelle, /^Atlas P2-v054 /);
+    assert.equal(gesendet.length, 3);
+    for (const regel of ['Lehne keinen Teil ab; setze für jeden Punkt einzeln', '«unklar» nur dann, wenn die Stelle gefunden ist', 'den Wert der eigenen Zone nach ihrer Stellung zuordnen', '«zitat» als Markdown-Tabelle mit Zeilenumbrüchen']) {
+      assert.ok(gesendet.every((p) => p.split(regel).length === 2), `${regel}: genau einmal`);
+    }
+    for (const t of [1, 2, 3]) assert.ok(v.hinweise.some((h) => h.startsWith(`Atlas P2-v054 Teil ${t}:`)), v.hinweise.join(' | '));
   });
 
   it('TS.B51b: B auf einer Parzelle mit zwei Zonen fragt nur die erste und sagt es («nur erste Zone geprüft»); mit einer Zone kein Hinweis', async () => {
@@ -215,7 +229,7 @@ describe('vorlauf (TS.V11b)', () => {
   it('TS.B51: eine unlesbare Atlas-Antwort bricht B ab, keine Prüfung', async () => {
     let aufrufe = 0;
     const f = fakes((async () => { aufrufe++; return { address: '', modus: 'prompt', jsonLd: 'Rechtssuche fehlgeschlagen', requestId: 'x', durationMs: 1 }; }) as unknown as Quellen['atlas']);
-    await assert.rejects(vorlauf('B', () => {}, f.q), /Teil 1 \(P2-v052\): keine lesbare Antwort/);
+    await assert.rejects(vorlauf('B', () => {}, f.q), /Teil 1 \(P2-v054\): keine lesbare Antwort/);
     assert.equal(aufrufe, 1);   // Abbruch nach Teil 1, Teil 2 und 3 werden nicht mehr gefragt
   });
 

@@ -6,8 +6,9 @@
 export function BaurechtName({ className }: { className?: string }) {
   return (
     <span className={`inline-flex select-none flex-col gap-0.5 leading-none text-foreground ${className ?? ''}`}>
+      {/* David 19.12.: «oben links nur das logo bitte»; der Text «IVHB - CHECK: Vorprüfung mit IFC» steht nur im Tab-Titel */}
       <a href="/" className="self-start hover:opacity-70" title="Zur Startseite (ein geladenes Modell wird geschlossen)" data-testid="brand-startseite">
-        <img src="/ivhb-check-logo.svg" alt="ivhb-check.ch" className="h-5 w-auto dark:bg-white" draggable={false} />
+        <img src="/ivhb-check-logo.svg" alt="IVHB - CHECK" className="h-5 w-auto dark:bg-white" draggable={false} />
       </a>
       <span className="text-[9px] text-muted-foreground">
         basiert auf{' '}

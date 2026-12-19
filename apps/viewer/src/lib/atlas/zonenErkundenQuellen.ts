@@ -17,11 +17,14 @@ export interface Vergleich {
   messweise?: string;
   /** Stelle im IVHB-Anhang 1, wo die Ontologie sie nennt */
   ivhbStelle?: string;
+  /** ZV.13: Definition des Begriffs (skos:definition), bei Zählgrössen die der gezählten Klassen; nur gelesen */
+  definition?: string;
 }
 
 const bloecke = (t: string): string[] => t.replace(/\r\n/g, '\n').split(/\n\s*\n/);
 const kurz = (id: string | undefined) => (id ?? '').replace(/^ivhb:/, '');
 const wert = (b: string, p: string) => new RegExp(`${p}\\s+("(?:[^"\\\\]|\\\\.)*"(?:@\\w+)?|[^\\s;]+)`).exec(b)?.[1]?.replace(/^"|"(@\w+)?$/g, '');
+const definition = (b: string) => (/skos:definition\s+"""([\s\S]*?)"""/.exec(b)?.[1] ?? /skos:definition\s+"([^"]*)"/.exec(b)?.[1])?.replace(/\s*\(ivhb:[^)]*\)/g, "").trim();
 const label = (b: string) => /rdfs:label\s+"([^"]*)"@de/.exec(b)?.[1];
 
 /** `texte`: ivhb.ttl und zuerich.ttl (Reihenfolge gleich). */
@@ -35,15 +38,20 @@ export function vergleichsquellen(texte: readonly string[]): (e: { mass?: string
     const mess = e.messweise ? alle.find((b) => stehtAn(b, e.messweise!) && label(b)) ?? alle.find((b) => stehtAn(b, e.messweise!)) : undefined;
     if (begriff) aus.begriff = label(begriff) ?? kurz(e.mass);
     else if (e.mass) aus.begriff = kurz(e.mass);
+    if (begriff) {
+      const ziele = /ivhb:zaehlt\s+([^;.]+)/.exec(begriff)?.[1]?.split(',').map((x) => x.trim()).filter(Boolean) ?? [];
+      const d = definition(begriff) ?? ziele.map((id) => { const b = alle.find((x) => stehtAn(x, id) && definition(x)); return b ? definition(b) : undefined; }).filter(Boolean).join(' ');
+      if (d) aus.definition = d;
+    }
     if (mess) aus.messweise = label(mess) ?? kurz(e.messweise);
     else if (e.messweise) aus.messweise = kurz(e.messweise);
     const stelle = (begriff && wert(begriff, 'dct:source')) || (mess && wert(mess, 'dct:source')) || undefined;
     if (stelle) aus.ivhbStelle = stelle;
     const kanton: string[] = [];
-    // Messparameter des Kantons zur selben Messweise
+    // Messparameter des Kantons zur selben Messweise; ZV.15: nur Rechtswerte, nicht die eigenen Festlegungen (Toleranzen der Messung)
     if (e.art === 'Messparameter' && e.messweise) {
       for (const b of alle) {
-        if (!/a ivhb:Messparameter/.test(b) || !kantonal(b) || !new RegExp(`ivhb:fuerMessweise\\s+${e.messweise.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(b)) continue;
+        if (!/a ivhb:Messparameter/.test(b) || !kantonal(b) || /Eigene Festlegung/.test(b) || !new RegExp(`ivhb:fuerMessweise\\s+${e.messweise.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(b)) continue;
         const w = wert(b, 'ivhb:wert');
         if (w !== undefined) kanton.push(`${w}${label(b) ? ` (${label(b)})` : ''}${wert(b, 'ivhb:fundstelle') ? `, ${wert(b, 'ivhb:fundstelle')}` : ''}`);
       }

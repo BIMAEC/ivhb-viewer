@@ -27,6 +27,8 @@ export interface HinweisZeile {
   /** HZU.1: Bauteile mit Namen (Links im Text) und Einzelheiten zum Aufklappen. */
   elemente?: { id: string; name: string }[];
   details?: string[];
+  /** ATL.10: je Bauteil eine kurze Angabe («Zimmer 0,26 m»), nur für «Atlas fragen» */
+  je?: string[];
 }
 export interface HinweisGruppe {
   /** The topic: the head of the text before the colon without the brackets, or the first sentence. */
@@ -63,7 +65,8 @@ export function kopfUndRest(text: string): { kopf: string; rest: string } {
 
 /** Topic and detail of a head: the brackets go into the detail («Grenzabstand unterschritten», «5.131 m statt 8 m»). */
 function themaUndDetail(kopf: string): { thema: string; detail: string } {
-  const klammern = [...kopf.matchAll(/\(([^)]*)\)/g)].map((m) => m[1].trim());
+  // David 18.12.: «(Ausblick)» (Mass noch nicht geprüft) wird nirgends angezeigt
+  const klammern = [...kopf.matchAll(/\(([^)]*)\)/g)].map((m) => m[1].trim()).filter((k) => !/^Ausblick$/i.test(k));
   const thema = kopf.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
   return { thema: thema || kopf, detail: klammern.join(', ') };
 }
@@ -113,12 +116,12 @@ export function gegliederteHinweise(p: Pruefergebnis, name?: (guid: string) => s
   const zumModell = hinweise.filter((h) => !NICHT_GEPRUEFT.test(h.text));
   const nichtGeprueft = hinweise.filter((h) => NICHT_GEPRUEFT.test(h.text));
   const unter = zumModell.filter((h) => UNTER_DECKE.test(h.text));
-  return { zumModell: [...gruppiere(zumModell.filter((h) => !unter.includes(h)), ort), ...unterDecke(unter)], nichtGeprueft: gruppiere(nichtGeprueft, ort) };
+  return { zumModell: [...gruppiere(zumModell.filter((h) => !unter.includes(h)), ort), ...unterDecke(unter, (g) => name?.(g))], nichtGeprueft: gruppiere(nichtGeprueft, ort) };
 }
 
 /** David 16.12.: «Raum … endet x m unter der Decke» je Raum zu EINER Zeile mit allen Räumen. */
 const UNTER_DECKE = /^Raum(?: «[^»]*»| ohne Namen(?: \([^)]*\))?)? endet (\d+[.,]\d+) m unter der Decke\.\s*/;
-function unterDecke(hs: ReadonlyArray<{ fokus: string; text: string; elemente?: { id: string; name: string }[] }>): HinweisGruppe[] {
+function unterDecke(hs: ReadonlyArray<{ fokus: string; text: string; elemente?: { id: string; name: string }[] }>, name: (guid: string) => string | undefined = () => undefined): HinweisGruppe[] {
   if (hs.length === 0) return [];
   const m = hs.map((h) => Number(UNTER_DECKE.exec(h.text)![1]!.replace(',', '.'))).sort((a, b) => a - b);
   const z = (v: number) => v.toFixed(2).replace('.', ',');
@@ -126,7 +129,7 @@ function unterDecke(hs: ReadonlyArray<{ fokus: string; text: string; elemente?: 
   return [{
     thema: hs.length === 1 ? 'Raum endet unter der Decke' : `${hs.length} Räume enden unter der Decke`,
     saetze: saetze(ohneNummern(hs[0]!.text.replace(UNTER_DECKE, ''))),
-    zeilen: [{ orte: [], elemente: hs.flatMap((h) => h.elemente ?? []), detail: lo === hi ? `${lo} m` : `${lo}–${hi} m`, guids: hs.map((h) => h.fokus), saetze: [] }],
+    zeilen: [{ orte: [], elemente: hs.flatMap((h) => h.elemente ?? []), detail: lo === hi ? `${lo} m` : `${lo}–${hi} m`, guids: hs.map((h) => h.fokus), saetze: [], je: hs.slice(0, 15).map((h) => `${/«([^»]*)»/.exec(h.text)?.[1] ?? h.elemente?.[0]?.name ?? name(h.fokus) ?? 'Raum ohne Namen'} ${UNTER_DECKE.exec(h.text)![1]} m`).concat(hs.length > 15 ? [`… und ${hs.length - 15} weitere`] : []) }],
     anzahl: hs.length,
   }];
 }

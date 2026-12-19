@@ -4,7 +4,7 @@
 
 /**
  * «Prüfen B (Atlas)»: Sollwerte einer Zone aus Atlas nach der Checkliste (AP.2: Checkliste v14, Form der Zonendatei wie der Skill zonenwert):
- *   - drei Anfragen je Parzelle: P2-v052 Teil 1 und 2, P2-v050 Teil 3 (Vorlagen aus promptVorlagen.generated.ts), gefüllt mit rendernPlatzhalter des Kerns;
+ *   - drei Anfragen je Parzelle: P2-v054 Teil 1, 2 und 3 (Vorlagen aus promptVorlagen.generated.ts), gefüllt mit rendernPlatzhalter des Kerns;
  *   - {NACHFRAGE} je Teil aus den Testfällen (pakete/baurecht/daten/checkliste-zonen-6.json, für alle Parzellen gleich);
  *   - Zusammenführung und Umwandler: zonendateiAusTeilen des Kerns mit der Checkliste (pakete/baurecht/daten/checkliste.json) und der
  *     Teile-Zuordnung pakete/baurecht/daten/checkliste-teile.json.
@@ -17,13 +17,17 @@ import testfaelleText from '@pruefung/root/pakete/baurecht/daten/checkliste-zone
 import teileText from '@pruefung/root/pakete/baurecht/daten/checkliste-teile.json?raw';
 import { holeVorlage, type PromptVorlage } from '@/lib/rdf/promptVorlagen';
 
-/** Die drei Teile (AP.2): P2-v052 Teil 1 und 2, Teil 3 unverändert P2-v050. */
+/**
+ * Die drei Teile: P2-v054 (ZV.12: P2-v052/1, P2-v052/2, P2-v050/3 mit vier Regeln mehr, davon das Zitat aus Tabellen als Markdown-Tabelle).
+ * Seit ZV.10 (David 19.12.) fragen «Prüfen B» und der Zonen-Validator («Neue Zone erkunden», derselbe Vorlauf) beide damit; die älteren
+ * Vorlagen (P2-v050, P2-v052, P2-v053) bleiben für alte Läufe in der Datei.
+ */
 export const B_TEILE = [
-  { id: 'P2-v052', teil: 1 },
-  { id: 'P2-v052', teil: 2 },
-  { id: 'P2-v050', teil: 3 },
+  { id: 'P2-v054', teil: 1 },
+  { id: 'P2-v054', teil: 2 },
+  { id: 'P2-v054', teil: 3 },
 ] as const;
-export const B_SERIE = 'P2-v052';
+export const B_SERIE = 'P2-v054';
 export const B_CHECKLISTE = 'pakete/baurecht/daten/checkliste.json';
 /** Version der Checkliste (Feld «version», erstes Wort), für die Quelle des Solls. */
 export const B_CHECKLISTE_VERSION = String((JSON.parse(checklisteText) as { version?: string }).version ?? '').split(' ')[0];
@@ -47,6 +51,8 @@ export const NACHFRAGE: Readonly<Record<string, string>> = (() => {
 /** Antwort lesbar (JSON mit punkte)? Aus dem Kern. */
 export const leseCheckAntwort = kern.leseCheckAntwort;
 
+/** Die Themen der Checkliste mit ihrer Überschrift, in der Reihenfolge der Datei (Feld «themen»). */
+export const CHECK_THEMEN: ReadonlyArray<readonly [string, string]> = Object.entries((JSON.parse(checklisteText) as { themen?: Record<string, string> }).themen ?? {});
 export function checklistenElemente(): readonly kern.ChecklistenElement[] { return CHECKLISTE.elemente; }
 
 /** Die Parzelle wie ein Testfall (adresse, nummer, egrid, e, n, gemeinde, zone, bez). */

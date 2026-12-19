@@ -8,7 +8,8 @@
  */
 
 import { BAURECHT_TAB, VALIDIEREN_TAB } from '@/lib/pruefergebnis/pruefmodus';
-import { TOUR_ANCHORS, activityAnchor, type TourAnchorId } from '../anchors';
+import { TOUR_ANCHORS, type TourAnchorId } from '../anchors';
+import { nextStep } from '../controller';
 import type { TourDefinition } from '../types';
 
 /** Anchors in the register «Baurechtsprüfung» (set in ribbon/BaurechtGruppe.tsx). */
@@ -17,13 +18,15 @@ export const BAURECHT_ANKER = {
   modellierung: 'baurecht-modellierung' as TourAnchorId,
   vorpruefung: 'baurecht-vorpruefung' as TourAnchorId,
   zone: 'baurecht-zone' as TourAnchorId,
+  panel: 'baurecht-panel' as TourAnchorId,
 };
 
-const ergebnisse = activityAnchor('baurecht');
+// David 18.12.: die Karte steht links neben dem Fenster der Ergebnisse (am Fenster selbst verankert), nicht darüber
+const ergebnisse = BAURECHT_ANKER.panel;
 
 export const BAURECHT_TOUR: TourDefinition = {
   id: 'baurecht',
-  title: 'Rundgang Baurechtsprüfung',
+  title: 'Rundgang Baurechtsvorprüfung',
   description: 'Modell öffnen, vorbereiten, prüfen und die Ergebnisse lesen.',
   minutes: 2,
   version: 1,
@@ -33,11 +36,13 @@ export const BAURECHT_TOUR: TourDefinition = {
       title: 'Modell öffnen',
       body: 'Eine georeferenzierte IFC-Datei öffnen oder ins Fenster ziehen.',
       expectsModelLoad: true,
+      // David 18.12.: jeder Schritt braucht «Weiter», auch der, der auf das Öffnen eines Modells wartet
+      action: { label: 'Weiter', run: () => nextStep() },
       gate: { predicate: (s) => s.models.size > 0 && !s.loading && !s.geometryStreamingActive, hintAfterMs: 30_000 },
     },
     {
-      id: 'register', kind: 'passive', anchor: TOUR_ANCHORS.ribbonTabs, placement: 'bottom',
-      title: 'Register Baurechtsprüfung',
+      id: 'register', kind: 'passive', anchor: BAURECHT_ANKER.erklaerung, placement: 'bottom',   // an der Knopfreihe, damit die Karte (mit Kreuz) unter dem Register liegt, nicht darunter verdeckt
+      title: 'Register Baurechtsvorprüfung',
       body: 'Hier liegen alle Schritte der Prüfung.',
       prepare: (store) => { store.setState({ ribbonCollapsed: false }); store.getState().setRibbonTab(BAURECHT_TAB); },
     },
@@ -55,8 +60,8 @@ export const BAURECHT_TOUR: TourDefinition = {
     },
     {
       id: 'pruefen', kind: 'passive', anchor: BAURECHT_ANKER.vorpruefung, placement: 'bottom',
-      title: 'Baurechtsprüfung starten',
-      body: 'Der Knopf «Baurechtsprüfung» startet die Prüfung. Gemeinde und Zone erscheinen im Kopf des Ergebnisses.',
+      title: 'Baurechtsvorprüfung starten',
+      body: 'Der Knopf «Baurechtsvorprüfung» startet die Prüfung. Gemeinde und Zone erscheinen im Kopf des Ergebnisses.',
       prepare: (store) => store.getState().setRibbonTab(BAURECHT_TAB),
     },
     {
@@ -69,7 +74,7 @@ export const BAURECHT_TOUR: TourDefinition = {
       id: 'ergebnisse', kind: 'passive', anchor: ergebnisse, placement: 'left', panel: 'baurecht',
       prepare: (store) => store.getState().showWorkspacePanel('baurecht', 'programmatic'),
       title: 'Ergebnisse',
-      body: 'Rechts stehen die Prüfungen nach IVHB. Ein Klick auf eine Prüfung zeigt sie in 3D.',
+      body: 'Rechts (Waage-Symbol) stehen die Prüfungen nach IVHB. Ein Klick auf eine Prüfung zeigt sie in 3D.',
     },
     {
       id: 'hinweise', kind: 'passive', anchor: ergebnisse, placement: 'left', panel: 'baurecht',

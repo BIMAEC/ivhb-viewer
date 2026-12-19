@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { auditIDSDocument, parseIDS } from '@ifc-lite/ids';
 import { ONTO_VORGABE } from '@pruefung/root/pakete/baurecht/cli/umgebung.mjs';
-import { IDS_PRUEFUNG } from './idsPruefung';
+import { IDS_PRUEFUNG, heute, mitDatum } from './idsPruefung';
 
 const norm = (s: string) => s.replace(/\r\n/g, '\n');
 const WURZEL = path.resolve(ONTO_VORGABE, '..');   // BRN.3: ONTO_VORGABE ist ontologie/ (vorher ontologie/zielbild)
@@ -48,5 +48,12 @@ describe('IDS für diese Prüfung (IDS.2)', () => {
     const audit = await auditIDSDocument(IDS_PRUEFUNG.xml);
     assert.equal(audit.status, 'valid');
     assert.deepEqual(audit.issues.map((i) => `${i.code} ${i.message}`), []);
+  });
+  it('IDSD.1: beim Download nur Version und Datum = heute, alle anderen Zeilen gleich der Datei', () => {
+    assert.equal(heute(new Date(2026, 11, 3)), '2026-12-03');
+    const alt = norm(IDS_PRUEFUNG.xml).split('\n'), neu = norm(mitDatum(IDS_PRUEFUNG.xml, '2026-12-24')).split('\n');
+    assert.equal(neu.length, alt.length);
+    const anders = alt.map((z, i) => (z === neu[i] ? null : neu[i]!.trim())).filter(Boolean);
+    assert.deepEqual(anders, ['<ids:version>2026-12-24</ids:version>', '<ids:date>2026-12-24</ids:date>']);
   });
 });

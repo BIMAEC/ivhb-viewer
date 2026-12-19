@@ -24,7 +24,8 @@ import type { Pruefergebnis } from '@/lib/pruefergebnis/pruefergebnis';
 import { AtlasMarkdown } from './AtlasMarkdown';
 import { useIvhbKapitel, zeigeFassade, zeigeHinweisElemente } from './IvhbRueckmeldung';
 import { modellZiele } from './atlasZiele';
-import { fassadenZiele, type FokusZiel } from '@/lib/pruefergebnis/atlasLinks';
+import { bereinigeAntwort } from '@/lib/pruefergebnis/atlasBereinigen';
+import { fassadenZiele, vorsprungZiele, zielMengen, type FokusZiel } from '@/lib/pruefergebnis/atlasLinks';
 
 interface FrageAntwort { frage: string; antwort?: string; protokoll: FrageProtokoll }
 
@@ -133,7 +134,7 @@ export function AtlasFrage({ paket, kopf, name }: { paket: Pruefergebnis; kopf: 
   // ATL.7: die mitgeschickten Namen in der Antwort als Links ins 3D
   const models = useViewerStore((s) => s.models);
   const kapitel = useIvhbKapitel();
-  const ziele = useMemo(() => new Map([...modellZiele(useViewerStore.getState()), ...fassadenZiele(kopf.fassaden)]), [models, kopf.fassaden]);
+  const ziele = useMemo(() => zielMengen(modellZiele(useViewerStore.getState()), fassadenZiele(kopf.fassaden), vorsprungZiele(kopf.vorsprung, name)), [models, kopf.fassaden, kopf.vorsprung, name]);
   const zeige = (z: FokusZiel) => { if (z.seite) zeigeFassade(kapitel, z.seite); else if (z.guids) zeigeHinweisElemente(z.guids); };
 
   return (
@@ -176,7 +177,7 @@ export function AtlasFrage({ paket, kopf, name }: { paket: Pruefergebnis; kopf: 
             <li key={verlauf.length - i} className="rounded-md border bg-background px-2.5 py-2 [overflow-wrap:anywhere]">
               <div className="text-sm font-medium leading-snug">{v.frage}</div>
               {v.antwort
-                ? <div className="mt-1 text-[13px] leading-snug"><AtlasMarkdown text={v.antwort} ziele={ziele} zeige={zeige} /></div>
+                ? <div className="mt-1 text-[13px] leading-snug"><AtlasMarkdown text={bereinigeAntwort(v.antwort, v.frage)} ziele={ziele} zeige={zeige} /></div>
                 : <div className="mt-1 text-[13px] text-red-700">Keine Antwort: {v.protokoll.fehler}</div>}
               <div className="mt-1.5 text-[11px] leading-snug text-foreground/70" data-testid="atlas-frage-quelle">
                 {v.antwort ? 'Quelle: Atlas (Baurechtsbot)' : 'Anfrage an Atlas'}{v.protokoll.atlasPromptVersion ? `, Version ${v.protokoll.atlasPromptVersion}` : ''}

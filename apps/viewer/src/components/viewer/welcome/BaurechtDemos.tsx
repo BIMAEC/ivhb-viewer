@@ -13,7 +13,7 @@ import { waitForModelSettled } from '@/lib/tours/demo-kit';
 import { pruefen } from '../KernPruefung';
 
 export const DEMOS = [
-  { datei: 'Modell_A.ifc', titel: 'Demo A: Satteldach', text: 'Einfamilienhaus mit Satteldach (Embrach, Parzelle 2750, Zone W3) – Höhen, Geschosse, Grenzabstände; keine Verletzung.' },
+  { datei: 'Modell_A.ifc', titel: 'Demo A: Satteldach', text: 'Einfamilienhaus mit Satteldach und Kleinbaute (Gartenhaus) (Embrach, Parzelle 2750, Zone W3) – Höhen, Geschosse, Grenzabstände; keine Verletzung.' },
   { datei: 'Modell_B.ifc', titel: 'Demo B: Attika', text: 'Wohnhaus mit Flachdach und Attikageschoss (Elgg, Parzelle EL5324, Zone W2A) – Rücksprung der Attika, Hauptwohnseite, Fassadenhöhe.' },
 ] as const;
 
@@ -37,14 +37,15 @@ export function BaurechtDemos() {
     }
   };
   return (
+    // ST.5 (David 19.12.): «Prüfbeispiele» statt «Kein Modell zur Hand?», grösser, damit man sie gut sieht
     <section className="mt-8">
-      <h3 className="mb-1 text-xs font-medium text-muted-foreground">Kein Modell zur Hand?</h3>
-      <div className="flex flex-col gap-2">
+      <h3 className="mb-2 text-sm font-medium text-muted-foreground">Prüfbeispiele</h3>
+      <div className="flex flex-col gap-3">
         {DEMOS.map((d) => (
           <button key={d.datei} type="button" disabled={laedt !== null} onClick={() => void oeffne(d.datei)} data-testid={`demo-${d.datei}`}
-            className="rounded-md border p-3 text-left hover:bg-muted/50 disabled:opacity-50">
-            <span className="block text-sm font-medium">{laedt === d.datei ? 'Lädt …' : d.titel}</span>
-            <span className="block text-xs text-muted-foreground">{d.text}</span>
+            className="rounded-md border px-4 py-3.5 text-left transition-colors hover:border-foreground/40 hover:bg-muted/50 disabled:opacity-50">
+            <span className="block text-base font-medium">{laedt === d.datei ? 'Lädt …' : d.titel}</span>
+            <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{d.text}</span>
           </button>
         ))}
       </div>

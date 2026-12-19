@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { ohneNummern } from './klartext';
+import { massName } from '@/lib/ivhb/massNamen';
 /**
  * VA.1 (Variante A, David 25.11.2026): the viewer only shows the result of the one Prüfweg (Python service: fakten, geo3d,
  * messwerte_sparql; verdicts from za-messwerte/regeln.mjs on the Zielbild ontology). This module reads the result package
@@ -120,11 +121,28 @@ export function zeilen(p: Pruefergebnis): Zeile[] {
   ];
 }
 
+/**
+ * David 18.12.: «nicht anwendbar» nur, wo ein ganzes Mass ohne Urteil ist. Hat das Mass irgendwo ein Urteil (andere Fassade, anderes Element),
+ * oder wird es nur «ersetzt durch X» und X hat ein Urteil, steht der Teilfall nicht in der Liste und nicht in der Zahl (nur Anzeige).
+ */
+export function nichtAnwendbarSichtbar(p: Pruefergebnis): PaketZustand[] {
+  const mitUrteil = new Set(p.urteile.map((u) => u.mass));
+  // «Zahl der Dach- und Attikageschosse» im Grund, «Dach- und Attikageschosse (Anzahl)» als Name des Masses: gleich
+  const kern = (t: string) => t.toLowerCase().replace(/\s*\([^)]*\)\s*$/, '').replace(/^zahl (der )?/, '').trim();
+  const namen = new Set([...mitUrteil].map((m) => kern(massName(m))));
+  return (p.zustaende ?? []).filter((z) => {
+    if (z.zustand !== 'nichtAnwendbar') return false;
+    if (mitUrteil.has(z.mass)) return false;
+    const ers = /^ersetzt durch «(.+?)»/.exec(z.grund ?? '');
+    return !(ers && namen.has(kern(ers[1]!)));
+  });
+}
+
 export function zaehle(p: Pruefergebnis) {
   const zs = p.zustaende ?? [];
   return {
     pruefknoten: p.urteile.length, verletzt: p.urteile.filter((u) => u.verletzt).length, erfuellt: p.urteile.filter((u) => !u.verletzt).length,
-    nichtGeregelt: zs.filter((z) => z.zustand === 'nichtGeregelt').length, nichtAnwendbar: zs.filter((z) => z.zustand === 'nichtAnwendbar').length,
+    nichtGeregelt: zs.filter((z) => z.zustand === 'nichtGeregelt').length, nichtAnwendbar: nichtAnwendbarSichtbar(p).length,
     keineLinie: zs.filter((z) => z.zustand === 'keineLinie').length,
     nichtPruefbar: p.r3.length, hinweise: p.hinweise.length,
   };

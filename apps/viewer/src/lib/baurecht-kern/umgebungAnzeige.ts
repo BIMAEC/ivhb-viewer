@@ -525,10 +525,12 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
 
     // Gebäude mit Dach (nachgeladen); was überwiegend auf der eigenen Parzelle steht, ersetzt das Modell
     const echte: Umrissflaeche[] = [];
+    const ziele = new Set((useKernLauf.getState().lauf?.darstellung?.messlinien ?? []).flatMap((m) => /EGID (\d+)/.exec(m.ziel ?? '')?.[1] ?? []));
     let eigeneAus = 0, ersetztAus = 0;
     for (const f of gross?.gebaeude ?? []) {
       const u = grundriss(f), innen = Math.max(0, ...eigeneRinge.map((r) => anteil(u, r)));
-      if (!drin(u)) continue;
+      // David 18.12.: jedes Gebäude auf einer angrenzenden Parzelle und jedes Ziel des Gebäudeabstands ganz zeigen, auch wenn es über den Ausschnitt des Geländes hinausreicht
+      if (!drin(u) && !ziele.has(/EGID (\d+)/.exec(f.name)?.[1] ?? '') && !(d.nachbarParzellen ?? []).some((r) => anteil(u, r) >= 0.5)) continue;
       if (aufErsetztem(u, d.ersetzt)) { ersetztAus++; continue; }
       if (innen > EIGEN_ANTEIL) { eigeneAus++; continue; }
       if (innen > 0.02) gruende.push(`Anzeige: Nachbargebäude ${f.name} liegt zu ${(innen * 100).toFixed(0)} % auf der eigenen Parzelle, gezeichnet`);
@@ -566,7 +568,7 @@ export async function zeichneUmgebung(modelId: string, d: UmgebungDaten, gross?:
     if (weit || gross?.gebaeude) legende.push({ text: `Gelände und Gebäude: ${TEXT_SWISSTOPO} (nur Anzeige)` });
     useUmgebungLegende.getState().setze(legende);
     // UMG.6: die Nummern der Liegenschaften des ganzen Geländes (nur Anzeige)
-    const schilder = gross?.linien?.nummern?.length ? await schilderAus(gross.linien.nummern.filter((n) => drin(n.ring.map(([x, y]) => ({ x, y })))), ab, bodenY, tin, mitte) : undefined;
+    const schilder = gross?.linien?.nummern?.length ? await schilderAus(gross.linien.nummern, ab, bodenY, tin, mitte) : undefined;
     if (!signal.aborted) nummernSetzen('umgebung', schilder);
     // UMG.9: die weggelassenen nennen
     if (schilder?.length || schilder?.ausserhalb) gruende.push(`Anzeige: ${schilder.length} Parzellennummern${schilder.ausserhalb ? ` (${schilder.ausserhalb} ausserhalb des Geländes nicht beschriftet)` : ''} (GIS-ZH, Feld nummer)${schilder.some((x) => x.eigene) ? ', die eigene hervorgehoben' : ''}`);

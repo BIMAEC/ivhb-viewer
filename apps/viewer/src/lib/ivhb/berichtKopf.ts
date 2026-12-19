@@ -9,13 +9,12 @@
 
 import type { IvhbKapitel } from './ivhbGliederung';
 import type { KernLauf } from '@/lib/baurecht-kern/paket';
-import { lageDaten, lageplanAlsSvg } from './berichtLageplan';
 import { nichtAnwendbarZeilen } from '@/lib/pruefergebnis/nichtAnwendbar';
 import { zaehle } from '@/lib/pruefergebnis/pruefergebnis';
 import { HINWEIS_WEG } from '@/lib/pruefergebnis/hinweise';
 import type { RueckmeldungKopf } from './rueckmeldungExport';
 
-export const LOGO_PFAD = '/ivhb-check-logo.svg';
+export const LOGO_PFAD = '/ivhb-check-logo-bericht.svg';   // mit weissem Grund (der Bericht wird als JPEG gesetzt)
 
 /** Das Datum der Prüfung (Zeit im Ergebnis des Kerns), sonst jetzt; z. B. «16.12.2026, 11:33». */
 export function pruefDatum(lauf: KernLauf | undefined, jetzt = new Date()): string {
@@ -26,12 +25,10 @@ export function pruefDatum(lauf: KernLauf | undefined, jetzt = new Date()): stri
 
 /** Der Kopf des Berichts ohne Logo und 3D-Ansichten (die holt der Aufrufer im Browser). */
 export function berichtKopf(kapitel: readonly IvhbKapitel[], lauf: KernLauf | undefined, adresse: string, zone?: string): RueckmeldungKopf {
-  const lage = lageDaten(kapitel, lauf);
   return {
     adresse,
     ...(zone ? { zone } : {}),
     erstellt: pruefDatum(lauf),
-    ...(lage ? { lageplan: lageplanAlsSvg(lage) } : {}),
     // UI.2 (David 16.12.): der Ergebniskopf mit denselben Zahlen wie im Panel (`PaketUebersicht`)
     ...(lauf?.ergebnis ? { zahlen: zahlenVon(lauf.ergebnis) } : {}),
     // UI.2: «nicht anwendbar» je Abschnitt, wie im Panel

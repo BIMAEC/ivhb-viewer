@@ -17,4 +17,4 @@
 
 import { mountViewer } from './bootstrap';
 
-mountViewer(document.getElementById('root')!);
+mountViewer(document.getElementById('root')!, { config: { version: 1, features: { default: 'all', disable: ['help.product-links'] } } }); // Fork: keine Werbung/Links von LTplus (Sternen-Aufruf, ifclite.dev, Neuigkeiten)

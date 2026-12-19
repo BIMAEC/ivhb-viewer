@@ -18,6 +18,15 @@ test('AtlasMarkdown: Überschrift, Tabelle, fett; rohes HTML wird nicht übernom
   assert.doesNotMatch(html, /<script|<img|\| ---/);
 });
 
+test('ZV.12: ein Zitat als Markdown-Tabelle wird zur Tabelle, nur ohne «» davor und danach', () => {
+  const tab = '| Zone | W1 | W2 |\n|---|---|---|\n| Grünflächenziffer mind. % | 20 | 10 |';
+  const ohne = renderToStaticMarkup(<AtlasMarkdown text={tab} />);
+  assert.match(ohne, /<th[^>]*>W2<\/th>/);
+  assert.match(ohne, /<td[^>]*>10<\/td>/);
+  const mit = renderToStaticMarkup(<AtlasMarkdown text={`«${tab}»`} />);
+  assert.doesNotMatch(mit, /<th[^>]*>W2<\/th>/);
+});
+
 test('AtlasMarkdown: Links öffnen in neuem Tab, Listen als Liste', () => {
   const html = renderToStaticMarkup(<AtlasMarkdown text={'- [PBG](https://example.org/pbg)\n- zwei'} />);
   assert.match(html, /<ul[^>]*>/);

@@ -11,11 +11,12 @@
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
-import { ChevronDown, ChevronRight, Download, Eye, RotateCcw } from 'lucide-react';
-import { addTopicToProject, addViewpointToTopic, createBCFProject, createBCFTopic, createViewpoint, writeBCF } from '@ifc-lite/bcf';
-import { useBCF } from '@/hooks/useBCF';
+import { ChevronDown, ChevronRight, Download, Eye } from 'lucide-react';
+import { addCommentToTopic, addTopicToProject, addViewpointToTopic, createBCFComment, createBCFProject, createBCFTopic, createViewpoint, writeBCF } from '@ifc-lite/bcf';
+import { bilderFuerBcf } from '@/lib/baurecht-kern/bcfBilder';
+import { useEinKlick } from './KernPruefung';
 import { downloadBlob, sanitizeFilename } from '@/lib/export/download';
-import { ansichtMitLinien, nutzbareAnsicht, punktSchluessel, rueckmeldungAlsPdf, type RaumhoehenZeile } from '@/lib/ivhb/rueckmeldungExport';
+import { ansichtMitLinien, nutzbareAnsicht, punktSchluessel, rueckmeldungAlsPdf, type PdfTabelle, type RaumhoehenZeile } from '@/lib/ivhb/rueckmeldungExport';
 import { berichtKopf, ladeLogo } from '@/lib/ivhb/berichtKopf';
 import { getGlobalCanvas, getGlobalRenderer } from '@/lib/renderer-ref';
 import { captureBcfFrame } from '@/hooks/bcf/capture-frame';
@@ -51,10 +52,9 @@ import { SoModellieren } from './RichtlinieHost';
 import { HinweisText } from './HinweisText';
 import { HINWEIS_WEG, ohneKennungen, pruefungZuHinweis, UG_HINWEIS } from '@/lib/pruefergebnis/hinweise';
 import { nameImModell, rolleZu, useSprung, Zeichen } from './PruefergebnisAnsicht';
-import { fassadenNamen } from '@/lib/baurecht-kern/atlasEntscheide';
 import { zeichenVon, type ZeichenArt } from '@/lib/ivhb/zeichen';
 import { fokusName, hebeAufBauteile, istDachaufbauFlaeche, legeKernLinien, ZUSTAND_FARBE, type GelegteKernLinien, type VorbereiteteLinien, type ViewerPunkt } from '@/lib/baurecht-kern/kernLinien';
-import { entflechteBeschriftungen, imRahmen, neben, schildBreite, schildRahmen, stelleImBild, stuecke, verdeckerAus, type Stueck } from '@/lib/baurecht-kern/masslinienBild';
+import { entflechteBeschriftungen, imRahmen, neben, schildBreite, schildRahmen, stelleImBild, sichtStreifen, stuecke, verdeckerAus, type P3, type Stueck } from '@/lib/baurecht-kern/masslinienBild';
 import { TERRAIN_OVERLAY_EXPRESS_ID } from '@/lib/geo/terrain-mesh';
 import { MasslinienSvg, type Bildlinie } from '@/lib/baurecht-kern/masslinienSvg';
 import { RechtsgrundlageText } from './RechtsgrundlageText';
@@ -645,8 +645,6 @@ async function zeigeKernLinien(
   if (art === 'grenzabstand') {
     const lauf = useKernLauf.getState().lauf;
     const seiten = lauf?.darstellung?.seiten ?? [];
-    const alle = seiten.flatMap((s) => (s.von && s.nach ? [s.von, s.nach] : []));
-    const mx = alle.reduce((m, q) => [m[0] + q[0] / alle.length, m[1] + q[1] / alle.length], [0, 0]);
     const zahlM = (v: number) => v.toFixed(2).replace('.', ',');
     for (const s of seiten) {
       if (!s.von || !s.nach || !s.hauptwohnseite) continue;
@@ -658,7 +656,8 @@ async function zeigeKernLinien(
       const text = `${zahlM(u.laenge)} m (min ${zahlM(u.soll!)} m)`;
       const dx = s.nach[0] - s.von[0], dy = s.nach[1] - s.von[1], l0 = Math.hypot(dx, dy) || 1;
       let nx = -dy / l0, ny = dx / l0;
-      if ((s.von[0] - mx[0]) * nx + (s.von[1] - mx[1]) * ny < 0) { nx = -nx; ny = -ny; }
+      // die Seite weist dorthin, wo die Messlinie des Kerns hinläuft (nicht vom Mittelpunkt aller Seiten weg: Kleinbauten ziehen ihn zur Seite)
+      if ((u.nach[0] - u.von[0]) * nx + (u.nach[1] - u.von[1]) * ny < 0) { nx = -nx; ny = -ny; }
       const d = u.soll!;
       // David 16.12.: die Fläche beginnt dort, wo die Messlinie des Kerns am Gebäude ansetzt (z. B. Balkonkante), nicht an der Wand
       const aussen = (q: readonly number[]) => (q[0]! - s.von![0]) * nx + (q[1]! - s.von![1]) * ny;
@@ -667,6 +666,9 @@ async function zeigeKernLinien(
       const ring = (await Promise.all(ecken.map((e) => insModell(e)))).filter((q): q is ViewerPunkt => q !== null);
       if (ring.length === 4) for (const x of vor.linien) if (x.l.fokus.endsWith(nr!) && x.l.soll === u.soll) x.l = { ...x.l, text: '' };
       if (ring.length === 4) (vor.streifen ??= []).push({ ring: [...ring, ring[0]!], text, ok: u.ok, key: s.fokus, farbe: u.ok ? '#15803d' : '#dc2626', dick: true });
+      // David 18.12.: die Hauptwohnseite selbst eingefärbt (dicke Linie entlang der Fassade, Seite des Kerns), nicht ihre Fenster
+      const fassade = (await Promise.all([s.von, s.nach].map((q) => insModell(q)))).filter((q): q is ViewerPunkt => q !== null);
+      if (fassade.length === 2) (vor.streifen ??= []).push({ ring: [fassade[0]!, fassade[1]!, fassade[1]!, fassade[0]!], text: '', ok: true, dick: true, farbe: '#2563eb', key: `hws-${s.fokus}` });
     }
   }
   // David 16.12.: Gebäudelänge und -breite: EIN Rechteck des Kerns (LEN.2, alle vier Seiten dünn), darin die Seite des gewählten Masses
@@ -740,7 +742,7 @@ async function zeigeKernLinien(
   // LEN.2: bei Länge und Breite bleibt das ganze Rechteck im Bild
   if (art === 'laenge' || art === 'breite' || ausgenommen.length > 0 || masse.length !== 1 || !blickAufLinie(meshes, masse[0]!, p.titel === 'Rücksprung')) axonometrie(meshes, g.liste.filter((l) => !l.key.startsWith('streifen-anzeige')).flatMap((l) => [l.von, l.bis, ...(l.ringe ?? []).flat()]));   // die Abstandslinie läuft weit über die Parzelle hinaus
   // nach dem Kameraschritt: der hebt eine Freistellung auf
-  if (p.titel === 'Rücksprung') zeigeNurBisDecke(meshes as unknown as ReadonlyArray<RaumMesh & { ifcType?: string }>, Math.max(...g.liste.map((l) => Math.max(l.von.y, l.bis.y))), modelId!);
+  // David 18.12.: beim Rücksprung wird nichts ausgeblendet (Dach, Decken ...): nur Messlinie und Färbung kommen dazu
   if (useViewerStore.getState().activeTool === 'measure') useViewerStore.getState().setActiveTool('select');
   // DAR.2b: comes the terrain later (the large one after loading) or goes, the points without a height move with it; the view stays
   if (g.aufGelaende + g.aufNull > 0) {
@@ -753,22 +755,6 @@ async function zeigeKernLinien(
     });
   }
   return text(g, !!gelaende);
-}
-
-/** David 17.12.: beim Rücksprung nur Wände (mit Fenstern und Türen) und Decken bis zur Decke mit der Messlinie: darüber nur die Attikawände. */
-function zeigeNurBisDecke(meshes: ReadonlyArray<RaumMesh & { ifcType?: string }>, deckeY: number, modelId: string): void {
-  const state = useViewerStore.getState();
-  const zeigen = new Set(meshes.filter((m) => {
-    if (/IfcWall|IfcWindow|IfcDoor|IfcCurtainWall/i.test(m.ifcType ?? '')) return true;
-    if (!/IfcSlab/i.test(m.ifcType ?? '')) return false;
-    const o = m.origin ?? [0, 0, 0];
-    let oben = -Infinity;
-    for (let i = 1; i < m.positions.length; i += 3) oben = Math.max(oben, m.positions[i]! + o[1]!);
-    return oben <= deckeY + 0.3;
-  }).map((m) => state.toGlobalId(modelId, m.expressId)));
-  if (!zeigen.size) return;
-  state.setIsolatedEntities(zeigen);
-  azAnsicht.isoliert = true;
 }
 
 /** Färbt die Bauteile des Kern-Hinweises «Nicht als Dachaufbau gezählt» hellgrau und gibt je Bauteil ein Schild an seiner Oberkante zurück. */
@@ -1380,11 +1366,15 @@ function gewerbeJeGeschoss(kern: KernDarstellung, raeume: readonly AzRaum[], ant
   const zaehlt = raeume.filter((r) => r.anrechenbar !== false && anteil.get(r.guid) !== undefined);
   return [...kern.geschosse].reverse().flatMap((g) => {
     const im = zaehlt.filter((r) => r.geschoss === g.guid);
-    const teil = (titel: string, gilt: (a: number) => boolean) => {
-      const liste = im.filter((r) => gilt(anteil.get(r.guid)!));
-      return `${titel}: ${liste.length ? liste.map((r) => `${r.name} ${m2(r.flaecheM2)} m²`).join(', ') : '–'}`;
-    };
-    return im.length ? [{ name: g.name ?? 'Ohne Geschoss', art: '', farbe: '#cbd5e1', grund: [teil('Gewerbe', (a) => a >= 1), teil('nicht Gewerbe', (a) => a <= 0), teil('geteilt', (a) => a > 0 && a < 1)].join('\n') }] : [];
+    // David 18.12.: jeder Raum ein Link ins 3D, ohne Klammern (die Raumnummer grau), die Kategorie mit Farbfeld, kein graues Feld am Geschoss
+    const teil = (titel: string, farbe: RGBA, gilt: (a: number) => boolean) => ({
+      titel, farbe: alsCss(farbe),
+      raeume: im.filter((r) => gilt(anteil.get(r.guid)!)).map((r) => {
+        const k = /^(.*?)\s*\(([^)]+)\)\s*$/.exec(r.name ?? '');
+        return { guid: r.guid, name: k ? k[1]! : (r.name ?? ''), nr: k?.[2], m2: m2(r.flaecheM2) };
+      }),
+    });
+    return im.length ? [{ name: g.name ?? 'Ohne Geschoss', art: '', farbe: '', grund: '', teile: [teil('Gewerbe', GEWERBE_FARBE.gewerbe, (a) => a >= 1), teil('nicht Gewerbe', GEWERBE_FARBE.wohnen, (a) => a <= 0), teil('geteilt', GEWERBE_FARBE.gemischt, (a) => a > 0 && a < 1)] }] : [];
   });
 }
 
@@ -1401,6 +1391,18 @@ async function zeigeGewerbeRaeume(
   if (raeume.length === 0) return `Keine Räume im Prüfpaket (${NICHT_IM_PRUEFPAKET}).`;
   const anteil = new Map(kern.raeume.map((r) => [r.guid, r.gewerbeanteil]));
   const raumNach = new Map(raeume.map((r) => [r.expressId, r]));
+  // David 18.12.: ein Klick auf einen Raum der Liste zoomt in dieser Vorschau auf ihn; das Fenster rechts bleibt, die Räume bleiben freigestellt
+  const boxen = raumBoxen(alle);
+  gewerbeZoom = (guid) => {
+    const r = raeume.find((x) => x.guid === guid), b = r && boxen.get(r.expressId);
+    if (!r || !b || !Number.isFinite(b.lo)) return;
+    const st = useViewerStore.getState();
+    const g = eintrag.store.spatialHierarchy?.elementToStorey.get(r.expressId);
+    const h = g === undefined ? 0 : (computeStoreyOffsets(eintrag.store, st.explodedGap).get(g) ?? 0);
+    axonometrie([], [{ x: b.x0 - 2, y: b.lo + h - 1, z: b.z0 - 2 }, { x: b.x1 + 2, y: b.hi + h + 1, z: b.z1 + 2 }]);
+    st.setIsolatedEntities(new Set(raeume.map((x) => st.toGlobalId(eintrag.modelId, x.expressId))));
+    st.setSelectedEntity({ modelId: eintrag.modelId, expressId: r.expressId });
+  };
   const artVon = (r: AzRaum): { text: string; farbe: RGBA } => {
     const a = anteil.get(r.guid);
     if (r.anrechenbar === false) return { text: 'nicht anrechenbar', farbe: AZ_FARBE.nicht };
@@ -1452,9 +1454,11 @@ async function zeigeZustandRaeume(
 }
 
 // ── The legend of the storeys and of the shares of Gewerbe, in the result window under the message. ──
-type VgLegende = { farben: Array<{ farbe: string; text: string; /** KOR.4: hebt die Räume dieser Gruppe hervor (nochmals: alle) */ klick?: () => void }>; zeilen: Array<{ name: string; art: string; farbe: string; grund: string; hinweis?: string; klick?: () => void }> };
+type VgLegende = { farben: Array<{ farbe: string; text: string; /** KOR.4: hebt die Räume dieser Gruppe hervor (nochmals: alle) */ klick?: () => void }>; zeilen: Array<{ name: string; art: string; farbe: string; grund: string; hinweis?: string; klick?: () => void; /** David 18.12.: Räume je Kategorie, klickbar */ teile?: Array<{ titel: string; farbe: string; raeume: Array<{ guid: string; name: string; nr?: string; m2: string }> }> }> };
 /** KOR.4: Zoom auf die Messlinie eines Raums (schon gehoben), ein zweiter Klick auf denselben Raum: wieder alle Linien. */
 let raumGezoomt: string | null = null;
+/** David 18.12.: Zoom auf einen Raum der Gewerbeanteil-Liste (gesetzt, solange diese Ansicht steht). */
+let gewerbeZoom: ((guid: string) => void) | null = null;
 function zoomeRaum(guid: string): void {
   const l = masslinien.find((x) => x.key === guid);
   const alleLinien = () => masslinien.flatMap((x) => [x.von, x.bis]);
@@ -1484,13 +1488,21 @@ function VgLegendeAnsicht() {
       </div>
       {l.zeilen.map((g, i) => (
         <div key={`${g.name}-${i}`} className="mt-1.5 flex gap-1.5 border-t pt-1">
-          <Farbfeld farbe={g.farbe} />
+          {!g.teile && <Farbfeld farbe={g.farbe} />}
           <div className="flex-1">
             <div>
               {g.klick ? <button type="button" className="font-medium underline underline-offset-2" title="Auf den Raum zoomen (nochmals klicken: alle Räume)" onClick={g.klick}>{g.name}</button> : <span className="font-medium">{g.name}</span>}{g.art && ' · '}{g.art}
               {g.hinweis && <span className="text-muted-foreground"> ({g.hinweis})</span>}
             </div>
             {g.grund && <div className="whitespace-pre-line text-muted-foreground">{g.grund}</div>}
+            {g.teile?.map((t) => (
+              <div key={t.titel} className="flex items-start gap-1.5 text-muted-foreground">
+                <span className="mt-[3px]"><Farbfeld farbe={t.farbe} /></span>
+                <span>{t.titel}: {t.raeume.length ? t.raeume.map((r, i) => (
+                  <span key={r.guid}>{i > 0 && ', '}<button type="button" className="underline underline-offset-2" title="Den Raum im 3D zeigen" onClick={() => gewerbeZoom?.(r.guid)}>{r.name}</button>{r.nr && <span className="opacity-60"> {r.nr}</span>} {r.m2} m²</span>
+                )) : '–'}</span>
+              </div>
+            ))}
           </div>
         </div>
       ))}
@@ -1666,6 +1678,7 @@ function Masslinien3D() {
     const verdecker = verdeckerAus([...useViewerStore.getState().models.values()].flatMap((m) => m.geometryResult?.meshes ?? []));
     let blick = '';
     const teileJe = new Map<string, Stueck[]>();
+    const sichtJe = new Map<string, P3[][] | null>();
     const schritt = () => {
       const projekt = useViewerStore.getState().cameraCallbacks.projectToScreen;
       const r = viewerCanvas()?.getBoundingClientRect();
@@ -1682,7 +1695,7 @@ function Masslinien3D() {
         const ortho = vp?.projectionMode === 'orthographic' && vp.target;
         const richtung = ortho ? einheit({ x: vp.target!.x - auge!.x, y: vp.target!.y - auge!.y, z: vp.target!.z - auge!.z }) : undefined;
         const b = auge ? `${auge.x.toFixed(2)},${auge.y.toFixed(2)},${auge.z.toFixed(2)},${richtung ? 'o' : 'p'}` : '';
-        if (b !== blick) { blick = b; teileJe.clear(); }
+        if (b !== blick) { blick = b; teileJe.clear(); sichtJe.clear(); }
         for (const l of linien) {
           if (l.raum && drinnen && !imGeschoss(l)) continue;
           const a = projekt(l.von);
@@ -1697,6 +1710,13 @@ function Masslinien3D() {
           if (!l.nurText && !l.obenauf && auge && verdecker.teile.length) {
             stueck = teileJe.get(key) ?? stuecke(verdecker, l.von, l.bis, auge, richtung);
             teileJe.set(key, stueck);
+          }
+          // David 18.12.: eine Bodenfläche, die das Gebäude vom Auge aus verdeckt, ist dort blasser (die Fläche zeichnet sonst über das Haus)
+          let sicht: string | undefined;
+          if (ringe.length > 0 && !l.netz && !l.koerper && !l.raum && !l.key.startsWith('ugflaeche-') && !l.obenauf && auge && verdecker.teile.length) {
+            let q = sichtJe.get(key);
+            if (q === undefined) { q = sichtStreifen(verdecker, l.ringe!, auge, richtung) ?? null; sichtJe.set(key, q); }
+            if (q) sicht = q.map((c) => { const pp = c.map((e) => projekt(e)); return pp.every(Boolean) ? `M${pp.map((e) => `${(r.left + e!.x).toFixed(1)} ${(r.top + e!.y).toFixed(1)}`).join('L')}Z` : ''; }).join('');
           }
           const bei = (s: number) => projekt({ x: l.von.x + (l.bis.x - l.von.x) * s, y: l.von.y + (l.bis.y - l.von.y) * s, z: l.von.z + (l.bis.z - l.von.z) * s });
           const teile = stueck && stueck.some((s) => !s.sichtbar)
@@ -1734,6 +1754,7 @@ function Masslinien3D() {
             ...(l.koerper ? { koerper: true as const } : {}),
             ...(ringe.length > 0 && !l.netz ? { pfad: ringe.map((ring) => `M${ring.map((q) => `${(r.left + q!.x).toFixed(1)} ${(r.top + q!.y).toFixed(1)}`).join('L')}Z`).join('') } : {}),
             ...(teile ? { teile } : {}),
+            ...(sicht !== undefined ? { sicht } : {}),
             ...(stueck && stueck.every((s) => !s.sichtbar) ? { ganzVerdeckt: true } : {}),
             sx, sy, lx: sx, ly: sy,
           });
@@ -1747,7 +1768,7 @@ function Masslinien3D() {
         entflechteBeschriftungen(neu, SCHILD_LUFT);
         neu.sort((a, b) => grau(b) - grau(a));
       }
-      const sig = neu.map((n) => `${n.x1.toFixed(1)},${n.y1.toFixed(1)},${n.x2.toFixed(1)},${n.y2.toFixed(1)},${n.lx.toFixed(1)},${n.ly.toFixed(1)}${n.pfad ?? ''}${n.teile?.map((t) => `${t.x1.toFixed(1)}${t.sichtbar ? '+' : '-'}`).join('') ?? ''}`).join(';');
+      const sig = neu.map((n) => `${n.x1.toFixed(1)},${n.y1.toFixed(1)},${n.x2.toFixed(1)},${n.y2.toFixed(1)},${n.lx.toFixed(1)},${n.ly.toFixed(1)}${n.pfad ?? ''}${n.sicht ?? ''}${n.teile?.map((t) => `${t.x1.toFixed(1)}${t.sichtbar ? '+' : '-'}`).join('') ?? ''}`).join(';');
       if (sig !== letzt) { letzt = sig; setBild(neu); }
       lauf = requestAnimationFrame(schritt);
     };
@@ -1808,10 +1829,10 @@ function behaltenIn2D(p: IvhbPunkt): boolean {
 
 /**
  * Lichte Höhe (5.4): a BCF file with one topic per room below the minimum, so each can be assigned and followed up. The
- * viewpoint of a topic stands in the room (eye height 1.60 m, looking at its middle), the room selected and red; the first
- * topic carries a picture of the current view.
+ * viewpoint of a topic stands in the room (eye height 1.60 m, looking at its middle), the room selected and red; each
+ * viewpoint carries a picture of its own view (BCF.1).
  */
-async function raumhoehenBcf(p: IvhbPunkt, mindest: number, bild: string | null): Promise<string> {
+async function raumhoehenBcf(p: IvhbPunkt, mindest: number, melde?: (text: string) => void): Promise<string> {
   const zuTief = (p.masslinieRaeume ?? []).filter((r) => !r.ok);
   if (zuTief.length === 0) return 'Alle Räume halten die lichte Höhe ein: kein BCF nötig.';
   const state = useViewerStore.getState();
@@ -1824,9 +1845,11 @@ async function raumhoehenBcf(p: IvhbPunkt, mindest: number, bild: string | null)
   const fov = jetzt?.fov ?? Math.PI / 4;
   const m = (v: number) => `${v.toFixed(2)} m`;
   const herkunft = p.herkunft ? `Grenzwert ${m(mindest)}, Herkunft: ${p.herkunft.text}${p.herkunft.links.length ? ` (${p.herkunft.links.map((l) => l.url).join(', ')})` : ''}` : `Grenzwert ${m(mindest)}`;
+  const lauf = useKernLauf.getState().lauf, parzelle = useEinKlick.getState().vorlauf?.parzelle;
+  const kontext = lauf ? `Geprüft für: ${[parzelle, `Variante ${lauf.variante}`, lauf.quelle, `Modell ${lauf.ergebnis.kopf.modell}`].filter(Boolean).join(' · ')}` : '';
 
-  const project = createBCFProject({ name: 'Baurecht-Prüfung: lichte Höhe' });
-  zuTief.forEach((r, i) => {
+  const project = createBCFProject({ name: 'Baurechtsvorprüfung: lichte Höhe' });
+  const eintraege = zuTief.map((r) => {
     const id = idVon.get(r.guid);
     const b = id !== undefined ? boxVon.get(id) : undefined;
     // In the room when its extent is known, else the current view.
@@ -1842,13 +1865,18 @@ async function raumhoehenBcf(p: IvhbPunkt, mindest: number, bild: string | null)
         : jetzt
           ? { position: jetzt.position, target: jetzt.target, up: jetzt.up, fov, isOrthographic: false }
           : undefined;
+    return { r, id, kamera };
+  });
+  // a picture of each room's view
+  const bilder = await bilderFuerBcf(getGlobalRenderer(), getGlobalCanvas(),
+    eintraege.flatMap((e, i) => (e.kamera ? [{ key: String(i), camera: e.kamera as never, expressIds: e.id !== undefined ? [e.id] : [] }] : [])), melde);
+  eintraege.forEach(({ r, kamera }, i) => {
     const topic = createBCFTopic({
-      title: `Lichte Höhe zu niedrig: ${r.name} (${m(r.hoeheM)} < ${m(mindest)})`,
+      title: `Lichte Höhe: ${r.name} ${m(r.hoeheM)}, mindestens ${m(mindest)}`,
       description: [
-        `Raum: ${r.name} (GlobalId ${r.guid})`,
-        `Gemessene lichte Höhe: ${m(r.hoeheM)}`,
-        `Mindestens: ${m(mindest)}`,
-        herkunft,
+        `Was: Die lichte Höhe von «${r.name}» beträgt ${m(r.hoeheM)}, verlangt sind mindestens ${m(mindest)}.`,
+        `Wo: Raum «${r.name}»`,
+        ...(kontext ? ['', kontext] : []),
       ].join('\n'),
       author: 'ivhb-check.ch',
       topicType: 'Issue',
@@ -1860,12 +1888,14 @@ async function raumhoehenBcf(p: IvhbPunkt, mindest: number, bild: string | null)
         topic,
         createViewpoint({
           camera: kamera,
-          snapshot: i === 0 && bild ? bild : undefined,
+          snapshot: bilder.get(String(i)),
           selectedGuids: [r.guid],
           coloredGuids: [{ color: 'FFFF0000', guids: [r.guid] }],
         }),
       );
     }
+    addCommentToTopic(topic, createBCFComment({ author: 'ivhb-check.ch', comment: 'Was tun: Raum bis Unterkante Decke modellieren oder die Raumhöhe erhöhen, dann erneut prüfen.' }));
+    addCommentToTopic(topic, createBCFComment({ author: 'ivhb-check.ch', comment: `Grundlage: ${herkunft}` }));
     addTopicToProject(project, topic);
   });
   const blob = await writeBCF(project);
@@ -1875,7 +1905,6 @@ async function raumhoehenBcf(p: IvhbPunkt, mindest: number, bild: string | null)
 
 /** The button of 5.4: exports the rooms below the minimum as BCF. */
 function RaumhoehenBcfKnopf({ p, mindest }: { p: IvhbPunkt; mindest: number }) {
-  const { captureSnapshot } = useBCF();
   const [meldung, setMeldung] = useState<string | null>(null);
   const anzahl = (p.masslinieRaeume ?? []).filter((r) => !r.ok).length;
   if (anzahl === 0) return null;
@@ -1886,7 +1915,7 @@ function RaumhoehenBcfKnopf({ p, mindest }: { p: IvhbPunkt; mindest: number }) {
         onClick={async () => {
           setMeldung('BCF wird erstellt …');
           try {
-            setMeldung(await raumhoehenBcf(p, mindest, await captureSnapshot()));
+            setMeldung(await raumhoehenBcf(p, mindest, setMeldung));
           } catch (e) {
             setMeldung(`BCF konnte nicht erstellt werden: ${e instanceof Error ? e.message : String(e)}`);
           }
@@ -1992,25 +2021,6 @@ function hatZiel(guids: readonly string[]): boolean {
   });
 }
 
-/**
- * David 17.12.: der Hinweis zur Hauptwohnseite hebt die Fenster der Hauptwohnräume hervor, die dort zählen (die der anderen Seiten
- * blasser zum Vergleich). Seiten und Fenster aus dem Messgraph des Kerns; keine Summen (die rechnet der Viewer nicht).
- */
-function HwsFensterHinweis() {
-  const seiten = useKernLauf((s) => s.lauf?.darstellung?.seiten);
-  const von = (hws: boolean) => (seiten ?? []).filter((s) => !!s.hauptwohnseite === hws).flatMap((s) => s.fensterHauptwohnraumGuids ?? []);
-  const gezaehlt = von(true);
-  if (!gezaehlt.length || !hatZiel(gezaehlt)) return null;
-  const fassaden = fassadenNamen(seiten ?? []);
-  const namen = [...new Set((seiten ?? []).filter((s) => s.hauptwohnseite && s.fensterHauptwohnraumGuids?.length).map((s) => fassaden.get(s.fokus) ?? fokusName(s.fokus)))];
-  return (
-    <p className="mt-0.5 pl-3 text-[11px]" data-testid="hws-fenster">
-      <button type="button" className="text-left text-blue-700 underline underline-offset-2 dark:text-blue-300" title="Fenster der Hauptwohnräume im 3D zeigen (nochmals klicken: aufheben)"
-        onClick={() => zeigeHinweisElemente(gezaehlt, von(false))}><HinweisZeichen />Hauptwohnseite {namen.join(', ')}: {gezaehlt.length} Fenster der Hauptwohnräume zeigen</button>
-    </p>
-  );
-}
-
 function zeigeVorspruenge(zaehlen: readonly string[], seiten: readonly string[]): void {
   const war = vorspruengeGezeigt;
   zuruecksetzen();
@@ -2055,14 +2065,8 @@ export function ZuruecksetzenKnopf() {
     const ab = useViewerStore.subscribe((s) => { if (s.models.size !== alt) { alt = s.models.size; zuruecksetzen(); useGewaehlt.setState({ key: null, meldung: null }); } });
     return () => { ab(); zuruecksetzen(); useGewaehlt.setState({ key: null, meldung: null }); };
   }, []);
-  return (
-    <button type="button" onClick={() => { zuruecksetzen(); useGewaehlt.setState({ key: null, meldung: null }); }}
-      className="flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs hover:bg-muted" data-testid="baurecht-zuruecksetzen"
-      title="3D-Ansicht zurücksetzen: Messlinien, Farben und Auswahl entfernen">
-      <RotateCcw className="h-3.5 w-3.5" />
-      Zurücksetzen
-    </button>
-  );
+  // David 18.12.: «Zurücksetzen» ist unnötig, kein Knopf; das Zurücksetzen beim Schliessen und Modellwechsel bleibt
+  return null;
 }
 
 /** UI.1 (David 11.12.): a storey count against its limit, which is a maximum. */
@@ -2113,7 +2117,7 @@ function GrenzZeilen({ p }: { p: IvhbPunkt }) {
   );
 }
 
-/** David 17.12. (§ 275 Abs. 3 PBG): der Satz des Kerns zum Untergeschoss, als Hinweis und zwei Werte oben bei den Vollgeschossen. */
+/** David 17.12. (§ 275 Abs. 3 PBG): der Satz des Kerns zum Untergeschoss, als Hinweis und zwei Werte oben bei den Vollgeschossen; seit UG.1 (18.12.) nur für ein Geschoss, das als Vollgeschoss zählt. */
 const UG_SATZ = /im Mittel ([\d.,]+) m über dem Terrain \(höchstens ([\d.,]+) m\), an der höchsten Stelle ([\d.,]+) m \(höchstens ([\d.,]+) m\)/;
 /** David 17.12.: jeder Hinweis beginnt mit dem «!» der Kachel Hinweise, eingerückt unter seiner Prüfung. */
 function HinweisZeichen() {
@@ -2124,10 +2128,11 @@ function UgAusragungZeilen({ zeilen }: { zeilen: NonNullable<IvhbPunkt['geschoss
   return (
     <>
       {zeilen.map((g) => {
-        const m = g.grund ? UG_SATZ.exec(g.grund) : null;
+        // UG.1 (David 18.12.): kein Hinweis für ein gewöhnliches Untergeschoss, nur wenn es als Vollgeschoss zählt; die Zeile «UG · Untergeschoss» bleibt
+        const m = g.grund && g.art !== 'Untergeschoss' ? UG_SATZ.exec(g.grund) : null;
         if (!m) return null;
         const [, mittel, mittelMax, spitze, spitzeMax] = m as unknown as string[];
-        const satz = g.art === 'Untergeschoss' ? `${g.name} ist Untergeschoss (§ 275 Abs. 3 PBG).` : `${g.name} zählt als Vollgeschoss, nicht als Untergeschoss (§ 275 Abs. 3 PBG).`;
+        const satz = `${g.name} zählt als Vollgeschoss, nicht als Untergeschoss (§ 275 Abs. 3 PBG).`;
         return (
           <div key={g.guid} className="mt-0.5 pl-3 text-[11px]" data-testid="ug-ausragung">
             <button type="button" className="block text-left text-primary underline underline-offset-2" title="Geschoss im 3D hervorheben (nochmals klicken: aufheben)" onClick={() => zeigeHinweisElemente([g.guid])}><HinweisZeichen />{satz}</button>
@@ -2244,7 +2249,6 @@ function Punkt({ p }: { p: IvhbPunkt }) {
               ))}
             </ul>
           )}
-          {p.titel === 'Grenzabstand' && <HwsFensterHinweis />}
           {p.vorsprungGrau && p.vorsprungGrau.map((t) => <p key={t} className="mt-0.5 text-[11px] text-muted-foreground" data-testid="vorsprung-grau">{t}</p>)}
           {p.geschossZeilen && <UgAusragungZeilen zeilen={p.geschossZeilen} />}
           {p.geschossZeilen && (
@@ -2516,31 +2520,92 @@ export function IvhbRueckmeldung() {
  * Klick (`zeigeMasslinie`), als Bild in Farbe mit der Farblegende; dazwischen und am Schluss zurückgesetzt. Die Abstände zeigt der Lageplan. Nur Anzeige, der Viewer
  * misst nichts.
  */
-async function ansichtenJePunkt(kapitel: readonly IvhbKapitel[], fortschritt: (text: string) => void): Promise<Record<string, string>> {
+/** David 18.12.: die Tabellen, die das Panel zur gezeigten Ansicht zeigt (Ausnützung je Geschoss, Gewerbeanteil je Geschoss), für das PDF; gleiche Daten, keine neue Rechnung. */
+function legendeTabellen(p: IvhbPunkt): PdfTabelle[] {
+  if (p.zustand) return [];
+  const rgb = (css: string): [number, number, number] => { const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(css); return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [200, 200, 200]; };
+  if (p.masslinie === 'ausnuetzung' && azLegende) {
+    const l = azLegende, gs = useKernLauf.getState().lauf?.darstellung?.grundstueckM2;
+    const zeilen: PdfTabelle['zeilen'] = l.geschosse.map((g) => ({ zellen: [g.name, g.grund, g.zaehltM2 !== undefined ? flaecheText(g.zaehltM2) : '–'] }));
+    zeilen.push({ zellen: ['Angerechnet', '', flaecheText(l.summeM2)], fett: true });
+    if (typeof gs === 'number') zeilen.push({ zellen: ['Grundstücksfläche', '', flaecheText(gs)] });
+    if (p.ist) zeilen.push({ zellen: [p.titel, '', p.ist], fett: true });
+    return [{ titel: 'Ausnützung: anrechenbare Fläche je Geschoss', kopf: ['Geschoss', 'Anrechnung', 'Fläche'], breiten: [130, 'auto', 80], zeilen }];
+  }
+  const vg = vgLegende;
+  if (p.masslinie === 'raeume' && vg?.zeilen.some((z) => z.teile)) {
+    const zeilen: PdfTabelle['zeilen'] = vg.zeilen.flatMap((g) => (g.teile ?? []).map((t, i) => ({
+      zellen: [i === 0 ? g.name : '', t.titel, t.raeume.length ? t.raeume.map((r) => `${r.name}${r.nr ? ` ${r.nr}` : ''}${r.m2 !== '–' ? ` ${r.m2} m²` : ''}`).join(', ') : '–'],
+      farbe: rgb(t.farbe),
+    })));
+    return [{ titel: 'Gewerbeanteil: Räume je Geschoss', kopf: ['Geschoss', 'Nutzung', 'Räume mit Fläche'], farbeSpalte: 1, breiten: [60, 105, 'auto'], zeilen }];
+  }
+  return [];
+}
+
+export async function ansichtenJePunkt(kapitel: readonly IvhbKapitel[], fortschritt: (text: string) => void, tabellen: Record<string, PdfTabelle[]> = {}, jeSeite = false): Promise<Record<string, string>> {
   const renderer = getGlobalRenderer(), canvas = getGlobalCanvas();
   const aus: Record<string, string> = {};
   if (!renderer || !canvas) return aus;
-  // ohne Grenzwert keine Prüfung, also kein Bild; die Abstände zeigt der Lageplan, die lichte Höhe die Raumtabelle
-  const alle = kapitel.flatMap((c) => c.punkte).filter((p) => p.masslinie && p.masslinie !== 'lichteHoehe' && p.urteil !== 'offen' && !/abstand|baulinie/i.test(p.titel));
-  // Voll-, Unter- und Dachgeschosse zeigen dieselbe Ansicht: ein Bild, unter der letzten dieser Zeilen
-  const punkte = alle.filter((p, i) => !(p.masslinie === 'vollgeschosse' && alle[i + 1]?.masslinie === 'vollgeschosse'));
+  // ohne Grenzwert keine Prüfung, also kein Bild; die lichte Höhe zeigt die Raumtabelle. David 18.12.: kein Lageplan mehr, auch die Abstände als 3D-Bild (ein Bild je Mass)
+  const alle = kapitel.flatMap((c) => c.punkte).filter((p) => p.masslinie && p.masslinie !== 'lichteHoehe' && p.urteil !== 'offen');
+  // David 18.12.: auch die Geschosse je Zeile mit ihrer Ansicht (Voll-, Unter-, Dach- und Attikageschosse)
+  const punkte = alle;
   try {
     for (const [i, p] of punkte.entries()) {
       fortschritt(`Ansicht ${i + 1} von ${punkte.length} …`);
       await zeigeMasslinie(p);
+      const tab = legendeTabellen(p);
+      if (tab.length) tabellen[punktSchluessel(p)] = tab;
       // die Kamera fährt hin; erst danach aufnehmen
       await new Promise((r) => setTimeout(r, 1500));
-      const bild = await captureBcfFrame(renderer, canvas, () => null).catch(() => null);
-      // die Masslinien (SVG über dem Canvas, `MasslinienSvg`) kommen dazu, in den Farben des Viewers
-      const overlay = document.querySelector<SVGSVGElement>('svg[class*="z-[35]"]');
-      const legende = (vgLegende?.farben ?? []).map((f) => ({ farbe: f.farbe, text: f.text }));
-      const gut = await nutzbareAnsicht(await ansichtMitLinien(bild?.snapshot, overlay, canvas.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, legende));
+      const nimm = async (): Promise<string | undefined> => {
+        const bild = await captureBcfFrame(renderer, canvas, () => null).catch(() => null);
+        // die Masslinien (SVG über dem Canvas, `MasslinienSvg`) kommen dazu, in den Farben des Viewers
+        const overlay = document.querySelector<SVGSVGElement>('svg[class*="z-[35]"]');
+        const legende = (vgLegende?.farben ?? []).map((f) => ({ farbe: f.farbe, text: f.text }));
+        return nutzbareAnsicht(await ansichtMitLinien(bild?.snapshot, overlay, canvas.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, legende));
+      };
+      const gut = await nimm();
       if (gut) aus[punktSchluessel(p)] = gut;
+      // BCF.1 (David 18.12.): je verletzter Linie ein Bild, auf die Linie gezoomt (gleiche Ansicht, nur die Kamera: schräg von oben, Rand 30 %); das PDF ruft ohne `jeSeite` auf
+      if (jeSeite) {
+        const gesehen = new Set<string>();
+        for (const l of masslinien.filter((x) => x.verletzt && !x.nurText && !x.ringe)) {
+          const seite = /\d+:seite:\d+$/.exec(l.key)?.[0];
+          if (!seite || gesehen.has(seite)) continue;
+          gesehen.add(seite);
+          const rand = Math.max(1.5, 0.3 * Math.hypot(l.bis.x - l.von.x, l.bis.y - l.von.y, l.bis.z - l.von.z));
+          useViewerStore.getState().cameraCallbacks.frameClashRegion?.(
+            { x: Math.min(l.von.x, l.bis.x) - rand, y: Math.min(l.von.y, l.bis.y) - rand, z: Math.min(l.von.z, l.bis.z) - rand },
+            { x: Math.max(l.von.x, l.bis.x) + rand, y: Math.max(l.von.y, l.bis.y) + rand, z: Math.max(l.von.z, l.bis.z) + rand },
+          );
+          await new Promise((r) => setTimeout(r, 900));
+          const nah = await nimm();
+          if (nah) aus[`${punktSchluessel(p)}#${seite}`] = nah;
+        }
+      }
       zuruecksetzen();
     }
   } finally {
     zuruecksetzen();
     useGewaehlt.setState({ key: null, meldung: null });
+  }
+  return aus;
+}
+
+/** David 18.12.: die Einzelwerte der Geschosse für das PDF, wie im Panel: UG (Ausragung über dem Terrain), Kniestock, Attika (Rücksprung). Kernwerte, keine Messung. */
+function geschossDetails(kapitel: readonly IvhbKapitel[]): Record<string, string[]> {
+  const aus: Record<string, string[]> = {};
+  for (const p of kapitel.flatMap((c) => c.punkte)) {
+    const z: string[] = [];
+    for (const g of p.geschossZeilen ?? []) {
+      const m = g.grund && g.art !== 'Untergeschoss' ? UG_SATZ.exec(g.grund) : null;
+      if (m) z.push(`${g.name} zählt als Vollgeschoss, nicht als Untergeschoss: Mittel ${m[1]} m (max ${m[2]} m), höchste Stelle ${m[3]} m (max ${m[4]} m) über dem Terrain.`);
+    }
+    if (p.kniestock?.messlinien?.[0]) z.push(`Kniestock ${p.kniestock.messlinien[0].laenge.toFixed(2).replace('.', ',')} m${kniestockGrenze(useKernLauf.getState().lauf?.darstellung?.geschosse)}`);
+    if (p.ruecksprung?.messlinien?.[0]) { const t = p.ruecksprung.messlinien[0].text; if (t) z.push(t); }
+    if (z.length) aus[punktSchluessel(p)] = z;
   }
   return aus;
 }
@@ -2591,14 +2656,19 @@ export function RueckmeldungExportKnoepfe({ adresse, zone }: { adresse: string; 
   const [laeuft, setLaeuft] = useState<string | null>(null);
   if (kapitel.length === 0) return null;
   // PDF.1: Kopf mit Datum der Prüfung, Logo, Lageplan aus dem Prüfpaket und den 3D-Ansichten je Prüfgrösse
-  const kopf = async () => ({
+  const kopf = async () => {
+  const tabellen: Record<string, PdfTabelle[]> = {};
+  return {
     ...berichtKopf(kapitel, useKernLauf.getState().lauf, adresse, zone),
     logo: await ladeLogo(),
-    ansichten: await ansichtenJePunkt(kapitel, setLaeuft),
+    ansichten: await ansichtenJePunkt(kapitel, setLaeuft, tabellen),
+    tabellen,
     raumhoehen: raumhoehenJePunkt(kapitel),
+    details: geschossDetails(kapitel),
     // HZU.1: die Hinweise je Prüfgrösse wie im Panel gebündelt, ohne die Bedienhilfe «Klick: …»
     hinweise: Object.fromEntries(kapitel.flatMap((c) => c.punkte).filter((p) => p.hinweise?.length).map((p) => [punktSchluessel(p), buendeln(p.hinweise!).map((h) => h.text.replace(/\s*Klick: [^.]*\.?$/, '').trim())])),
-  });
+  };
+  };
   const erstelle = async () => {
     setLaeuft('Bericht wird erstellt …');
     try {

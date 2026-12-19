@@ -163,6 +163,16 @@ export function pruefEingang(df: Fabrik, st: MusterStore, zonen: Quad[], modell:
     daten.push(quad(g, nn(BOT + 'hasStorey'), q.object), quad(q.object, nn(IVHB + 'geschossVon'), g));
     for (const x of st.getQuads(q.object, null, null, null)) if (x.object.termType !== 'BlankNode' && x.predicate.value !== BOT + 'hasSpace') daten.push(x);
     for (const r of st.getObjects(q.object, nn(BOT + 'hasSpace'), null)) {
+      // HWS.4 (Prototyp): ein Raum im Umriss eines anderen Baukörpers (ivhba:raumImBaukoerper, messen/messe.ts) hängt an einem Geschoss dieses Baukörpers
+      const bk = st.getObjects(r, nn(IVHBA + 'raumImBaukoerper'), null)[0];
+      if (bk) {
+        const gk = nn(`${bk.value}:geschoss:${q.object.value.slice(q.object.value.lastIndexOf(':') + 1)}`);
+        gebaeudeDazu(bk);
+        daten.push(quad(bk, nn(BOT + 'hasStorey'), gk), quad(gk, nn(IVHB + 'geschossVon'), bk), quad(gk, nn(RDF_TYPE), nn(BOT + 'Storey')),
+          quad(gk, nn(BOT + 'hasSpace'), r), quad(r, nn(RDF_TYPE), nn(BOT + 'Space')));
+        uebernehmen(r, eigenschaften.raum);
+        continue;
+      }
       daten.push(quad(q.object, nn(BOT + 'hasSpace'), r), quad(r, nn(RDF_TYPE), nn(BOT + 'Space')));
       uebernehmen(r, eigenschaften.raum);
     }
