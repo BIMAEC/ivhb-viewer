@@ -6,7 +6,7 @@
  * Baurecht fork (David 12.12.2026): the page /mcp of the viewer in our version. Style of the ifc-lite page (dark stage, numbered sections,
  * cards, code blocks with a copy button), reduced to what the Baurechtsprüfung needs and with our example Modell_A.ifc. Facts only from
  * packages/mcp/README.md, packages/cli/README.md, README.md and the heads of cli/pruefe.mjs, cli/ids.mjs and cli/mcp.mjs. No fonts from outside:
- * system fonts. Also shown in a panel (iframe) of the viewer: «CLI / MCP», «Mit KI-Assistent abfragen».
+ * system fonts. DL.1: CLI and MCP tool as ready files from public/cli (built by scripts/baue-cli.mjs). Also shown in a panel (iframe) of the viewer: «CLI / MCP», «Mit KI-Assistent abfragen».
  */
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, Check, Copy } from 'lucide-react';
@@ -56,19 +56,16 @@ const Ext = ({ href, children }: { href: string; children: ReactNode }): ReactNo
 );
 
 // MCP.1 (David 15.12.): das Prüfwerkzeug pakete/baurecht/cli/mcp.mjs (urteilt, Kontext live) und daneben ifc-lite-MCP (liest nur)
+// DL.1 (David 19.12.): zwei fertige Dateien zum Herunterladen (/cli/), nichts weiter zu installieren ausser Node.js; beide in denselben Ordner legen
 const PRUEF_DESKTOP = `{
   "mcpServers": {
     "baurecht": {
       "command": "node",
-      "args": ["/pfad/zum/repo/pakete/baurecht/cli/mcp.mjs"],
-      "env": {
-        "IFCLITE_DIR": "/pfad/zum/repo/core/ifc-lite",
-        "PRUEF_WERKZEUGE": "/pfad/zu/werkzeuge"
-      }
+      "args": ["C:/Pruefung/ivhb-check-mcp.mjs"]
     }
   }
 }`;
-const PRUEF_CODE = 'claude mcp add baurecht -e IFCLITE_DIR=/pfad/zum/repo/core/ifc-lite -e PRUEF_WERKZEUGE=/pfad/zu/werkzeuge -- node /pfad/zum/repo/pakete/baurecht/cli/mcp.mjs';
+const PRUEF_CODE = 'claude mcp add baurecht -- node C:/Pruefung/ivhb-check-mcp.mjs';
 
 const LITE_DESKTOP = `{
   "mcpServers": {
@@ -106,9 +103,13 @@ export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebett
         </header>
 
         <Section nr="01" eyebrow="Voraussetzungen und Installation" title="Einrichten">
-          <p>Node.js 24, git und pnpm 10. Das Repo mit dem Viewer als Submodul klonen, den Viewer bauen und im Prüfpaket die Bibliotheken installieren:</p>
-          <Code id="inst">{'git clone --recurse-submodules https://github.com/BIMAEC/IVHB-IFC-Checker\ncd IVHB-IFC-Checker/core/ifc-lite\npnpm install\npnpm build\ncd ../../pakete/baurecht\nnpm ci'}</Code>
-          <p>CLI und Prüfwerkzeug lesen zwei Ordner aus der Umgebung: <code style={mono}>IFCLITE_DIR</code>, der gebaute Viewer (<code style={mono}>core/ifc-lite</code>), und <code style={mono}>PRUEF_WERKZEUGE</code>, ein Ordner mit <code style={mono}>shacl-npm</code> und <code style={mono}>oxigraph-npm</code> (n3, Comunica, shacl-engine, oxigraph in den Versionen aus <code style={mono}>package.json</code>). Beide gehen auch als Option (<code style={mono}>--ifclite</code>, <code style={mono}>--werkzeuge</code>).</p>
+          {/* DL.1 (David 19.12.): fertige Dateien statt Quellcode; das Repo IVHB-IFC-Checker bleibt nicht öffentlich */}
+          <p>Gebraucht wird nur <b>Node.js 22 oder neuer</b> (nodejs.org). Zwei Dateien herunterladen und in <b>denselben Ordner</b> legen, zum Beispiel <code style={mono}>C:\Pruefung</code>. Es braucht weder git noch pnpm noch einen Ordner mit Bibliotheken: Prüfkern, IFC-Leser und Oxigraph sind in der Datei enthalten.</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Card title="Kommandozeile (CLI)"><a href="/cli/ivhb-check-cli.mjs" download className="underline" style={{ color: ACCENT }}>ivhb-check-cli.mjs</a> (rund 34 MB). Prüft eine IFC-Datei und schreibt das Prüfpaket.</Card>
+            <Card title="Prüfwerkzeug für den KI-Assistenten (MCP)"><a href="/cli/ivhb-check-mcp.mjs" download className="underline" style={{ color: ACCENT }}>ivhb-check-mcp.mjs</a> (rund 0,4 MB). Startet die CLI-Datei im selben Ordner, darum beide herunterladen.</Card>
+          </div>
+          <p>Ontologie und Zonen lädt die CLI bei jedem Start aus dem Netz (von w3id.org/ivhb, derselben Quelle wie der Viewer, neue Zonen gelten ohne neue Datei), den Kontext (Parzelle, Zone, Nachbargebäude, Terrain) holt sie live aus den Geodiensten. Die Prüfung braucht darum Netz; ohne Netz meldet sie «Ontologie konnte nicht geladen werden». Quellcode: Der Prüfkern ist öffentlich (<Ext href="https://github.com/BIMAEC/ivhb-viewer/tree/main/pakete/baurecht">pakete/baurecht im Repo ivhb-viewer</Ext>), ebenso die Ontologie (<Ext href="https://w3id.org/ivhb">w3id.org/ivhb</Ext>).</p>
         </Section>
 
         <Section nr="02" eyebrow="Kommandozeile" title="Demo A (Modell_A.ifc) mit der CLI prüfen">
@@ -119,31 +120,26 @@ export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebett
           </ul>
           <p>Die Dateien herunterladen und in den Arbeitsordner legen; die Befehle unten nennen sie ohne Pfad.</p>
           <div className="grid grid-cols-1 gap-4">
-            <Card title="1. IDS-Prüfung">
-              Die IDS-Datei mit den Angaben, die das Modell enthalten muss, wird aus der Ontologie geschrieben; danach prüft die CLI von ifc-lite das Modell dagegen. Im Viewer: Register «Baurechtsvorprüfung», «IDS-Validierung».
-              <Code id="ids">{'node cli/ids.mjs --aus baurecht.ids\nnpx -y @ifc-lite/cli ids Modell_A.ifc baurecht.ids'}</Code>
-            </Card>
-            <Card title="2. Baurechtsvorprüfung">
-              Im Ordner <code style={mono}>pakete/baurecht</code>. Ohne <code style={mono}>--kontext</code> holt sie den Kontext live aus den Geodiensten (Parzelle, Zone, Nachbargebäude, Terrain) und schreibt ihn neben das Prüfpaket. Das Prüfpaket enthält Urteile, Zustände, Hinweise und Zeiten.
-              <Code id="pruefe">{'node cli/pruefe.mjs Modell_A.ifc --aus pruefpaket.json'}</Code>
+            <Card title="Baurechtsvorprüfung">
+              Im Ordner mit den heruntergeladenen Dateien. Ohne <code style={mono}>--kontext</code> holt die CLI den Kontext live aus den Geodiensten und schreibt ihn neben das Prüfpaket. Das Prüfpaket enthält Urteile, Zustände, Hinweise und Zeiten.
+              <Code id="pruefe">{'node ivhb-check-cli.mjs Modell_A.ifc --aus pruefpaket.json'}</Code>
               Denselben Lauf ohne Netz wiederholen, mit dem gespeicherten Kontext:
-              <Code id="pruefe-kontext">{'node cli/pruefe.mjs Modell_A.ifc --kontext pruefpaket.kontext.json --aus pruefpaket2.json'}</Code>
-              Weitere Optionen: <code style={mono}>--zonen-ordner &lt;ordner&gt;</code>, <code style={mono}>--ontologie &lt;ordner&gt;</code>.
+              <Code id="pruefe-kontext">{'node ivhb-check-cli.mjs Modell_A.ifc --kontext pruefpaket.kontext.json --aus pruefpaket2.json'}</Code>
               <div className="mt-3 font-medium" style={{ color: PAPER }}>Ergebnis für Demo A (Lauf vom 19.12.2026, Kontext live)</div>
               Die CLI druckt am Ende eine Zeile:
-              <Code id="pruefe-ausgabe">{'Modell_A.ifc: ok, fakten 5454, urteile 57 (verletzt 0), r3 0, hinweise 12, offen -, rueckfall-index 0, gesamt 43392.1 ms'}</Code>
-              Das Prüfpaket nennt als Ort Parzelle ZH 2750 (Embrach, Zone W3). Es enthält 57 Urteile, keines verletzt, und 12 Hinweise, zum Beispiel zur Bodenplatte als vorspringendem Gebäudeteil beim Grenzabstand. Der Lauf dauerte rund 43 Sekunden. Die Zahlen ändern sich, wenn sich die Ontologie oder die Geodienste ändern.
+              <Code id="pruefe-ausgabe">{'Modell_A.ifc: ok, fakten 5454, urteile 57 (verletzt 0), r3 0, hinweise 12, offen -, rueckfall-index 0, gesamt 20272.8 ms'}</Code>
+              Das Prüfpaket nennt als Ort Parzelle ZH 2750 (Embrach, Zone W3). Es enthält 57 Urteile, keines verletzt, und 12 Hinweise, zum Beispiel zur Bodenplatte als vorspringendem Gebäudeteil beim Grenzabstand. Der Lauf dauerte rund 20 Sekunden. Die Zahlen ändern sich, wenn sich die Ontologie oder die Geodienste ändern.
             </Card>
           </div>
         </Section>
 
         <Section nr="03" eyebrow="MCP" title="Prüfwerkzeug für den KI-Assistenten">
-          <p>Ein lokaler MCP-Server über stdio. Er startet dieselbe CLI und gibt dem Assistenten das Ergebnis; das Prüfpaket liegt danach als Datei neben dem Modell. Er läuft nur auf dem eigenen Rechner, nicht im Netz.</p>
+          <p>Ein lokaler MCP-Server über stdio. Er startet die CLI-Datei im selben Ordner und gibt dem Assistenten das Ergebnis; das Prüfpaket liegt danach als Datei neben dem Modell. Er läuft nur auf dem eigenen Rechner, nicht im Netz.</p>
           {reiter}
           {tab === 'desktop' ? (
-            <><p>In die Konfigurationsdatei von Claude Desktop (<code style={mono}>claude_desktop_config.json</code>):</p><Code id="pruef-desktop">{PRUEF_DESKTOP}</Code></>
+            <><p>In die Konfigurationsdatei von Claude Desktop (<code style={mono}>claude_desktop_config.json</code>; in Claude Desktop unter Einstellungen, Entwickler, «Konfiguration bearbeiten»). Den Pfad durch den Ordner ersetzen, in den <code style={mono}>ivhb-check-mcp.mjs</code> und <code style={mono}>ivhb-check-cli.mjs</code> gelegt wurden, und Claude Desktop neu starten:</p><Code id="pruef-desktop">{PRUEF_DESKTOP}</Code></>
           ) : (
-            <><p>Für Claude Code:</p><Code id="pruef-code">{PRUEF_CODE}</Code></>
+            <><p>Für Claude Code (Pfad anpassen):</p><Code id="pruef-code">{PRUEF_CODE}</Code></>
           )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Card title="pruefe">Prüft eine IFC-Datei (Pfad); Kontext live oder aus einer Kontextdatei. Gibt Ort, verletzte Urteile, R3-Gründe und Hinweise zurück. Rund 20 bis 40 Sekunden.</Card>
@@ -182,7 +178,7 @@ export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebett
         </Section>
 
         <footer className="border-t pt-8 text-sm" style={{ borderColor: RULE, color: PAPER_DIM }}>
-          Prüfpaket und CLI: <Ext href="https://github.com/BIMAEC/IVHB-IFC-Checker">github.com/BIMAEC/IVHB-IFC-Checker</Ext> · Viewer: <Ext href="https://github.com/BIMAEC/IFC-LITE-IVHB-Pr-fer">github.com/BIMAEC/IFC-LITE-IVHB-Pr-fer</Ext> · Ontologie: <Ext href="https://w3id.org/ivhb">w3id.org/ivhb</Ext> · MCP-Server: <Ext href="https://github.com/LTplus-AG/ifc-lite">ifc-lite</Ext>
+          Prüfkern: <Ext href="https://github.com/BIMAEC/ivhb-viewer/tree/main/pakete/baurecht">github.com/BIMAEC/ivhb-viewer</Ext> · CLI und Prüfwerkzeug: <a href="/cli/ivhb-check-cli.mjs" download className="underline" style={{ color: ACCENT }}>ivhb-check-cli.mjs</a>, <a href="/cli/ivhb-check-mcp.mjs" download className="underline" style={{ color: ACCENT }}>ivhb-check-mcp.mjs</a> · Viewer: <Ext href="https://github.com/BIMAEC/ivhb-viewer">github.com/BIMAEC/ivhb-viewer</Ext> · Ontologie: <Ext href="https://w3id.org/ivhb">w3id.org/ivhb</Ext> · MCP-Server: <Ext href="https://github.com/LTplus-AG/ifc-lite">ifc-lite</Ext>
         </footer>
       </div>
     </div>

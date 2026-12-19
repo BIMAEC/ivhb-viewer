@@ -31,8 +31,9 @@ export function BaurechtAbout() {
         <p className="mt-1 text-xs text-muted-foreground">Liane Keller, David Müller &ndash; MSc VDC, FHNW, HS 2026</p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
-        <Ext href="https://github.com/BIMAEC/IVHB-IFC-Checker">Prüfpaket und CLI</Ext>
-        <Ext href="https://github.com/BIMAEC/IFC-LITE-IVHB-Pr-fer">Viewer</Ext>
+        {/* LK.1: IVHB-IFC-Checker ist nicht öffentlich; der Prüfkern liegt öffentlich in ivhb-viewer */}
+        <Ext href="https://github.com/BIMAEC/ivhb-viewer/tree/main/pakete/baurecht">Prüfkern</Ext>
+        <Ext href="https://github.com/BIMAEC/ivhb-viewer">Viewer</Ext>
         <Ext href="https://w3id.org/ivhb">Ontologie</Ext>
         <Ext href="https://www.ifclite.com/">ifc-lite (Original von LTplus, im Browser)</Ext>
       </div>

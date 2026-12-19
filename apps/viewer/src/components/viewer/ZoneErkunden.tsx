@@ -473,11 +473,8 @@ function ZoneErkundenPanel() {
               </div>
               <div>
                 <b>Oder direkt beitragen (Pull Request)</b>
-                <ol className="list-decimal space-y-0.5 pl-5">
-                  <li>Das Projekt BIMAEC/IVHB-IFC-Checker auf GitHub kopieren (Fork) und die Datei in <code>ontologie/gemeinden/zonen/</code> legen.</li>
-                  <li>In <code>ontologie/gemeinden/gemeinden.ttl</code> zu jedem Wert die Gesetzesstelle mit Wortlaut eintragen; in <code>pakete/baurecht</code> <code>npm test</code> ausführen.</li>
-                  <li>Einen Pull Request eröffnen, mit Gemeinde, Zone und den Quellen. <a className="font-medium text-primary underline-offset-2 hover:underline" href={BEITRAGEN_LINK} target="_blank" rel="noopener noreferrer">Mehr</a></li>
-                </ol>
+                {/* LK.1 (David 19.12.): IVHB-IFC-Checker ist nicht öffentlich; das Repo mit Zonendateien und Tests folgt */}
+                <p>Quellcode folgt: Das Repo mit den Zonendateien und den Tests ist noch nicht öffentlich. Bis dahin bitte über das <a className="font-medium text-primary underline-offset-2 hover:underline" href={BEITRAGEN_LINK} target="_blank" rel="noopener noreferrer">Issue im Ontologie-Repo</a>.</p>
               </div>
             </div>
           </details>
@@ -498,7 +495,7 @@ export function ZoneErkundenPanelOeffentlich() { return <ZoneErkundenPanel />; }
 
 /** VAL.1 (David 16.12.: «eine eigene erklärung, dass es gedacht ist, um weitere zonen menschenvalidiert hinzuzufügen»);
  *  im Register «Baurecht validieren» und auf der Seite /zone. */
-export const BEITRAGEN_LINK = 'https://github.com/BIMAEC/IVHB-IFC-Checker#neue-zone-beitragen';
+export const BEITRAGEN_LINK = 'https://github.com/BIMAEC/ivhb/issues'; // LK.1: öffentliches Ontologie-Repo
 export function ValidierenErklaerung({ className = '' }: { className?: string }) {
   return (
     <p className={`text-muted-foreground ${className}`} data-validieren-erklaerung="">

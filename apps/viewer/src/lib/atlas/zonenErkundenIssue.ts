@@ -6,7 +6,8 @@
  * ZV.16 (David 19.12.): «Für andere freigeben»: ein vorbereiteter Link auf ein neues GitHub-Issue. Er öffnet nur die Eingabemaske;
  * gesendet wird nichts, das Issue legt die Person selbst an. Keine Personendaten: nur Zone, Parzelle, Datum, Prompt-Version, Stand.
  */
-export const ISSUE_BASIS = 'https://github.com/BIMAEC/IVHB-IFC-Checker/issues/new';
+// LK.1 (David 19.12.): Issues ins öffentliche Ontologie-Repo; IVHB-IFC-Checker ist nicht öffentlich.
+export const ISSUE_BASIS = 'https://github.com/BIMAEC/ivhb/issues/new';
 
 export interface IssueAngaben {
   gemeinde: string;

@@ -79,9 +79,9 @@ export function BaurechtErklaerung({ onClose, spalten }: { onClose?: () => void;
         <p className="mt-1 text-muted-foreground">An Atlas gehen nur die Frage und die Parzelle (Adresse oder EGRID, Zone), bei Prüfungen dazu ein Auszug des Prüfresultats. Die IFC-Datei und die 3D-Geometrie bleiben in Ihrem Browser. Die Anfragen gehen direkt aus Ihrem Browser an Atlas (Squaretech), nicht über einen Server von uns.</p>
       </section>
       <section>
-        {/* ST.3: Anleitung docs/mcp1.md (MCP.1) im öffentlichen Repo, auf main vorhanden */}
+        {/* LK.1: Anleitung auf der eigenen Seite «/mcp/» («/mcp/», weil BaurechtRegister Links mit href="/mcp" ausblendet); IVHB-IFC-Checker ist nicht öffentlich */}
         <h3 className="font-medium">Mit KI verwenden</h3>
-        <p className="text-muted-foreground">Die Prüfung läuft auch ohne Viewer: über die Kommandozeile (CLI) und als MCP-Werkzeug für KI-Assistenten wie Claude Desktop oder Claude Code. Der Assistent startet die Prüfung einer IFC-Datei selbst und liest das Ergebnis. <a className={LINK} href="https://github.com/BIMAEC/IVHB-IFC-Checker/blob/main/docs/mcp1.md" target="_blank" rel="noopener noreferrer">Anleitung MCP / CLI</a></p>
+        <p className="text-muted-foreground">Die Prüfung läuft auch ohne Viewer: über die Kommandozeile (CLI) und als MCP-Werkzeug für KI-Assistenten wie Claude Desktop oder Claude Code. Der Assistent startet die Prüfung einer IFC-Datei selbst und liest das Ergebnis. <a className={LINK} href="/mcp/" target="_blank" rel="noopener">Anleitung MCP / CLI</a></p>
       </section>
       <section>
         <h3 className="font-medium">Grenzen der Prüfung</h3>

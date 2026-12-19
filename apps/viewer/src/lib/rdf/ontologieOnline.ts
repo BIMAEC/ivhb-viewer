@@ -6,7 +6,7 @@
  * HOST.2: Die Ontologie des Viewers kommt nur aus dem Netz, vom Stand latest unter w3id.org (KOR.5). Es gibt keine
  * eingebaute Kopie und keinen Rückfall: ist sie nicht erreichbar, wird nicht geprüft.
  * Die Namen und die Reihenfolge der Dateien sind die der CLI (ONTO_DATEIEN); die Zonendateien der Version 1.0 stehen unten,
- * die Version ändert sich nicht mehr. Eine neue Version heisst: ONTOLOGIE_BASIS (und die Liste der Zonen) hier ändern.
+ * die Version ändert sich nicht mehr. Eine neue Version heisst: ONTOLOGIE_BASIS hier ändern. Die Zonen stehen im Index zonen/index.jsonld; ZONEN_DATEIEN ist nur der Rückfall.
  */
 import { useEffect, useState } from 'react';
 import { istLokaleZone, ladeLokale, mitLokalen } from './lokaleZonen';
@@ -58,18 +58,32 @@ async function holeText(pfad: string, hole: typeof fetch): Promise<string> {
   return antwort.text();
 }
 
+/** Zonen der Version: zuerst zonen/index.jsonld der Basis ({"zonen":["Embrach-W3", …], so veröffentlicht), sonst (kein Index, lokal, Netzfehler,
+ *  keine Liste) die feste Liste ZONEN_DATEIEN, ohne Meldung. Neue gehostete Zonen brauchen so keinen neuen Viewer-Build. */
+async function zonenListe(hole: typeof fetch): Promise<readonly string[]> {
+  try {
+    const a = await hole(`${ONTOLOGIE_BASIS}/zonen/index.jsonld`);
+    if (a.ok) {
+      const liste = ((await a.json()) as { zonen?: unknown })?.zonen;
+      if (Array.isArray(liste) && liste.length && liste.every((x) => typeof x === 'string')) return liste as string[];
+    }
+  } catch { /* Rückfall */ }
+  return ZONEN_DATEIEN;
+}
+
 async function lade(hole: typeof fetch): Promise<Ontologie> {
+  const zonenNamen = await zonenListe(hole);
   const [texte, geo3d, zonenTexte] = await Promise.all([
     Promise.all(ONTOLOGIE_DATEIEN.map(([, pfad]) => holeText(pfad, hole))),
     holeText('modul/geo3d', hole),
-    Promise.all(ZONEN_DATEIEN.map((z) => holeText(`zonen/${z}`, hole))),
+    Promise.all(zonenNamen.map((z) => holeText(`zonen/${z}`, hole))),
   ]);
   const dateien = ONTOLOGIE_DATEIEN.map(([name], i) => ({ name, turtle: texte[i] }));
   const text = (name: string) => dateien.find((d) => d.name === name)!.turtle;
   const zonen: Record<string, string> = {};
   zonenTexte.forEach((t, i) => {
     const g = /rd:gemeinde "([^"]+)"/.exec(t)?.[1], c = /ivhb:zonenCode "([^"]+)"/.exec(t)?.[1];
-    if (!g || !c) throw new Error(`Zonendatei ${ZONEN_DATEIEN[i]}: Gemeinde oder Zonencode fehlt`);
+    if (!g || !c) throw new Error(`Zonendatei ${zonenNamen[i]}: Gemeinde oder Zonencode fehlt`);
     zonen[`${g}|${c}`] = t;
   });
   return { dateien, erlasse: ['ivhb.ttl', 'zuerich.ttl', 'gemeinden/gemeinden.ttl'].map(text).join('\n'), geo3d, zonen };

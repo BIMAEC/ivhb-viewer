@@ -18,7 +18,8 @@ test('ST.1: Erklärung nennt Geltung, KI-Prüfung mit Atlas, Verifizieren, Daten
   assert.match(html, /href="https:\/\/www\.fhnw\.ch\/de\/architektur-bau-geomatik\/studium\/angebot\/studiengaenge\/master-in-virtual-design-and-construction-vdc"/);
   assert.match(html, /Neu hier\? <button[^>]*>Rundgang starten<\/button>/);
   assert.match(html, /Mit KI verwenden/);
-  assert.match(html, /href="https:\/\/github\.com\/BIMAEC\/IVHB-IFC-Checker\/blob\/main\/docs\/mcp1\.md"/);
+  assert.match(html, /<a[^>]*href="\/mcp\/"[^>]*>Anleitung MCP \/ CLI<\/a>/);
+  assert.doesNotMatch(html, /IVHB-IFC-Checker/);
   // ST.5: Herkunft ausgeschrieben, Anleitung mit Namen, Rundgang nur noch in «So gehen Sie vor», keine Linkzeile am Ende
   assert.match(html, /MSc VDC<\/a>, Fachhochschule Nordwestschweiz \(FHNW\)/);
   assert.match(html, />Anleitung MCP \/ CLI<\/a>/);
