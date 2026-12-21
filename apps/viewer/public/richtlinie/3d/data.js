@@ -457,7 +457,7 @@ window.RICHTLINIE = {
  "exportEinstellungen": [
   [
    "IFC-Version",
-   "IFC4.3 (IFC4X3_ADD2) ist die Vorgabe; das IDS lässt auch IFC4 zu"
+   "IFC4.3 (IFC4X3_ADD2)"
   ],
   [
    "Umfang",
@@ -493,7 +493,7 @@ window.RICHTLINIE = {
   ],
   [
    "Dächer",
-   "als IfcSlab (PredefinedType ROOF) oder IfcBeam mit Geometrie exportieren, nicht als IfcRoof ohne Geometrie"
+   "als IfcSlab oder IfcBeam mit Geometrie exportieren, nicht als IfcRoof ohne Geometrie"
   ]
  ],
  "revit": {
