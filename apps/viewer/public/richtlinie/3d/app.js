@@ -680,12 +680,6 @@
   window.addEventListener('resize', platziereHinweis);
   document.getElementById('hinweiseZeigen').addEventListener('click', function () { select(null); setFocus(null); zeigeHinweis(0); });
 
-  /* Datum aus der IDS, die «IDS laden» liefert (dieselbe wie im Viewer); ohne sie das Datum der IDS, aus der data.js stammt */
-  document.getElementById('idsInfo').textContent = 'IVHB · IDS vom ' + D.ids.datum;
-  fetch('../ivhb-pruefung-erzeugt.ids').then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
-    var m = /<ids:date>([^<]+)</.exec(t);
-    if (m) document.getElementById('idsInfo').textContent = 'IVHB · IDS vom ' + m[1];
-  }, function () {});
   refresh();
   ausHash(); // erst hier: das Panel (renderPanel) ist jetzt aufgebaut
   if (!state.focus) zeigeHinweis(0); // ohne Link auf ein Kapitel: beim Öffnen die Hinweise zeigen
