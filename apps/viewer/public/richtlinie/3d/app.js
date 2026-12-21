@@ -587,6 +587,9 @@
     function eintrag(el, name, text) { add(el, h('strong', null, name), h('span', null, text)); add(liste, el); return el; }
     var pdf = h('a', 'file'); pdf.href = '../Modellierungsrichtlinie_Revit_Baugesetz.pdf'; pdf.download = 'Modellierungsrichtlinie_Revit_Baugesetz.pdf';
     eintrag(pdf, 'Modellierungsrichtlinie_Revit_Baugesetz.pdf', 'Modellierungsrichtlinie für Revit 2027, mit dem Plug-in und von Hand');
+    var exe = h('a', 'file'); exe.href = 'https://github.com/BIMAEC/ivhb-viewer/releases/download/revit-plugin-v1.0.0/BaurechtsCoach-Revit2027-Setup-1.0.0.exe';
+    eintrag(exe, 'BaurechtsCoach-Revit2027-Setup-1.0.0.exe', 'Plug-in Baurechts-Coach für Revit 2027 installieren (IDS-Prüfung, Chat, Prüfung im Viewer). Modelle bleiben auf dem Rechner.');
+    exe.addEventListener('click', function () { menu.open = false; });
     D.revit.dateien.forEach(function (f) {
       var b = h('button', 'file'); b.type = 'button';
       eintrag(b, f.name, f.beschreibung);
