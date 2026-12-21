@@ -626,7 +626,7 @@
     { ziel: '.toolbar', lage: 'oben', titel: 'Ansicht und Darstellung',
       text: 'Explosion und Schnitt zeigen die Geschosse und Räume.' },
     { ziel: '.quick', lage: 'unten', titel: 'Checkliste und Downloads',
-      text: 'Oben findest du die Checkliste, die Export-Einstellungen, das IDS und die Richtlinie als PDF. «Modellierung in Revit» bietet die Revit-Anleitung (PDF) und die Dateien für Revit an. «Hinweise» zeigt diese Hinweise wieder.' },
+      text: 'Oben findest du die Checkliste, die Export-Einstellungen, das IDS und die Richtlinie als PDF. «Modellierung in Revit» bietet die Revit-Anleitung (PDF), den Plug-in-Download und die Dateien für Revit an. «Hinweise» zeigt diese Hinweise wieder.' },
     { ziel: null, titel: 'Grenzen',
       text: 'Das IDS prüft nur, ob Elemente und Eigenschaften vorhanden sind und zulässige Werte haben. Es prüft nicht die Beziehung zwischen Räumen und Wänden, ob ein Bau freistehend ist, ob die Öffnung eines Fensters in einer Wand liegt und ob jedes Dachelement LoadBearing trägt. Grenzwerte der Gemeinde werden nicht geprüft.' }
   ];
