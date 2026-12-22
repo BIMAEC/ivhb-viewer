@@ -503,7 +503,7 @@ window.RICHTLINIE = {
     "titel": "1. Plug-in öffnen",
     "punkte": [
      "In Revit den Ribbon-Tab «Baurechts-Coach» öffnen. Er hat die Panels «Baurechts-Coach», «Umgebung», «Einrichtung» und «Export».",
-     "«Chat und IDS-Prüfer öffnen» zeigt das Panel «Baurechts-Coach» mit den Registern «Chat» und «Prüfung»."
+     "«Chat und IDS-Prüfer öffnen» zeigt das Panel «Baurechts-Coach» mit den Registern «Chat» und «IDS-Prüfung»."
     ]
    },
    {
@@ -525,7 +525,7 @@ window.RICHTLINIE = {
      "Geschosse: jede Ebene, auf der Bauteile stehen, ist ein Geschoss. Die Höhe ergibt sich aus der Ebene (Platzierung im IFC).",
      "Wände und Vorhangfassaden: die Funktion (Aussen oder Innen) setzen; daraus entsteht IsExternal.",
      "Geschossdecken: die Option «Tragwerk» richtig setzen; daraus entsteht LoadBearing.",
-     "Dach und Tragwerksrahmen: so modellieren, dass das Dach als Platte (IfcSlab) oder aus einzelnen Elementen (IfcBeam) exportiert wird. «DachTragend» an jedem Dachelement auf Ja oder Nein setzen. Bei mehrschichtigen Dächern die Schichten einzeln modellieren, weil LoadBearing nur je Element gilt.",
+     "Dach und Tragwerksrahmen: so modellieren, dass das Dach als Platte (IfcSlab) oder aus einzelnen Elementen (IfcBeam) exportiert wird. «DachTragend» an jedem Dach auf Ja oder Nein setzen, nicht an Balken (Tragwerksrahmen); bei ihnen schreibt Revit LoadBearing selbst. Bei mehrschichtigen Dächern die Schichten einzeln modellieren, weil LoadBearing nur je Element gilt.",
      "Fenster: in eine Wand, Vorhangfassade oder ein Dach einsetzen und nicht frei platzieren.",
      "Bauteile: jedes Bauteil hat eine Basisebene; Bauteile ohne Ebene fehlen in den Messungen.",
      "Georeferenz: die Projektposition in LV95 setzen (CH1903+ / LV95, EPSG:2056).",
@@ -542,7 +542,7 @@ window.RICHTLINIE = {
     "titel": "4. Exportieren (Panel «Export»)",
     "punkte": [
      "«IFC exportieren» speichert das Modell als IFC4.3 und fragt nach dem Speicherort. «In Viewer prüfen» exportiert direkt in den Viewer und startet dort die Baurechtsprüfung.",
-     "Das Plug-in setzt die Einstellungen der Tabelle selbst und exportiert Dächer als IfcSlab ROOF. Nach dem Export ergänzt es im IFC, was Revit 2027 nicht schreibt: FinishCeilingHeight der Räume und LoadBearing der Dächer und Tragwerksrahmen. Das Modell bleibt unverändert."
+     "Das Plug-in setzt die Einstellungen der Tabelle selbst und exportiert Dächer als IfcSlab ROOF. Nach dem Export ergänzt es im IFC, was Revit 2027 nicht schreibt: FinishCeilingHeight der Räume und LoadBearing der Dächer. Das Modell bleibt unverändert."
     ],
     "tabellen": [
      {
@@ -554,8 +554,8 @@ window.RICHTLINIE = {
    {
     "titel": "5. Prüfen",
     "punkte": [
-     "Im Panel «Baurechts-Coach», Register «Prüfung», «IDS prüfen» ausführen. Geprüft wird mit dem IDS dieser Richtlinie, solange keine andere Datei gewählt ist («IDS wählen…»; zurück mit «IDS der Richtlinie»). Alle zehn Spezifikationen sollten bestehen.",
-     "Im Register «Chat» gibt es Tipps zu Fehlern; «IDS Bericht HTML» speichert den Bericht."
+     "Im Panel «Baurechts-Coach», Register «IDS-Prüfung», «IDS prüfen» ausführen. Geprüft wird mit dem IDS dieser Richtlinie, solange keine andere Datei gewählt ist («IDS wählen…»; zurück mit «IDS aus dem Prüfer»). Alle zehn Spezifikationen sollten bestehen.",
+     "Im Register «Chat» gibt es Tipps zu Fehlern; «IDS Bericht PDF» speichert den Bericht."
     ]
    }
   ],
@@ -574,7 +574,7 @@ window.RICHTLINIE = {
    ],
    [
     "DachTragend",
-    "Dächer, Tragwerksrahmen",
+    "Dächer",
     "Exemplar, Ja/Nein",
     "Ja oder Nein, an jedem Dachelement"
    ]
@@ -594,7 +594,7 @@ window.RICHTLINIE = {
    ],
    [
     "Tragwerksrahmen",
-    "Pset_BeamCommon.LoadBearing (Revit schreibt immer wahr; das Plug-in setzt den Wert aus «DachTragend»)"
+    "Pset_BeamCommon.LoadBearing (Revit schreibt immer wahr)"
    ],
    [
     "Raum: OccupancyType",
@@ -651,7 +651,7 @@ window.RICHTLINIE = {
     "Parzellengrenze, Gelände und umliegende Gebäude werden nicht exportiert"
    ]
   ],
-  "ohnePlugin": "Ohne Plug-in geht vieles von Hand, aber nicht alles. Parameter: die Parameterdatei herunterladen, unter «Verwalten > Gemeinsame Parameter» laden und die Parameter der Tabelle unter «Verwalten > Projektparameter» als Exemplarparameter hinzufügen (die Beschreibung jedes Parameters nennt die IDS-Spezifikation und die erlaubten Werte); Werte in den Eigenschaften der Räume und Dächer eintragen (beim Raumtyp genügt die Kennung, zum Beispiel HNF). Export: die Export-Einrichtung und die Vorlage herunterladen, dann Datei > Exportieren > IFC > «Einrichtung ändern». 1. Mit dem Ordner-Symbol unten links («Einstellungen importieren») die Export-Einrichtung laden (IFC4.3, Raumbegrenzungen 1. Ebene, Klassifizierung SIA 416 mit Feldname «Raumtyp», Koordinatenbasis «Projekt-Basispunkt»). 2. Bei «Eigenschaftszuordnung» auf «…» klicken und mit «Vorlage importieren» die Vorlage laden (allgemeine Eigenschaftssätze und Basismengen, FinishCeilingHeight aus «Lichte Höhe», LoadBearing der Dächer aus «DachTragend»). Den Namen der Vorlage nicht ändern; eine früher importierte Fassung ersetzen, weil sie DachTragend noch nicht zuordnet. 3. Die Einrichtung «Baugesetz IFC4.3 (Revit 2027)» wählen und exportieren. Importierte Umgebung vorher in einer Kopie des Modells löschen. Grenzen ohne Plug-in: An Trägern (Tragwerksrahmen) schreibt Revit LoadBearing immer als wahr; «DachTragend» wirkt dort nur mit dem Plug-in. Die Raumtabelle, die Prüfung in Revit und der direkte Weg in den Viewer fehlen.",
+  "ohnePlugin": "Ohne Plug-in geht vieles von Hand, aber nicht alles. Parameter: die Parameterdatei herunterladen, unter «Verwalten > Gemeinsame Parameter» laden und die Parameter der Tabelle unter «Verwalten > Projektparameter» als Exemplarparameter hinzufügen (die Beschreibung jedes Parameters nennt die IDS-Spezifikation und die erlaubten Werte); Werte in den Eigenschaften der Räume und Dächer eintragen (beim Raumtyp genügt die Kennung, zum Beispiel HNF). Export: die Export-Einrichtung und die Vorlage herunterladen, dann Datei > Exportieren > IFC > «Einrichtung ändern». 1. Mit dem Ordner-Symbol unten links («Einstellungen importieren») die Export-Einrichtung laden (IFC4.3, Raumbegrenzungen 1. Ebene, Klassifizierung SIA 416 mit Feldname «Raumtyp», Koordinatenbasis «Projekt-Basispunkt»). 2. Bei «Eigenschaftszuordnung» auf «…» klicken und mit «Vorlage importieren» die Vorlage laden (allgemeine Eigenschaftssätze und Basismengen, FinishCeilingHeight aus «Lichte Höhe», LoadBearing der Dächer aus «DachTragend»). Den Namen der Vorlage nicht ändern; eine früher importierte Fassung ersetzen, weil sie DachTragend noch nicht zuordnet. 3. Die Einrichtung «Baugesetz IFC4.3 (Revit 2027)» wählen und exportieren. Importierte Umgebung vorher in einer Kopie des Modells löschen. Grenzen ohne Plug-in: An Trägern (Tragwerksrahmen) schreibt Revit LoadBearing immer als wahr; «DachTragend» wirkt dort nicht. Die Raumtabelle, die Prüfung in Revit und der direkte Weg in den Viewer fehlen.",
   "dateien": [
    {
     "name": "Revit_Gemeinsame_Parameter_Baugesetz.txt",
