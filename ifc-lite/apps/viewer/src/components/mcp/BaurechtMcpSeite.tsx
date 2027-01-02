@@ -109,7 +109,7 @@ export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebett
             <Card title="Kommandozeile (CLI)"><a href="/cli/ivhb-check-cli.mjs" download className="underline" style={{ color: ACCENT }}>ivhb-check-cli.mjs</a> (rund 34 MB). Prüft eine IFC-Datei und schreibt das Prüfpaket.</Card>
             <Card title="Prüfwerkzeug für den KI-Assistenten (MCP)"><a href="/cli/ivhb-check-mcp.mjs" download className="underline" style={{ color: ACCENT }}>ivhb-check-mcp.mjs</a> (rund 0,4 MB). Startet die CLI-Datei im selben Ordner, darum beide herunterladen.</Card>
           </div>
-          <p>Ontologie und Zonen lädt die CLI bei jedem Start aus dem Netz (von w3id.org/ivhb, derselben Quelle wie der Viewer, neue Zonen gelten ohne neue Datei), den Kontext (Parzelle, Zone, Nachbargebäude, Terrain) holt sie live aus den Geodiensten. Die Prüfung braucht darum Netz; ohne Netz meldet sie «Ontologie konnte nicht geladen werden». Quellcode: Das Prüfmodul ist öffentlich (<Ext href="https://github.com/BIMAEC/ivhb-check#aufbau">Prüfmodul im Repo ivhb-check</Ext>), ebenso die Ontologie (<Ext href="https://w3id.org/ivhb">w3id.org/ivhb</Ext>).</p>
+          <p>Ontologie und Zonen lädt die CLI bei jedem Start aus dem Netz (von w3id.org/ivhb, derselben Quelle wie der Viewer, neue Zonen gelten ohne neue Datei), den Kontext (Parzelle, Zone, Nachbargebäude, Terrain) holt sie live aus den Geodiensten. Die Prüfung braucht darum Netz; ohne Netz meldet sie «Ontologie konnte nicht geladen werden». Quellcode: Das Prüfmodul ist öffentlich (<Ext href="https://github.com/BIMAEC/ivhb-check/blob/main/docs/technik.md#aufbau">Prüfmodul im Repo ivhb-check</Ext>), ebenso die Ontologie (<Ext href="https://w3id.org/ivhb">w3id.org/ivhb</Ext>).</p>
         </Section>
 
         <Section nr="02" eyebrow="Kommandozeile" title="Demo A (Modell_A.ifc) mit der CLI prüfen">
@@ -178,7 +178,7 @@ export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebett
         </Section>
 
         <footer className="border-t pt-8 text-sm" style={{ borderColor: RULE, color: PAPER_DIM }}>
-          Prüfmodul: <Ext href="https://github.com/BIMAEC/ivhb-check#aufbau">github.com/BIMAEC/ivhb-check</Ext> · CLI und Prüfwerkzeug: <a href="/cli/ivhb-check-cli.mjs" download className="underline" style={{ color: ACCENT }}>ivhb-check-cli.mjs</a>, <a href="/cli/ivhb-check-mcp.mjs" download className="underline" style={{ color: ACCENT }}>ivhb-check-mcp.mjs</a> · Viewer: <Ext href="https://github.com/BIMAEC/ivhb-check">github.com/BIMAEC/ivhb-check</Ext> · Ontologie: <Ext href="https://w3id.org/ivhb">w3id.org/ivhb</Ext> · MCP-Server: <Ext href="https://github.com/LTplus-AG/ifc-lite">ifc-lite</Ext>
+          Prüfmodul: <Ext href="https://github.com/BIMAEC/ivhb-check/blob/main/docs/technik.md#aufbau">github.com/BIMAEC/ivhb-check</Ext> · CLI und Prüfwerkzeug: <a href="/cli/ivhb-check-cli.mjs" download className="underline" style={{ color: ACCENT }}>ivhb-check-cli.mjs</a>, <a href="/cli/ivhb-check-mcp.mjs" download className="underline" style={{ color: ACCENT }}>ivhb-check-mcp.mjs</a> · Viewer: <Ext href="https://github.com/BIMAEC/ivhb-check">github.com/BIMAEC/ivhb-check</Ext> · Ontologie: <Ext href="https://w3id.org/ivhb">w3id.org/ivhb</Ext> · MCP-Server: <Ext href="https://github.com/LTplus-AG/ifc-lite">ifc-lite</Ext>
         </footer>
       </div>
     </div>

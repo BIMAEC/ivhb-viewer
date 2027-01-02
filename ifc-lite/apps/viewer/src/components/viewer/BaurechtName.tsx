@@ -2,13 +2,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { IvhbLogo } from './IvhbLogo';
+
 /** David 17.12.: das Logo mit dem Namen in der Kopfzeile; darunter die Herkunft, die der MPL-Fork schuldet. */
 export function BaurechtName({ className }: { className?: string }) {
   return (
     <span className={`inline-flex select-none flex-col gap-0.5 leading-none text-foreground ${className ?? ''}`}>
       {/* David 19.12.: «oben links nur das logo bitte»; der Text «IVHB - CHECK: Vorprüfung mit IFC» steht nur im Tab-Titel */}
       <a href="/" className="self-start hover:opacity-70" title="Zur Startseite (ein geladenes Modell wird geschlossen)" data-testid="brand-startseite">
-        <img src="/ivhb-check-logo.svg" alt="IVHB - CHECK" className="h-5 w-auto dark:bg-white" draggable={false} />
+        <IvhbLogo alt="IVHB - CHECK" className="h-5 w-auto" />
       </a>
       <span className="text-[9px] text-muted-foreground">
         basiert auf{' '}

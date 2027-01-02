@@ -1,7 +1,7 @@
 {
   "name": "ivhb-check.ch",
-  "short_name": "ivhb-check.ch",
-  "description": "High-performance web viewer for IFC files",
+  "short_name": "IVHB-CHECK",
+  "description": "IVHB-CHECK: Vorprüfung mit IFC",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fcfcfa",

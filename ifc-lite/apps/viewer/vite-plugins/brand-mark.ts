@@ -4,16 +4,13 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import type { Plugin } from 'vite';
 
-const require = createRequire(import.meta.url);
-
 /**
- * The favicon, touch icon and manifest icons, served from `@ifc-lite/brand`
+ * The favicon, touch icon and manifest icons, served from `ivhb-mark/`
  * at the fixed URLs `index.html` and `public/manifest.json` name, so the
  * viewer keeps no copy of the mark. Keys are the served paths; values the
- * files inside the package's `mark/` directory.
+ * files inside that directory.
  */
 const BRAND_MARK_FILES: Readonly<Record<string, string>> = {
   'favicon.ico': 'favicon.ico',
@@ -25,7 +22,8 @@ const BRAND_MARK_FILES: Readonly<Record<string, string>> = {
 const MIME: Record<string, string> = { '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.png': 'image/png' };
 
 export function brandMark(): Plugin {
-  const markDir = path.join(path.dirname(require.resolve('@ifc-lite/brand/package.json')), 'mark');
+  // Baurecht fork (David 02.01.2027): the IVHB-CHECK icons instead of the IFClite mark; drawn from public/ivhb-check-logo.svg.
+  const markDir = path.join(import.meta.dirname, '..', 'ivhb-mark');
   // Fail at config time, not with a 404 favicon in production.
   for (const file of Object.values(BRAND_MARK_FILES)) {
     if (!fs.existsSync(path.join(markDir, file))) throw new Error(`[brand-mark] missing ${file} in ${markDir}`);

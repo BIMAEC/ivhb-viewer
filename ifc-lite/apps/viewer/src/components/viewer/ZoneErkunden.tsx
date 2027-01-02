@@ -158,7 +158,7 @@ function Kachel({ zahl, text, art }: { zahl: number; text: string; art: ZeichenA
     <div className="rounded-md border px-2 py-1.5 text-center">
       <div className="flex items-center justify-center gap-1">
         <Zeichen art={art} />
-        <span className="text-lg font-semibold tabular-nums leading-none" style={{ color: ZEICHEN[art].farbe }}>{zahl}</span>
+        <span className={`text-lg font-semibold tabular-nums leading-none ${art === 'nichtPruefbar' ? 'dark:brightness-[2.4]' : ''}`} style={{ color: ZEICHEN[art].farbe }}>{zahl}</span>
       </div>
       <div className="mt-0.5 text-xs">{text}</div>
     </div>

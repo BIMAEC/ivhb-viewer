@@ -4,7 +4,6 @@
 
 import { Suspense, type ReactNode } from 'react';
 import { lazyChunk } from '@/lib/lazy-chunk';
-import { HostingAnalytics } from '@/components/HostingAnalytics';
 import { DeferredRuntimeProviders } from '@/sdk/DeferredRuntimeProviders';
 import { SourceWriteBackHost } from '@/components/sources/SourceWriteBackHost';
 import { SourceHostProvider } from '@/services/sources/SourceHostProvider';
@@ -29,7 +28,6 @@ export function ViewerRoot({ sourceProviders, children }: { sourceProviders?: re
         {/* Toasts mount inside ViewportContainer, anchored to the viewport (#5504). */}
         <ViewerLayout />
         <StaleDeploymentNotice />
-        <HostingAnalytics />
       </SourceHostProvider>
     </DeferredRuntimeProviders>
   </>;

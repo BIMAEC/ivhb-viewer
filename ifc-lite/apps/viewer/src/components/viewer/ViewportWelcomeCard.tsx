@@ -23,6 +23,7 @@
  * module-size allowlist at a frozen budget.
  */
 
+import { IvhbLogo } from './IvhbLogo';
 import { isFeatureEnabled } from '@/lib/features';
 import { isPanelAvailable } from '@/lib/panels/availability';
 import { isSurfaceCommandAvailable } from './surface-command-features';
@@ -140,7 +141,7 @@ export function ViewportWelcomeCard({ webgpu, onOpenClick, onStartBlank, recentF
           brand's wide lettering, in capitals. */}
       <h2 className="text-3xl uppercase leading-[1.05] text-foreground [overflow-wrap:anywhere] hyphens-auto font-wide md:text-4xl">
         {/* Baurecht fork (David 17.12.): das Logo statt der Überschrift «Modell öffnen» */}
-        <img src="/ivhb-check-logo.svg" alt="ivhb-check.ch – Modell öffnen" className="h-auto w-full max-w-[420px] dark:bg-white" draggable={false} />
+        <IvhbLogo alt="ivhb-check.ch – Modell öffnen" className="h-auto w-full max-w-[420px]" />
       </h2>
       {(local || hostOpens) && <p className={`mt-4 text-base leading-relaxed ${MUTED}`}>
         {hostOpens

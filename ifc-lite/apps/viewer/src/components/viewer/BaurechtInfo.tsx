@@ -33,7 +33,7 @@ export function BaurechtAbout() {
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
         {/* LK.1: IVHB-IFC-Checker ist nicht öffentlich; das Prüfmodul liegt öffentlich in ivhb-check */}
-        <Ext href="https://github.com/BIMAEC/ivhb-check#aufbau">Prüfmodul</Ext>
+        <Ext href="https://github.com/BIMAEC/ivhb-check/blob/main/docs/technik.md#aufbau">Prüfmodul</Ext>
         <Ext href="https://github.com/BIMAEC/ivhb-check">Viewer</Ext>
         <Ext href="https://w3id.org/ivhb">Ontologie</Ext>
         <Ext href="https://www.ifclite.com/">ifc-lite (Original von LTplus, im Browser)</Ext>

@@ -39,11 +39,11 @@ export function BaurechtDatenschutz() {
       </SettingsGroup>
 
       <SettingsGroup title="Analyse und Telemetrie">
-        <p>Der Code von ifc-lite enthält eine optionale Produktanalyse (PostHog) und ein Skript für Seitenaufrufe (Vercel). Beide senden nur, wenn der Viewer mit einem Analyse-Schlüssel gebaut bzw. auf Vercel betrieben wird. In der geprüften Entwicklungsfassung war kein Schlüssel gesetzt; beim Start gingen keine Anfragen an Dritte.</p>
+        <p>Der Code von ifc-lite enthält eine optionale Produktanalyse (PostHog) und ein Skript für Seitenaufrufe (Vercel). Beide senden nur, wenn der Viewer mit einem Analyse-Schlüssel gebaut bzw. auf Vercel betrieben wird. Auf ivhb-check.ch sind beide ausgeschaltet, es werden keine Nutzungsdaten gesendet.</p>
       </SettingsGroup>
 
       <SettingsGroup title="Auf diesem Gerät gespeichert">
-        <p>Einstellungen und die Liste «Zuletzt geöffnet» bleiben in diesem Browser. Sie lassen sich über die Browsereinstellungen löschen.</p>
+        <p>Einstellungen, die Liste «Zuletzt geöffnet» und ein Aktionsprotokoll (zum Beispiel «Modell geladen», ohne Modellinhalt und Dateinamen) bleiben in diesem Browser. Sie lassen sich über die Browsereinstellungen löschen.</p>
       </SettingsGroup>
 
       <p>

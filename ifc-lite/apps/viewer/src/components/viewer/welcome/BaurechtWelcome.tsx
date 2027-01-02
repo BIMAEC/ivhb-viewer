@@ -68,7 +68,7 @@ export function BaurechtErklaerung({ onClose, spalten, schmal }: { onClose?: () 
         <h3 className="font-medium">Ergebnis lesen</h3>
         <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
           <li><b>verletzt</b> / <b>erfüllt</b>: Grenzwert nicht eingehalten / eingehalten.</li>
-          <li><b>nicht geprüft</b>: Grenzwert, Angabe oder Plan fehlt – heisst nicht «in Ordnung».</li>
+          <li><b>nicht prüfbar</b>: Grenzwert, Angabe oder Plan fehlt – heisst nicht «in Ordnung».</li>
           <li><b>Hinweis</b>: selbst ansehen, kein Urteil.</li>
         </ul>
         <p className="mt-1 text-muted-foreground">Ein Klick auf eine Prüfung zeigt die Messlinie im 3D.</p>

@@ -337,7 +337,7 @@ export function PaketUebersicht({ paket, punktTitel = [] }: { paket: Pruefergebn
       className="rounded-md border px-2 py-1.5 text-center enabled:hover:bg-muted/40" data-testid={testid}>
       <div className="flex items-center justify-center gap-1">
         <Zeichen art={art} />
-        <span className="text-lg font-semibold tabular-nums leading-none" style={{ color: ZEICHEN[art].farbe }}>{n}</span>
+        <span className={`text-lg font-semibold tabular-nums leading-none ${art === 'nichtPruefbar' ? 'dark:brightness-[2.4]' : ''}`} style={{ color: ZEICHEN[art].farbe }}>{n}</span>
       </div>
       <div className="mt-0.5 text-xs underline-offset-2">{text}</div>
     </button>

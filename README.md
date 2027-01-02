@@ -4,7 +4,10 @@ IVHB-Check ist ein Prototyp für die automatische Vorprüfung von Gebäudemodell
 
 **Webanwendung:** <https://ivhb-check.ch> (ohne Installation, mit zwei Demomodellen)
 
-![IVHB-Check nach der Prüfung eines Wohnhauses, rot der verletzte Grenzabstand](docs/assets/ivhb-check-ergebnis.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/ivhb-check-ergebnis-dunkel.png">
+  <img src="docs/assets/ivhb-check-ergebnis.png" alt="IVHB-Check nach der Prüfung eines Wohnhauses, rot der verletzte Grenzabstand">
+</picture>
 
 *Prüfergebnis eines Wohnhauses in Elgg. Gelände und Nachbargebäude: © swisstopo.*
 

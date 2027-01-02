@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { IvhbLogo } from './IvhbLogo';
 import { isFeatureEnabled } from '@/lib/features';
 import { SiteContextAttribution } from './site-context/SiteContextAttribution';
 import { FloodCheckOverlay } from './site-context/FloodCheckOverlay';
@@ -268,7 +269,7 @@ export function ViewportOverlays({
 
       {/* The mark on the loaded phone shell, which has no ribbon to carry it: the view's
           one red. The empty start screen draws its own (ViewportWelcome). Baurecht fork (David 02.01.2027): IVHB-CHECK statt ifc-lite. */}
-      {isMobile && <div aria-hidden className="pointer-events-none absolute left-4 z-(--z-hud)" style={{ top: VIEW_CUBE_TOP }}><img src="/ivhb-check-logo.svg" alt="" className="h-4 w-auto dark:bg-white" draggable={false} /></div>}
+      {isMobile && <div aria-hidden className="pointer-events-none absolute left-4 z-(--z-hud)" style={{ top: VIEW_CUBE_TOP }}><IvhbLogo alt="" className="h-4 w-auto" /></div>}
       {/* ViewCube (top-right): drawn about 110 px across on a desktop and about 72 px on a phone
           (VIEW_CUBE_PHONE_SIZE_PX), where the viewport is a third as wide; there it has faces only. */}
       {!hideViewCube && (

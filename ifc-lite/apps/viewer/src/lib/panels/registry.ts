@@ -221,7 +221,7 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelDef[] = [
   { id: 'idsStudio', titleKey: 'idsStudio.title', Icon: ClipboardPen, group: 'check', region: 'side', prefersWide: true },
   { id: 'render', titleKey: 'ribbon.view.render', Icon: RenderPanelIcon, group: 'site', region: 'side' },
   // Baurecht fork: result of «Baurecht prüfen» and the Atlas chat; a key missing in the catalogue is shown as it stands
-  { id: 'baurecht', titleKey: 'Baurechtsbot: Ergebnis der Prüfung' as TranslationKey, Icon: Landmark, group: 'check', region: 'side', prefersWide: true },
+  { id: 'baurecht', titleKey: 'Ergebnis der Prüfung' as TranslationKey, Icon: Landmark, group: 'check', region: 'side', prefersWide: true },
   { id: 'atlas', titleKey: 'Atlas-Chat: Fragen zum Baurecht' as TranslationKey, Icon: MessageCircleQuestion, group: 'check', region: 'side' },
   { id: 'idsPruefung', titleKey: 'IDS-Validierung' as TranslationKey, Icon: FileCheck2, group: 'check', region: 'side', prefersWide: true },
 ];

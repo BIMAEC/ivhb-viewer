@@ -19,8 +19,6 @@ import { ChunkErrorBoundary } from './components/ChunkErrorBoundary';
 import { StaleDeploymentNotice } from './components/StaleDeploymentNotice';
 import { Suspense, useEffect, useState } from 'react';
 import { lazyChunk } from '@/lib/lazy-chunk';
-import { HostingAnalytics } from './components/HostingAnalytics';
-import { usePrivacyDisclosure } from './hooks/usePrivacyDisclosure';
 import { HANDOFF_CALLBACK, HANDOFF_PATH, normalizeRoutePath } from './route-path';
 
 // The /mcp marketing surface pulls in three.js (HeroScene / PlaygroundViewer)
@@ -58,12 +56,6 @@ function RouteFallback() {
 export interface AppProps {
   /** Host-supplied file-source providers; see `ViewerBootstrapOptions` in `bootstrap.tsx`. */
   sourceProviders?: readonly FileSourceProviderFactory[];
-}
-
-/** The first-visit notice on the pages outside the viewer; analytics there start after it. */
-function StandalonePrivacyNotice() {
-  usePrivacyDisclosure({ standalone: true });
-  return null;
 }
 
 export function App({ sourceProviders }: AppProps = {}) {
@@ -135,8 +127,6 @@ export function App({ sourceProviders }: AppProps = {}) {
         </ChunkErrorBoundary>
         <Toaster />
         <StaleDeploymentNotice />
-        <StandalonePrivacyNotice />
-        <HostingAnalytics />
       </>
     );
   }
@@ -150,8 +140,6 @@ export function App({ sourceProviders }: AppProps = {}) {
         </ChunkErrorBoundary>
         <Toaster />
         <StaleDeploymentNotice />
-        <StandalonePrivacyNotice />
-        <HostingAnalytics />
       </>
     );
   }
