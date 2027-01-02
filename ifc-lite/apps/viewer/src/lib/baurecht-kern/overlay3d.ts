@@ -33,6 +33,16 @@ const LEER: Umgebung3d = { eigene: null, nachbarn: null, gelaende: null, weitere
 /** Was gerade gezeichnet ist (Linienlisten im Viewer-System, Punktpaare) */
 export const useUmgebung3d = create<Umgebung3d>(() => ({ ...LEER }));
 
+/**
+ * David 02.01.2027: Schalter «Umgebung» (Standard an): Gelände, Parzellengrenzen, Baulinien und Nachbargebäude aus dem Bild nehmen und
+ * wieder zeigen. Nur Anzeige: die Daten bleiben, der Körper des Bauvolumens und die Messlinien auch.
+ */
+export const useUmgebungAn = create<{ an: boolean }>(() => ({ an: true }));
+export function umgebungSchalten(an: boolean): void {
+  useUmgebungAn.setState({ an });
+  umgebung3dSetzen({});
+}
+
 /** Linienliste (Punktpaare) als Netz: je Strecke zwei gekreuzte Streifen. */
 export function linienNetz(linien: Float32Array, expressId: number, farbe: Farbe, breite = BREITE): MeshData | null {
   const positions: number[] = [], normals: number[] = [], indices: number[] = [];
@@ -70,7 +80,7 @@ export function umgebung3dSetzen(teil: Partial<Umgebung3d>): void {
     ...(koerper ?? []),
   ].filter((m): m is MeshData => !!m);
   const sindGelaende = alle.map(istGelaende);   // vor dem Luftbild: dessen Netze sind neue Objekte (gleiche Reihenfolge)
-  const netze = durchsichtig(luftbildAuf(alle), sindGelaende);   // UMG.5: mit Schalter das Luftbild auf dem Gelände; GXR.1: durchsichtig
+  const netze = !useUmgebungAn.getState().an ? [...(koerper ?? [])] : durchsichtig(luftbildAuf(alle), sindGelaende);   // UMG.5: mit Schalter das Luftbild auf dem Gelände; GXR.1: durchsichtig
   const { setAuthoringOverlayMeshes, clearAuthoringOverlayMeshes } = useViewerStore.getState().cameraCallbacks;
   if (netze.length) setAuthoringOverlayMeshes?.(KANAL, netze); else clearAuthoringOverlayMeshes?.(KANAL);
   luftbildNachDemZeichnen();   // UMG.7: ein dabei weggefallenes Bild erst jetzt schliessen (der Renderer hat die Netze ohne es)

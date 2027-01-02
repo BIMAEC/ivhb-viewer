@@ -7,6 +7,7 @@
  * the ifc-lite layer picture) and the line «Neu hier? Rundgang starten» (instead of the ifc-lite link line). MCP.1: BaurechtErklaerung
  * is also the window «Erklärung» (one source).
  */
+import { BookOpen, ChevronDown, ChevronRight, FileCheck, Terminal } from 'lucide-react';
 import { startTour } from '@/lib/tours/controller';
 import { RICHTLINIE_SEITE } from '@/lib/richtlinie/richtlinie';
 import { BAURECHT_TAB, VALIDIEREN_TAB } from '@/lib/pruefergebnis/pruefmodus';
@@ -38,14 +39,17 @@ const SPALTEN = '@2xl:columns-2 @6xl:columns-3 @2xl:gap-8 @2xl:space-y-0 @2xl:le
   + '[&_h3]:break-after-avoid [&_li]:break-inside-avoid [&_p]:break-inside-avoid';
 
 /** Die Erklärung der Prüfung. `onClose`: im Fenster, das sich vor Rundgang und Registerwechsel schliesst. `spalten`: Startseite (ab xl zweispaltig). */
-export function BaurechtErklaerung({ onClose, spalten }: { onClose?: () => void; spalten?: boolean } = {}) {
+export function BaurechtErklaerung({ onClose, spalten, schmal }: { onClose?: () => void; spalten?: boolean; schmal?: boolean } = {}) {
+  // Smartphone und Tablet hochkant haben kein Menüband: keine Links auf Register, und den Validator gibt es nur auf dem Tablet (HandyRegister)
+  const ohneBand = useViewerStore((s) => s.isMobile) || !!schmal;
+  const tablet = useViewerStore((s) => s.formFactor.mode === 'tablet-touch');
   const zumRegister = () => { onClose?.(); useViewerStore.getState().setRibbonTab(BAURECHT_TAB); };
   const Knopf = ({ onClick, children }: { onClick: () => void; children: React.ReactNode }) => (
     <button type="button" className={LINK} onClick={onClick}>{children}</button>
   );
   return (
     <div className={`space-y-3 text-sm leading-relaxed ${spalten ? SPALTEN : ''}`} data-baurecht-erklaerung="">
-      <h2 className={`text-lg font-semibold ${GANZ}`}>Baurechtsvorprüfung</h2>
+      {!schmal && <h2 className={`text-lg font-semibold ${GANZ}`}>Baurechtsvorprüfung</h2>}
       <p className="text-muted-foreground">Die Prüfung misst Ihr IFC-Modell und vergleicht die Werte mit IVHB, PBG/ABV Zürich und der BZO Ihrer Gemeinde. Begriffe und Regeln: <a className="underline" href="https://w3id.org/ivhb" target="_blank" rel="noopener noreferrer">w3id.org/ivhb</a>.</p>
       {/* ST.1 (David 19.12.): Geltung, KI-Prüfung mit Atlas, Verifizieren, Datenschutz und Herkunft auf der Startseite */}
       <p className="text-muted-foreground"><b>Geltung:</b> aktuell nur im Kanton Zürich und nur für <a className={LINK} href={HARMONISIERUNG_KARTE} target="_blank" rel="noopener noreferrer">Gemeinden, deren BZO nach der IVHB harmonisiert ist</a>.</p>
@@ -53,10 +57,11 @@ export function BaurechtErklaerung({ onClose, spalten }: { onClose?: () => void;
         <h3 className="font-medium">So gehen Sie vor</h3>
         <ol className="list-decimal space-y-0.5 pl-5 text-muted-foreground">
           {/* ST.3: der Rundgang zuerst (dieselbe Funktion wie «Rundgang starten» unter der Karte) */}
-          <li>Neu hier? <Knopf onClick={() => { onClose?.(); startTour('baurecht', 'invite'); }}>Rundgang starten</Knopf>: führt Schritt für Schritt durch die Prüfung.</li>
+          {!ohneBand && <li>Neu hier? <Knopf onClick={() => { onClose?.(); startTour('baurecht', 'invite'); }}>Rundgang starten</Knopf>: führt Schritt für Schritt durch die Prüfung.</li>}
           <li>Georeferenziertes IFC-Modell öffnen (nach den <a className={LINK} href={RICHTLINIE_SEITE} target="_blank" rel="noopener">Modellanforderungen</a>; Angaben in der <Knopf onClick={ladeIdsHerunter}>IDS-Datei</Knopf>).</li>
-          <li><Knopf onClick={zumRegister}>IDS-Validierung</Knopf>: zeigt fehlende Angaben.</li>
-          <li><Knopf onClick={zumRegister}>Baurechtsvorprüfung</Knopf>: holt Parzelle, Zone, Nachbarn und Terrain aus den Geodiensten und prüft.</li>
+          {/* auf dem Smartphone gibt es kein Menüband: das Register öffnet der Knopf «Vorprüfung» (HandyRegister) */}
+          {!ohneBand && <li><Knopf onClick={zumRegister}>IDS-Validierung</Knopf>: zeigt fehlende Angaben.</li>}
+          <li>{ohneBand ? <>Unten <b>Vorprüfung</b> antippen und <b>Baurechtsvorprüfung</b> wählen</> : <Knopf onClick={zumRegister}>Baurechtsvorprüfung</Knopf>}: holt Parzelle, Zone, Nachbarn und Terrain aus den Geodiensten und prüft.</li>
         </ol>
       </section>
       <section>
@@ -71,7 +76,7 @@ export function BaurechtErklaerung({ onClose, spalten }: { onClose?: () => void;
       <section>
         <h3 className="font-medium">Zonenwerte</h3>
         <p className="text-muted-foreground">Für verifizierte Zonen gilt eine geprüfte Zonendatei (Bassersdorf, Dürnten, Elgg, Embrach, Neftenbach und Richterswil). Für alle anderen Zonen macht Atlas eine KI-generierte Prüfung: Die Werte sind ein Vorschlag, kein Urteil.</p>
-        <p className="mt-1 text-muted-foreground">Wer will, prüft die Werte von Atlas an der BZO im Zonen-Validator (Register <Knopf onClick={() => { onClose?.(); useViewerStore.getState().setRibbonTab(VALIDIEREN_TAB); }}>Baurecht validieren</Knopf>) und kann verifizierte Zonen für andere beitragen.</p>
+        {(tablet || !ohneBand) && <p className="mt-1 text-muted-foreground">Wer will, prüft die Werte von Atlas an der BZO im Zonen-Validator ({ohneBand ? 'unter «Vorprüfung»: «Baurecht validieren»' : <>Register <Knopf onClick={() => { onClose?.(); useViewerStore.getState().setRibbonTab(VALIDIEREN_TAB); }}>Baurecht validieren</Knopf></>}) und kann verifizierte Zonen für andere beitragen.</p>}
       </section>
       <section>
         <h3 className="font-medium">Atlas und Datenschutz</h3>
@@ -104,5 +109,42 @@ export function BaurechtWelcomeErklaerung() {
     <div className="@container h-full min-w-0" data-welcome-erklaerung="">
       <BaurechtErklaerung spalten />
     </div>
+  );
+}
+
+// Smartphone (David 02.01.2027: «die Anleitungen fehlen»): auf der schmalen Startseite die Anleitungen als Liste, darunter die Erklärung zum Aufklappen.
+const ZEILE = 'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50';
+
+export function BaurechtAnleitungen() {
+  const inhalt = (Icon: typeof BookOpen, titel: string, text: string) => (
+    <>
+      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-medium">{titel}</span>
+        <span className="block text-sm leading-snug text-muted-foreground">{text}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </>
+  );
+  return (
+    <section className="mt-8 pb-6" data-baurecht-anleitungen="">
+      <h3 className="mb-2 text-sm font-medium text-muted-foreground">Anleitungen</h3>
+      <div className="divide-y rounded-md border">
+        <details className="group">
+          <summary className={`${ZEILE} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+            <FileCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-medium">So funktioniert die Prüfung</span>
+              <span className="block text-sm leading-snug text-muted-foreground">Vorgehen, Ergebnis lesen, Datenschutz, Grenzen</span>
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="px-4 pb-4 pt-1"><BaurechtErklaerung schmal /></div>
+        </details>
+        <a className={ZEILE} href={RICHTLINIE_SEITE} target="_blank" rel="noopener">{inhalt(BookOpen, 'Modellierungsrichtlinie', 'So muss das IFC-Modell aufgebaut sein (Revit, Archicad)')}</a>
+        <a className={ZEILE} href="/mcp/" target="_blank" rel="noopener">{inhalt(Terminal, 'CLI und MCP', 'Prüfung ohne Viewer oder mit einem KI-Assistenten')}</a>
+      </div>
+      <p className="mt-4 text-sm text-muted-foreground">Nicht amtlich. Ersetzt weder die Baubewilligung noch die Beurteilung durch eine Fachperson.</p>
+    </section>
   );
 }

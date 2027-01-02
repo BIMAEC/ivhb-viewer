@@ -138,7 +138,9 @@ export function oeffneAtlas(): void {
   const st = useViewerStore.getState();
   if (st.rightPanelCollapsed) st.setRightPanelCollapsed(false);
   if (st.sidebarMode !== 'expanded') st.setSidebarMode('expanded');
-  if (st.sidebarActivePanel !== 'atlas' && st.sidebarSecondaryPanel !== 'atlas') {
+  // auf dem Smartphone zeigt das Blatt nur ein Fenster: dort keine Teilung
+  if (st.isMobile) st.showWorkspacePanel('atlas');
+  else if (st.sidebarActivePanel !== 'atlas' && st.sidebarSecondaryPanel !== 'atlas') {
     if (st.sidebarActivePanel === 'baurecht') { st.setSidebarSplitRatio(0.65); st.setSidebarSecondaryPanel('atlas'); }
     else st.showWorkspacePanel('atlas');
   }

@@ -11,7 +11,7 @@ import { act } from 'react';
 import { cleanup, click, render } from '@/test/render';
 import { useViewerStore } from '@/store';
 import { UmgebungLegende, useUmgebungLegende } from './umgebungLegende';
-import { umgebung3dLeeren, umgebung3dSetzen, useUmgebung3d } from './overlay3d';
+import { umgebung3dLeeren, umgebung3dSetzen, umgebungSchalten, useUmgebung3d } from './overlay3d';
 import { annotationenVerborgen, annotationenZahlSetzen, useAnnotationenUmgebung } from './annotationenAus';
 
 afterEach(() => {
@@ -60,4 +60,28 @@ test('ohne Annotationen im Modell kein Schalter', () => {
   const c = render(<UmgebungLegende />);
   assert.ok(c.querySelector('[data-testid=umgebung-legende]'), 'Leiste da');
   assert.equal(knopf(c), null);
+});
+
+test('Schalter «Umgebung»: aus nimmt Gelände, Linien und Gebäude aus dem Bild, an zeichnet sie wieder; die Daten bleiben', () => {
+  const alt = useViewerStore.getState().cameraCallbacks;
+  let gezeichnet = -1;
+  act(() => useViewerStore.setState({ cameraCallbacks: { ...alt, setAuthoringOverlayMeshes: (_k, m) => { gezeichnet = m.length; }, clearAuthoringOverlayMeshes: () => { gezeichnet = 0; } } }));
+  try {
+    act(() => {
+      umgebung3dSetzen({ eigene: new Float32Array([0, 0, 0, 1, 0, 0]), nachbarn: new Float32Array([0, 0, 1, 1, 0, 1]) });
+      useUmgebungLegende.getState().setze([{ text: 'Verkehrsbaulinie' }]);
+    });
+    assert.equal(gezeichnet, 2);
+    const c = render(<UmgebungLegende />);
+    const k = () => c.querySelector<HTMLButtonElement>('[data-testid=umgebung-schalter]')!;
+    assert.equal(k().getAttribute('aria-pressed'), 'true');
+    click(k());
+    assert.equal(gezeichnet, 0);
+    assert.equal(k().getAttribute('aria-pressed'), 'false', 'der Schalter bleibt, zum Wiedereinblenden');
+    assert.ok(useUmgebung3d.getState().eigene, 'die Daten bleiben');
+    click(k());
+    assert.equal(gezeichnet, 2);
+  } finally {
+    act(() => { umgebungSchalten(true); useViewerStore.setState({ cameraCallbacks: alt }); });
+  }
 });

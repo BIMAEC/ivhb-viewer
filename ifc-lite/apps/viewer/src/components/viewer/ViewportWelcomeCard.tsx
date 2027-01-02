@@ -65,6 +65,8 @@ export interface ViewportWelcomeCardProps {
   recentFiles: RecentFileEntry[];
   /** The canonical load path (`useIfcLoader.loadFile`) for a cached recent file. */
   loadFile: (file: File) => Promise<void>;
+  /** Baurecht fork (David 02.01.2027): schmale Startseite (Smartphone), ohne den Hinweis zum Ablegen von Dateien. */
+  schmal?: boolean;
 }
 
 /** No way to pick a model on this page (`lib/features`): the page that embeds the viewer opens one. */
@@ -74,7 +76,7 @@ export function hostOpensModel(): boolean {
     && !isSurfaceCommandAvailable(surfaceCommand('file:new-blank', 'palette'));
 }
 
-export function ViewportWelcomeCard({ webgpu, onOpenClick, onStartBlank, recentFiles, loadFile }: ViewportWelcomeCardProps) {
+export function ViewportWelcomeCard({ webgpu, onOpenClick, onStartBlank, recentFiles, loadFile, schmal }: ViewportWelcomeCardProps) {
   const { t } = useTranslation();
   const actionsDisabled = !webgpu.supported || webgpu.checking;
   const [demoLoading, setDemoLoading] = useState(false);
@@ -184,7 +186,7 @@ export function ViewportWelcomeCard({ webgpu, onOpenClick, onStartBlank, recentF
         </button>}
       </div>
 
-      {!webgpu.checking && (local || !webgpu.supported) && <p className={`mt-3 text-xs leading-relaxed ${MUTED}`}>
+      {!webgpu.checking && ((local && !schmal) || !webgpu.supported) && <p className={`mt-3 text-xs leading-relaxed ${MUTED}`}>
         {webgpu.supported ? t('viewportLighting.container.emptyState.dragDropHint') : <WebGpuDisabledCaption />}
       </p>}
       {webgpu.supported && local && <WelcomeFormats />}

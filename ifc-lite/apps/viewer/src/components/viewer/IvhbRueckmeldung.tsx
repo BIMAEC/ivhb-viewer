@@ -8,7 +8,7 @@
  * sketch); for Länge, Breite and the heights also a dimension line in the 3D view. Data: `lib/ivhb/ivhbGliederung.ts`.
  */
 
-import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { ChevronDown, ChevronRight, Download, Eye } from 'lucide-react';
@@ -170,15 +170,19 @@ function ruecksprungAmBau(): IvhbPunkt | undefined {
   }) };
 }
 
-async function zeigeMasslinie(p: IvhbPunkt, melde?: (text: string) => void): Promise<string> {
+/** David 02.01.2027: die Kachel, zu der die gezeigten Messungen gehören (ein Klick auf eine Messung öffnet sie). */
+let kachelGezeigt: string | null = null;
+
+async function zeigeMasslinie(p: IvhbPunkt, melde?: (text: string) => void, kachel: IvhbPunkt = p): Promise<string> {
   // David 17.12.: der Rücksprung wird wie der Kniestock am Gebäude gezeigt, nicht an den Räumen
   const rueck = /Attikagesch/.test(p.titel) ? ruecksprungAmBau() : undefined;
-  if (rueck) return zeigeMasslinie(rueck, melde);
+  if (rueck) return zeigeMasslinie(rueck, melde, p);
   const art = p.masslinie;
   if (!art) return '';
   // One point at a time: the lines, rooms and walking of the point shown before go away.
   const gehoben = useViewerStore.getState().levelDisplayMode !== 'stacked' || useViewerStore.getState().appliedEntityLevelOffsets.size > 0;
   zuruecksetzen();
+  kachelGezeigt = punktKey(kachel);
   allesStapeln();
   const meine = ansichtNr;
   if (gehoben) await warteAufHebung();
@@ -251,7 +255,7 @@ function blendeFensterAus(aus: HTMLElement) {
   fenster.addEventListener('pointerleave', () => { fenster.style.opacity = '0.2'; fenster.addEventListener('pointerenter', zurueck); }, { once: true });
 }
 
-function zuruecksetzen() { ansichtNr++; seiteGezeigt = null;
+function zuruecksetzen() { ansichtNr++; seiteGezeigt = null; kachelGezeigt = null;
   zeigeRaumAusTabelle = undefined;
   vorspruengeGezeigt = false;
   if (nummernVorher !== null) { nummernSchalten(nummernVorher); nummernVorher = null; }
@@ -1751,7 +1755,7 @@ function Masslinien3D() {
             ...(l.kante ? { kante: true as const } : {}),
             ...(l.satt ? { satt: true as const } : {}), ...(l.blass ? { blass: true as const } : {}),
             ...(l.dick ? { dick: true as const } : {}), ...(l.duenn ? { duenn: true as const } : {}),
-            ...(l.klick ? { klick: l.klick } : {}),
+            ...(l.klick || kachelGezeigt ? { klick: () => { l.klick?.(); oeffneKachel(); } } : {}),
             nurText: l.nurText,
             gestrichelt: l.gestrichelt,
             ...(l.koerper ? { koerper: true as const } : {}),
@@ -1780,7 +1784,7 @@ function Masslinien3D() {
   }, [linien]);
   if (bild.length === 0) return null;
   // DAR.5: the drawing itself is in masslinienSvg.tsx (tested there)
-  return createPortal(<MasslinienSvg bild={bild} klammer={klammer} />, document.body);
+  return createPortal(<MasslinienSvg bild={bild} klammer={klammer} rad={(e) => viewerCanvas()?.dispatchEvent(new WheelEvent('wheel', e))} />, document.body);
 }
 
 /** Lichte Höhe (5.4), David 16.12.: die gemessenen Räume je Geschoss (von unten), darin nach Raumnummer; jede Zeile ein Link ins 3D. */
@@ -1956,6 +1960,13 @@ function ZifferWerte({ k }: { k: Extract<Kontrolle, { art: 'ziffer' }> }) {
 /** UI.1 (David 11.12.): the one point shown in 3D, and what the view says about it. */
 const useGewaehlt = create<{ key: string | null; meldung: string | null }>(() => ({ key: null, meldung: null }));
 const punktKey = (p: IvhbPunkt) => `${p.nr}|${p.titel}`;
+
+/** David 02.01.2027: Klick auf eine Messung im 3D: ihre Kachel rechts aufklappen, hinrollen und markieren (Kapitel, `useSprung`). */
+function oeffneKachel(): void {
+  if (kachelGezeigt) useSprung.getState().springe('punkt', kachelGezeigt);
+}
+/** Die Kachel zu einem Schlüssel; Rücksprung und Kniestock stehen in der Kachel ihres Geschosses. */
+const istKachel = (p: IvhbPunkt, key: string) => [p, p.ruecksprung, p.kniestock].some((q) => q && punktKey(q) === key);
 
 /** Shows a point in 3D on selection; one point at a time (zeigeMasslinie takes the one before away). */
 async function waehle(p: IvhbPunkt, ziel: HTMLElement): Promise<void> {
@@ -2184,6 +2195,7 @@ function Punkt({ p }: { p: IvhbPunkt }) {
         tabIndex={0}
         aria-pressed={gewaehlt}
         data-testid="punkt-zeile"
+        data-punkt={punktKey(p)}
         data-urteil={p.urteil}
         title="Anklicken: im 3D zeigen"
         onClick={(e) => { if (!(e.target as HTMLElement).closest('a, button')) void waehle(p, e.currentTarget); }}
@@ -2348,7 +2360,19 @@ function Kapitel({ kapitel, offenStart, na = [] }: { kapitel: IvhbKapitel; offen
   const ng = (p: IvhbPunkt) => kapitel.nr === '9' && p.urteil === 'offen' && (p.zustand ?? '').startsWith('nicht geregelt');
   const sichtbar = kapitel.punkte.filter((p) => !ng(p)), ngPunkte = kapitel.punkte.filter(ng);
   const sprung = useSprung((s) => s.n);
+  const erledigt = useRef(sprung);
   useEffect(() => {
+    const { ziel, gruppe: key } = useSprung.getState();
+    if (ziel === 'punkt') {
+      const p = key && erledigt.current !== sprung ? kapitel.punkte.find((x) => istKachel(x, key)) : undefined;
+      erledigt.current = sprung;
+      if (!p) return;
+      setOffen(true);
+      if (kapitel.nr === '9' && p.urteil === 'offen' && (p.zustand ?? '').startsWith('nicht geregelt')) setNgOffen(true);
+      if (useGewaehlt.getState().key !== punktKey(p)) useGewaehlt.setState({ key: punktKey(p), meldung: null });
+      rolleZu(`[data-punkt=${JSON.stringify(punktKey(p))}]`);
+      return;
+    }
     if (useSprung.getState().gruppe === 'nicht anwendbar' && na.length) { setOffen(true); rolleZu('[data-testid="nicht-anwendbar"]'); return; }
     if (useSprung.getState().ziel === 'hinweise' && kapitel.punkte.some((x) => x.hinweise?.length)) { setOffen(true); rolleZu('[data-testid="punkt-hinweise"]'); return; }
     if (useSprung.getState().ziel !== 'verletzt' || kapitel.urteil !== 'verletzt') return;

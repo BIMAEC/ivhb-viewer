@@ -121,21 +121,22 @@ describe('welcome 3D mark waits for a quiet moment', () => {
   });
 });
 
-describe('a start screen too narrow for the 3D mark carries the flat one', () => {
-  it('at a phone width the flat mark sits above the actions, and no 3D mark box is laid out', () => {
+describe('a start screen too narrow for the 3D mark (Baurecht fork: IVHB-CHECK logo and the Anleitungen instead of the flat mark)', () => {
+  it('at a phone width there is no ifc-lite mark, the Anleitungen sit below the card, and no 3D mark box is laid out', () => {
     stubIdle();
     viewportWidth = 390;
     const screen = renderWelcome();
     assert.equal(markState(screen), null, 'no 3D mark box');
-    const flat = screen.querySelector('[data-welcome-flat-mark] svg');
-    assert.ok(flat, 'the flat mark is drawn');
-    assert.equal(flat.getAttribute('aria-hidden'), 'true', 'decorative');
-    assert.ok(flat.querySelector('[data-mark-roof]'), 'with its red roof');
+    assert.equal(screen.querySelector('[data-mark-roof]'), null, 'no ifc-lite mark');
+    assert.ok(screen.querySelector('img[src="/ivhb-check-logo.svg"]'), 'the IVHB-CHECK logo');
+    const links = [...screen.querySelectorAll('[data-baurecht-anleitungen] > div > a')].map((a) => a.getAttribute('href'));
+    assert.deepEqual(links, ['/richtlinie/3d/index.html', '/mcp/']);
   });
 
   it('wide, the 3D mark stands alone', () => {
     stubIdle();
     const screen = renderWelcome();
-    assert.equal(screen.querySelector('[data-welcome-flat-mark]'), null);
+    assert.equal(screen.querySelector('[data-mark-roof]'), null);
+    assert.equal(screen.querySelector('[data-baurecht-anleitungen]'), null);
   });
 });

@@ -57,4 +57,11 @@ describe('DAR.5 Masslinien3D: Zeichnen (masslinienSvg)', () => {
     assert.match(html, /stroke-dasharray="4 4"/);
     assert.match(html, /<rect opacity="0.55"/);
   });
+
+  it('an item with a click: line and label take the pointer, one without lets it through', () => {
+    const html = bild([linie('a', 0, '5,00 m', { klick: () => {} })]);
+    assert.match(html, /data-testid="messlinie-klick"[^>]*pointer-events:stroke/);
+    assert.match(html, /pointer-events:auto/);
+    assert.doesNotMatch(bild([linie('a', 0, '5,00 m')]), /pointer-events:(auto|stroke)/);
+  });
 });

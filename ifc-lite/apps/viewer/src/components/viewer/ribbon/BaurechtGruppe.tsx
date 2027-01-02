@@ -40,7 +40,8 @@ if (!TOUR_REGISTRY.some((t) => t.id === BAURECHT_TOUR.id)) (TOUR_REGISTRY as unk
 /** UI.3 (David 15.12.): `neuerTab` = Adresse der Seite, dann steht oben der Knopf «In neuem Tab öffnen». */
 export function PanelUeber({ titel, onClose, neuerTab, children }: { titel: string; onClose: () => void; neuerTab?: string; children: React.ReactNode }) {
   return createPortal(
-    <div className="fixed inset-x-4 bottom-8 top-24 z-[1000] flex flex-col overflow-hidden rounded-md border bg-background shadow-2xl" role="dialog" aria-label={titel}>
+    // David 02.01.2027: auch aus dem Info-Fenster (modal) heraus bedienbar: dieses sperrt sonst Klicks und Mausrad ausserhalb von sich
+    <div className="pointer-events-auto fixed inset-x-4 bottom-8 top-24 z-[1000] flex flex-col overflow-hidden rounded-md border bg-background shadow-2xl" onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()} role="dialog" aria-label={titel}>
       <div className="flex items-center justify-between border-b px-3 py-1.5 text-sm font-medium">
         {titel}
         <span className="flex items-center gap-1">
@@ -96,7 +97,15 @@ function CliKnopf() {
 }
 
 /** UI.1: a group with a small heading under its buttons. */
-function Abschnitt({ titel, anker, ohneText, children }: { titel: string; anker?: string; ohneText?: boolean; children: React.ReactNode }) {
+function Abschnitt({ titel, anker, ohneText, liste, children }: { titel: string; anker?: string; ohneText?: boolean; liste?: boolean; children: React.ReactNode }) {
+  if (liste) {
+    return (
+      <section>
+        <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">{titel}</h3>
+        <div className="grid grid-cols-2 gap-2 [&_button]:h-14 [&_button]:w-full [&_button]:border [&_button]:border-border [&_button]:text-xs">{children}</div>
+      </section>
+    );
+  }
   return (
     // David 17.12.: das Band ist 48 px hoch; die Knöpfe 36 px, damit die Überschrift darunter Platz hat und nichts überlappt
     <div className="flex h-full shrink-0 flex-col items-center justify-start" data-tour={anker}>
@@ -116,24 +125,31 @@ export function VersionenGruppe() {
   );
 }
 
-/** UI.1: the buttons of the register «Baurechtsprüfung» (BaurechtRegister). */
-export function BaurechtKnoepfe() {
+/** UI.1: the buttons of the register «Baurechtsprüfung» (BaurechtRegister). `liste`: als Blatt ohne Menüband (HandyRegister), Vorprüfung zuerst. */
+export function BaurechtKnoepfe({ liste }: { liste?: boolean }) {
+  const erklaerung = <Abschnitt titel="Erklärung" ohneText liste={liste}><ErklaerungKnopf /><CliKnopf /></Abschnitt>;
+  const modellierung = <Abschnitt titel="Modellierung" anker={BAURECHT_ANKER.modellierung} liste={liste}><RichtlinieKnopf /><IdsSpeichernKnopf /></Abschnitt>;
+  const vorpruefung = (
+    <Abschnitt titel="Vorprüfung" anker={BAURECHT_ANKER.vorpruefung} liste={liste}>{liste ? <><PruefenKnopf /><IdsRibbonKnopf /></> : <><IdsRibbonKnopf /><PruefenKnopf /></>}
+      <RibbonLargeButton icon={MessageCircleQuestion} label="Atlas" tooltip="Atlas-Chat: Fragen zum Baurecht" onClick={oeffneAtlas} />
+      <FassungWahl /></Abschnitt>
+  );
+  if (liste) return <>{vorpruefung}{modellierung}{erklaerung}</>;
   return (
     // UI.1 (David 11.12.): Erklärung | Modellierung (Richtlinie, IDS) | Vorprüfung (IDS-Validierung, Baurechtsprüfung)
     <>
-      <Abschnitt titel="Erklärung" ohneText><ErklaerungKnopf /><CliKnopf /></Abschnitt>
+      {erklaerung}
       <RibbonGroupDivider />
-      <Abschnitt titel="Modellierung" anker={BAURECHT_ANKER.modellierung}><RichtlinieKnopf /><IdsSpeichernKnopf /></Abschnitt>
+      {modellierung}
       <RibbonGroupDivider />
-      <Abschnitt titel="Vorprüfung" anker={BAURECHT_ANKER.vorpruefung}><IdsRibbonKnopf /><PruefenKnopf />
-        <RibbonLargeButton icon={MessageCircleQuestion} label="Atlas" tooltip="Atlas-Chat: Fragen zum Baurecht" onClick={oeffneAtlas} />
-        <FassungWahl /></Abschnitt>
+      {vorpruefung}
     </>
   );
 }
 
 /** VAL.1 (David 16.12.): the register «Baurecht validieren»: the button and, beside it, what the register is for. Works without a model. */
-export function ValidierenKnoepfe() {
+export function ValidierenKnoepfe({ liste }: { liste?: boolean }) {
+  if (liste) return <Abschnitt titel="Baurecht validieren" liste><ZoneErkundenKnopf /></Abschnitt>;
   return (
     <>
       {/* TB.1 (David 16.12.): ohne Überschrift darunter, der Knopf heisst schon «Baurecht validieren» */}

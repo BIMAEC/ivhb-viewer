@@ -138,7 +138,7 @@ export function lageplanAlsSvg(d: LageDaten): string {
 /** Ein SVG (Lageplan, Schnitt, Skizze, Logo) als Bild (Browser: Bild und Leinwand, JPEG auf weiss), für das PDF. */
 export async function svgAlsPng(svg: string): Promise<{ daten: string; breite: number; hoehe: number } | undefined> {
   if (typeof document === 'undefined') return undefined;
-  const b = Number(svg.match(/width="(\d+)"/)?.[1]), h = Number(svg.match(/height="(\d+)"/)?.[1]);
+  const b = Number(svg.match(/width="([\d.]+)"/)?.[1]), h = Number(svg.match(/height="([\d.]+)"/)?.[1]);
   const bild = new Image();
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
   try {

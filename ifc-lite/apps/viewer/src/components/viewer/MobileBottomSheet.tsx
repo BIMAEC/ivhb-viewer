@@ -40,10 +40,16 @@ export function useVisualViewportBottomInset(): number {
   return inset;
 }
 
+/** Baurecht fork (David 02.01.2027): share of the area the sheet takes, kept while panels change. Opens in the middle. */
+let anteil = 0.5;
+const HOECHSTENS = 0.92;
+/** Released below this share, the sheet closes. */
+const SCHLIESST = 0.15;
+
 /**
- * Mobile bottom sheet with three snap states (dismissed / default / expanded).
- * Drag the handle: down to shrink/dismiss, up to enlarge. Velocity-based flicks
- * cross thresholds instantly; otherwise the sheet snaps to the closest state.
+ * Mobile bottom sheet. Baurecht fork (David 02.01.2027: «der cut sollte in der mitte sein und verschiebbar»): it splits the area with the
+ * model instead of covering it. The handle moves the split freely and it stays where it is released; dragged to the bottom it closes.
+ * The model's part reads the sheet's height from `--blatt` on `[data-mobile-viewport]` (`MobileShell`).
  *
  * It sits at the bottom of the mobile viewport area, which already stops above
  * the iOS Safari URL bar overlay (`ViewerLayout`). Its content keeps clear of
@@ -65,111 +71,50 @@ export function MobileBottomSheet({
 }) {
   const { t } = useTranslation();
   const placement = useViewerStore((s) => mobileCommandPlacement(s.formFactor));
-  // A cover screen is short: the sheet opens at half its height, so the model stays in view.
-  const defaultFraction = useViewerStore((s) => (s.formFactor.mode === 'cover' ? 0.5 : 0.6));
   const sheetRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ startY: number; startT: number; startHeight: number; active: boolean }>({
+  const dragRef = useRef<{ startY: number; startHeight: number; active: boolean }>({
     startY: 0,
-    startT: 0,
     startHeight: 0,
     active: false,
   });
 
-  const SPRING = 'height 220ms cubic-bezier(0.2, 0, 0, 1)';
-
-  // The snap the sheet rests at. A resize (keyboard, URL bar, a fold, a
-  // form-factor change) re-applies THIS snap at the new size rather than
-  // resetting to the default, so an expanded sheet stays expanded while typing.
-  const snapRef = useRef<'default' | 'expanded'>('default');
-
-  // Snap heights are shares of the area the sheet lives in (the mobile
-  // viewport, which already stops above the command bar and the iOS URL bar
-  // overlay), not of the window: on a 360x400 cover screen the window
-  // includes the bar, so a window share left the model under half the view
-  // and let the expanded sheet push its handle out of the area (#9718).
-  const getSnapPoints = useCallback(() => {
-    // Only a sheet with no area yet (not mounted) falls back to the window. A
-    // zero-height area mid-transition is a real size: the observer below
-    // re-applies the snap once the area has its new height.
-    const area = sheetRef.current?.parentElement;
-    const h = area ? area.clientHeight : (window.visualViewport?.height ?? window.innerHeight);
-    return {
-      collapsed: 0,
-      defaultH: Math.round(h * defaultFraction),
-      expanded: Math.round(h * 0.92),
-    };
-  }, [defaultFraction]);
+  // The area the sheet lives in: the mobile viewport, which already stops above the command bar and the iOS URL bar overlay (#9718).
+  const flaeche = useCallback(
+    () => sheetRef.current?.parentElement?.clientHeight ?? window.visualViewport?.height ?? window.innerHeight,
+    [],
+  );
+  const setzeHoehe = useCallback((h: number) => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    sheet.style.height = `${h}px`;
+    sheet.closest<HTMLElement>('[data-mobile-viewport]')?.style.setProperty('--blatt', `${h}px`);
+  }, []);
 
   const onPointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const sheet = sheetRef.current;
     if (!sheet) return;
-    dragRef.current = { startY: e.clientY, startT: performance.now(), startHeight: sheet.getBoundingClientRect().height, active: true };
-    sheet.style.transition = 'none';
+    dragRef.current = { startY: e.clientY, startHeight: sheet.getBoundingClientRect().height, active: true };
     capturePointer(e.currentTarget, e.pointerId);
   }, []);
 
   const onPointerMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
-    const sheet = sheetRef.current;
-    if (!dragRef.current.active || !sheet) return;
-    const dy = e.clientY - dragRef.current.startY;
-    const { expanded } = getSnapPoints();
-    const newHeight = Math.max(0, Math.min(expanded, dragRef.current.startHeight - dy));
-    sheet.style.height = `${newHeight}px`;
-  }, [getSnapPoints]);
+    if (!dragRef.current.active) return;
+    const h = dragRef.current.startHeight - (e.clientY - dragRef.current.startY);
+    setzeHoehe(Math.round(Math.max(0, Math.min(flaeche() * HOECHSTENS, h))));
+  }, [flaeche, setzeHoehe]);
 
-  const onPointerUp = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+  const onPointerUp = useCallback(() => {
     const sheet = sheetRef.current;
     if (!dragRef.current.active || !sheet) return;
     dragRef.current.active = false;
-    const dy = e.clientY - dragRef.current.startY;
-    const dt = Math.max(1, performance.now() - dragRef.current.startT);
-    // Positive velocity = upward drag (intent: enlarge).
-    const upwardVelocity = -dy / dt; // px/ms
-    const { collapsed, defaultH, expanded } = getSnapPoints();
-    const currentHeight = sheet.getBoundingClientRect().height;
+    const neu = sheet.getBoundingClientRect().height / Math.max(1, flaeche());
+    if (neu >= SCHLIESST) anteil = neu;
+    else if (onClose) onClose();
+    else setzeHoehe(Math.round(flaeche() * anteil));
+  }, [flaeche, onClose, setzeHoehe]);
 
-    sheet.style.transition = SPRING;
-
-    const snapTo = (h: number) => {
-      sheet.style.height = `${h}px`;
-    };
-
-    // Velocity-driven decisions take precedence over position.
-    if (upwardVelocity > 0.5) {
-      snapRef.current = 'expanded';
-      snapTo(expanded);
-      return;
-    }
-    if (upwardVelocity < -0.5) {
-      // Downward flick: from expanded → default, from default → dismiss.
-      if (dragRef.current.startHeight >= expanded - 8) {
-        snapRef.current = 'default';
-        snapTo(defaultH);
-      } else {
-        snapTo(collapsed);
-        window.setTimeout(() => onClose?.(), 200);
-      }
-      return;
-    }
-
-    // Position-based snap: closest of the three targets.
-    const targets: Array<{ state: 'collapsed' | 'default' | 'expanded'; h: number }> = [
-      { state: 'collapsed', h: collapsed },
-      { state: 'default', h: defaultH },
-      { state: 'expanded', h: expanded },
-    ];
-    let closest = targets[1];
-    for (const t of targets) {
-      if (Math.abs(currentHeight - t.h) < Math.abs(currentHeight - closest.h)) closest = t;
-    }
-    snapTo(closest.h);
-    if (closest.state === 'collapsed') window.setTimeout(() => onClose?.(), 200);
-    else snapRef.current = closest.state;
-  }, [getSnapPoints, onClose]);
-
-  // Opens at the default snap; afterwards every resize of the area re-applies
-  // the snap it rests at, at the area's new size, so it never outgrows it.
+  // Every resize of the area (keyboard, URL bar, a fold) keeps the split at its share of the new size.
   useEffect(() => {
     const sheet = sheetRef.current;
     if (!sheet) return;
@@ -178,18 +123,19 @@ export function MobileBottomSheet({
       dragRef.current.active = false;
       return;
     }
-    const apply = () => {
-      if (dragRef.current.active) return;
-      const { defaultH, expanded } = getSnapPoints();
-      sheet.style.height = `${snapRef.current === 'expanded' ? expanded : defaultH}px`;
-    };
+    const ansicht = sheet.closest<HTMLElement>('[data-mobile-viewport]');
+    const apply = () => { if (!dragRef.current.active) setzeHoehe(Math.round(flaeche() * anteil)); };
     apply();
+    ansicht?.setAttribute('data-blatt', '');
     const area = sheet.parentElement;
-    if (!area || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(apply);
-    observer.observe(area);
-    return () => observer.disconnect();
-  }, [getSnapPoints, pane]);
+    const observer = area && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null;
+    if (area) observer?.observe(area);
+    return () => {
+      observer?.disconnect();
+      ansicht?.removeAttribute('data-blatt');
+      ansicht?.style.removeProperty('--blatt');
+    };
+  }, [flaeche, setzeHoehe, pane]);
 
   return (
     <div

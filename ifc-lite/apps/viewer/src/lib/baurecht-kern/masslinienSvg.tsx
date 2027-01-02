@@ -26,7 +26,7 @@ export type Bildlinie = {
   satt?: true;
   /** David 17.12.: nur ein Hauch Fläche, ohne Rand */
   blass?: true;
-  /** KOR.4 (David 12.12.): das Schild ist klickbar (Zoom auf einen Problemfall) */
+  /** KOR.4 (David 12.12.), David 02.01.2027: Schild und Linie sind klickbar (Zoom auf einen Problemfall, Kachel der Messung öffnen) */
   klick?: () => void;
 };
 /** DAR.3 (A3): opacity of a piece the building hides. */
@@ -36,7 +36,7 @@ export const VERDECKT_SCHILD = 0.55;
 /** David 18.12.: Anteil der Deckkraft, den eine vom Gebäude verdeckte Fläche behält. */
 export const VERDECKT_FLAECHE = 0.25;
 
-export function MasslinienSvg({ bild, klammer }: { bild: readonly Bildlinie[]; /** UI.4: CSS clip-path auf das 3D-Fenster, damit nichts ins Seitenpanel ragt */ klammer?: string }) {
+export function MasslinienSvg({ bild, klammer, rad }: { /** Mausrad über einer klickbaren Messung: weiter an die 3D-Ansicht */ rad?: (e: WheelEvent) => void; bild: readonly Bildlinie[]; /** UI.4: CSS clip-path auf das 3D-Fenster, damit nichts ins Seitenpanel ragt */ klammer?: string }) {
   return (
     <svg className="pointer-events-none fixed inset-0 z-[35] h-full w-full" style={klammer ? { clipPath: klammer } : undefined}>
       {/* DAR.4: first the lines and areas of all items, then all labels on top: an area drawn later no longer covers an earlier label */}
@@ -68,6 +68,8 @@ export function MasslinienSvg({ bild, klammer }: { bild: readonly Bildlinie[]; /
                     <line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} strokeDasharray={!t.sichtbar ? '4 4' : l.gestrichelt ? '6 4' : undefined} {...blass(!t.sichtbar)} />
                   ))
                   : <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} strokeDasharray={l.gestrichelt ? '6 4' : undefined} />}
+                {/* unsichtbare, breitere Linie: so ist auch die Messlinie gut zu treffen */}
+                {l.klick && <line data-testid="messlinie-klick" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke="transparent" strokeWidth={14} style={{ pointerEvents: 'stroke', cursor: 'pointer' }} onClick={l.klick} onWheel={(e) => rad?.(e.nativeEvent)} />}
                 <line x1={l.x1 - nx} y1={l.y1 - ny} x2={l.x1 + nx} y2={l.y1 + ny} {...blass(verdecktAm(0))} />
                 <line x1={l.x2 - nx} y1={l.y2 - ny} x2={l.x2 + nx} y2={l.y2 + ny} {...blass(verdecktAm(1))} />
               </>
@@ -79,7 +81,7 @@ export function MasslinienSvg({ bild, klammer }: { bild: readonly Bildlinie[]; /
         const breit = schildBreite(l.text);
         const verschoben = Math.abs(l.ly - l.sy) > 1;
         return (
-          <g key={`${l.key}-schild`} stroke={l.farbe} strokeWidth={2} {...(l.klick ? { style: { pointerEvents: 'auto' as const, cursor: 'pointer' }, onClick: l.klick } : {})}>
+          <g key={`${l.key}-schild`} stroke={l.farbe} strokeWidth={2} {...(l.klick ? { style: { pointerEvents: 'auto' as const, cursor: 'pointer' }, onClick: l.klick, onWheel: (e: React.WheelEvent) => rad?.(e.nativeEvent) } : {})}>
             {/* A2: a moved label keeps a thin line to its place on the measuring line */}
             {l.text !== '' && verschoben && <line x1={l.sx} y1={l.sy} x2={l.lx} y2={l.ly + (l.ly > l.sy ? -SCHILD_HOEHE / 2 : SCHILD_HOEHE / 2)} strokeWidth={1} />}
             {l.text !== '' && <rect opacity={l.ganzVerdeckt ? VERDECKT_SCHILD : undefined} x={l.lx - breit / 2} y={l.ly - SCHILD_HOEHE / 2} width={breit} height={SCHILD_HOEHE} rx={4} fill={l.farbe} stroke="none" />}

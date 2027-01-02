@@ -22,12 +22,12 @@
  * soon as the screen appears must not queue behind that.
  */
 
+import { useViewerStore } from '@/store';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { lazyChunk } from '@/lib/lazy-chunk';
 import { ViewportWelcomeCard, type ViewportWelcomeCardProps } from '../ViewportWelcomeCard';
 import { WelcomeFooterChips } from '../WelcomeFooterChips';
-import { BrandMark } from '../BrandMark';
-import { BaurechtNeuHier, BaurechtWelcomeErklaerung } from './BaurechtWelcome'; // Baurecht fork (UI.7): Erklärung statt der Ebenen-Grafik
+import { BaurechtAnleitungen, BaurechtNeuHier, BaurechtWelcomeErklaerung } from './BaurechtWelcome'; // Baurecht fork (UI.7): Erklärung statt der Ebenen-Grafik
 import { msSinceLoadIntent, subscribeLoadIntent } from '@/lib/load-intent';
 import { whenQuiet } from './welcome-mark-schedule';
 
@@ -81,7 +81,9 @@ function useMarkMayStart(): boolean {
 
 export function ViewportWelcome(props: ViewportWelcomeCardProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [wide, setWide] = useState(false);
+  const [breit, setWide] = useState(false);
+  // ohne Menüband (Smartphone, Tablet hochkant) immer einspaltig
+  const wide = !useViewerStore((st) => st.isMobile) && breit;
   const idle = useMarkMayStart();
 
   useEffect(() => {
@@ -103,8 +105,7 @@ export function ViewportWelcome(props: ViewportWelcomeCardProps) {
   return (
     <div ref={ref} className="flex w-full max-w-[1600px] flex-col">
       <div className={wide ? 'grid grid-cols-[minmax(0,500px)_minmax(0,1fr)] items-stretch gap-8' : 'flex flex-col items-center'}>
-        {!wide && <div className="w-full max-w-125 pb-6" data-welcome-flat-mark=""><BrandMark className="h-6 w-auto" /></div>}
-        {wide ? <div className="flex min-w-0 flex-col"><ViewportWelcomeCard {...props} />{unten}</div> : <ViewportWelcomeCard {...props} />}
+        {wide ? <div className="flex min-w-0 flex-col"><ViewportWelcomeCard {...props} />{unten}</div> : <ViewportWelcomeCard {...props} schmal />}
         {wide && (
           <div className="min-h-[320px]" data-welcome-mark={idle ? 'mounted' : 'deferred'}>
             {idle && (
@@ -115,7 +116,8 @@ export function ViewportWelcome(props: ViewportWelcomeCardProps) {
           </div>
         )}
       </div>
-      {!wide && unten}
+      {/* Smartphone (David 02.01.2027): statt Rundgang-Zeile und Tastenkürzeln die Anleitungen und die Erklärung, in der Breite der Karte */}
+      {!wide && <div className="mx-auto w-full max-w-[500px]"><BaurechtAnleitungen /></div>}
     </div>
   );
 }

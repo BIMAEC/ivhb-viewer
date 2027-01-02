@@ -12,8 +12,8 @@
  * canvas) and without closing an open panel; the store says which panel is
  * open, `MobilePanelHost` frames it for the current form factor.
  *
- * - Modal sheet (portrait, cover): the panels float over the viewport with a
- *   scrim that closes them.
+ * - Sheet (portrait, cover): the panel shares the view with the model, split
+ *   where the user drags it; the model stays interactive (Baurecht fork).
  * - Side pane (landscape, near-tablet) and fold segment: the panels portal into
  *   the pane slot, which is beside the viewport or in the fold's other
  *   segment. No scrim: the model stays interactive beside an open panel.
@@ -31,6 +31,7 @@ import { MobileToolbar } from './MobileToolbar';
 import { useVisualViewportBottomInset } from './MobileBottomSheet';
 import { MobilePanelHost, MobilePaneSlotProvider } from './MobilePanelHost';
 import { MobilePanelLauncher } from './MobilePanelLauncher';
+import { HandyRegister } from './HandyRegister';
 import { MobilePanelSheet } from './MobilePanelSheet';
 import { mobileShellLayout } from './mobile-shell-layout';
 
@@ -66,20 +67,9 @@ export function MobileShell({ analysisExtension }: { analysisExtension: Analysis
     >
       <MobilePaneSlotProvider value={paneSlot}>
         <div data-mobile-viewport className="relative min-h-0 min-w-0 overflow-hidden" style={{ gridArea: 'view' }}>
-          <div className="h-full w-full">
+          <div className="w-full" style={{ height: 'calc(100% - var(--blatt, 0px))' }}>
             <ViewportContainer />
           </div>
-
-          {/* A modal sheet's backdrop; a docked pane has none, the model stays interactive. */}
-          {panelOpen && host === 'sheet' && (
-            <button type="button" aria-label={t('shellChrome.layout.closePanelsAriaLabel')}
-              className="absolute inset-0 z-30 border-0 bg-scrim/40 p-0 animate-in fade-in duration-200"
-              onClick={() => {
-                setLeftPanelCollapsed(true);
-                setRightPanelCollapsed(true);
-              }}
-            />
-          )}
 
           {!leftPanelCollapsed && (
             <MobilePanelHost title={t('shellChrome.layout.hierarchyLabel')} onClose={() => setLeftPanelCollapsed(true)}>
@@ -92,6 +82,8 @@ export function MobileShell({ analysisExtension }: { analysisExtension: Analysis
 
           {/* One entry point to every panel, Hierarchy and Properties included (#5853, #8802 R6). */}
           {showLauncher && <MobilePanelLauncher />}
+          {/* Baurecht fork: the register «Baurechtsvorprüfung», which the phone has no ribbon for */}
+          {!panelOpen && hasModelsLoaded && <HandyRegister />}
         </div>
 
         {/* The docked pane's slot: beside the viewport, or the fold's other segment.

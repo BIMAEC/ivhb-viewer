@@ -95,7 +95,7 @@ export function BaurechtMcpSeite({ eingebettet: imFenster = false }: { eingebett
         {!eingebettet && <a href="/" className="inline-flex items-center gap-2 text-sm hover:underline" style={{ color: PAPER_DIM }}><ArrowLeft size={14} />Zurück zum Viewer</a>}
         <header className="pb-12 pt-10">
           <div style={{ ...mono, color: ACCENT }} className="mb-3 text-xs uppercase tracking-[0.22em]">CLI und MCP</div>
-          <h1 style={display} className="text-5xl leading-[1.05] tracking-tight">Baurechtsvorprüfung auf der Kommandozeile und mit einem KI-Assistenten</h1>
+          <h1 style={display} lang="de" className="hyphens-auto text-4xl leading-[1.05] tracking-tight [overflow-wrap:anywhere] md:text-5xl">Baurechtsvorprüfung auf der Kommandozeile und mit einem KI-Assistenten</h1>
           <p className="mt-5 max-w-[40rem] text-base leading-relaxed" style={{ color: PAPER_DIM }}>
             Dieselbe Prüfung wie im Viewer läuft auch ohne ihn: auf der Kommandozeile (CLI) und als MCP-Prüfwerkzeug, das ein KI-Assistent selbst aufruft.
           </p>
